@@ -4,7 +4,7 @@ This repository contains a small PHP login and session backend. There are no fro
 
 ## Routes
 
-[`routes.php`](routes.php) is the entry point for these endpoints:
+[`api/routes.php`](api/routes.php) is the entry point for these endpoints:
 
 | Method | Path | Behavior |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ This repository contains a small PHP login and session backend. There are no fro
 | `GET` | `/api/session` | Returns `{"authenticated":true}` with `200`, or `{"authenticated":false}` with `401`. |
 | `POST` | `/api/logout` | Clears session data, expires the cookie, destroys the session, and redirects to Login with `303`. |
 
-Unknown paths return `404`; a wrong method on a known path returns `405` with an `Allow` header. Configure the web server to send `/api/*` requests to `routes.php`. For local development with PHP installed, run `php -S localhost:8000 routes.php` from the repository root. The exact production rewrite rule depends on the web server.
+Unknown paths return `404`; a wrong method on a known path returns `405` with an `Allow` header. Configure the web server to send `/api/*` requests to `api/routes.php`. For local development with PHP installed, run `php -S localhost:8000 api/routes.php` from the repository root. The exact production rewrite rule depends on the web server.
 
 The redirect targets default to `/login.php` and `/overview.php`. Set `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH` in the PHP server environment if the frontend uses other paths.
 
@@ -26,6 +26,6 @@ The code expects `users(id, username, password)`, with a positive integer ID, un
 
 Session cookies use `HttpOnly`, `SameSite=Lax`, and `Secure` when PHP receives an HTTPS request. Serve the site over HTTPS. The login form can display and clear `$_SESSION['login_error']` after a failed attempt.
 
-At the start of each protected page, require `auth/session.php` and call `$userId = auth_require_login();` before output or any other `session_start()` call. Scope its data queries and updates to that ID with prepared statements; never use a URL or form account ID to select whose data to show or edit.
+At the start of each protected page, require `backend/auth/session.php` and call `$userId = auth_require_login();` before output or any other `session_start()` call. Scope its data queries and updates to that ID with prepared statements; never use a URL or form account ID to select whose data to show or edit.
 
 The deployed schema, frontend paths, and browser/database checks need confirmation once those parts of the project exist.

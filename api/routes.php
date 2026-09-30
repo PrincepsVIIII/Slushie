@@ -22,5 +22,5 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== $allowedMethod) {
     exit;
 }
 
-require_once __DIR__ . '/auth/handlers.php';
+require_once __DIR__ . '/../backend/auth/handlers.php';
 $handler();
