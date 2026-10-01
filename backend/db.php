@@ -29,11 +29,11 @@ if (isset($pdo) && $pdo instanceof PDO) {
 // Docker containers, or CI/CD test runners to supply credentials securely
 // without modifying source code. If no environment variables are set, we fall
 // back to standard local development defaults.
-$dbHost = getenv('DB_HOST') ?: '127.0.0.1';
+$dbHost = getenv('DB_HOST') ?: 'localhost';
 $dbPort = getenv('DB_PORT') ?: '3306';
-$dbName = getenv('DB_NAME') ?: (getenv('DB_DATABASE') ?: 'slushie');
-$dbUser = getenv('DB_USER') ?: (getenv('DB_USERNAME') ?: 'root');
-$dbPass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : (getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : '');
+$dbName = getenv('DB_NAME') ?: (getenv('DB_DATABASE') ?: 'cse442_2026_fall_q_db');
+$dbUser = getenv('DB_USER') ?: (getenv('DB_USERNAME') ?: 'awgarofa');
+$dbPass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : (getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : '50501788');
 
 // Driver configuration: allow explicit SQLite mode or automatic SQLite fallback
 $dbDriver = getenv('DB_DRIVER') ?: '';
