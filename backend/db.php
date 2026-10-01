@@ -31,7 +31,7 @@ if (isset($pdo) && $pdo instanceof PDO) {
 // back to standard local development defaults.
 $dbHost = getenv('DB_HOST') ?: 'localhost';
 $dbPort = getenv('DB_PORT') ?: '3306';
-$dbName = getenv('DB_NAME') ?: (getenv('DB_DATABASE') ?: 'cse442_2026_fall_q_db');
+$dbName = getenv('DB_NAME') ?: (getenv('DB_DATABASE') ?: 'cse442_2026_fall_team_q_db');
 $dbUser = getenv('DB_USER') ?: (getenv('DB_USERNAME') ?: 'awgarofa');
 $dbPass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : (getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : '50501788');
 
