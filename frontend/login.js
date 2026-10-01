@@ -18,7 +18,7 @@
   }
 
   // Hook for the backend/teammates: call this with the failure text
-  // (e.g. "That username and password do not match.") to display it.
+  // (e.g. "Invalid username or password.") to display it.
   window.SlushieLogin = { showMessage: showMessage };
 
   form.addEventListener('submit', function (e) {
