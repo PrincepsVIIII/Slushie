@@ -13,18 +13,16 @@
  *   2. empty     signed in, no rows    full layout plus an Import call to action
  *   3. live      signed in, has rows   figures read from the database
  *
- * STANDALONE FOR NOW: this page manages its own session and its own PDO
- * connection so it can ship against main before #224 lands. Once #224 (login
- * and session handling) merges, switch the non-demo path back to
- * auth_require_login() and db() from backend/auth/session.php and backend/db.php.
+ * The non-demo path uses the team's helpers from dev: auth_require_login()
+ * (backend/auth/session.php) gates the page and returns the user id, and db()
+ * (backend/db.php) returns the shared PDO connection. Demo mode stays
+ * self-contained and calls neither.
  */
 
 declare(strict_types=1);
 
-// Own session until #224 merges (see the note above).
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/auth/session.php';
 
 // ?demo=1     sample figures, so the populated layout can be shown
 // ?demo=empty the first run state, so the import call to action can be shown
@@ -65,33 +63,13 @@ if ($isDemo) {
         $hasRows    = true;
     }
 } else {
-    // A logged out visitor is sent to login and never reaches the queries. Demo
-    // mode is handled above and never reaches this branch, so it cannot be used
-    // to read anyone's real data.
-    if (empty($_SESSION['user_id'])) {
-        header('Location: login.php');
-        exit;
-    }
-    $userId = (int) $_SESSION['user_id'];
-
-    // Prefer config.php's constants when that file is present; otherwise read the
-    // same names from the environment. The host defaults to localhost.
-    $configFile = __DIR__ . '/../config.php';
-    if (is_file($configFile)) {
-        require_once $configFile;
-    }
-    $dbHost = defined('DB_HOST') ? DB_HOST : (getenv('DB_HOST') ?: 'localhost');
-    $dbName = defined('DB_NAME') ? DB_NAME : (getenv('DB_NAME') ?: '');
-    $dbUser = defined('DB_USER') ? DB_USER : (getenv('DB_USER') ?: '');
-    $dbPass = defined('DB_PASS') ? DB_PASS : (getenv('DB_PASS') ?: '');
+    // The team's helper redirects logged-out visitors to the login page and
+    // exits, so nothing below runs for them. Demo mode is handled above and
+    // never reaches this branch, so it cannot be used to read anyone's real data.
+    $userId = auth_require_login();
 
     try {
-        $dsn = 'mysql:host=' . $dbHost . ';dbname=' . $dbName . ';charset=utf8mb4';
-        $pdo = new PDO($dsn, $dbUser, $dbPass, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ]);
+        $pdo = db();
 
         $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
         $stmt->execute([$userId]);
