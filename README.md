@@ -4,7 +4,7 @@ This repository contains a PHP API for signup, login, session checks, and logout
 
 ## How requests flow
 
-1. The web server sends `/api/*` requests to [`api/routes.php`](api/routes.php). It checks the path and HTTP method, then calls the corresponding function loaded by [`backend/auth/handlers.php`](backend/auth/handlers.php). Unknown paths return `404`; a wrong method returns `405`.
+1. The web server sends `/api/*` requests to [`api/routes.php`](api/routes.php). It checks the path and HTTP method, then runs the corresponding auth handler. Signup runs the script in [`backend/auth/signup.php`](backend/auth/signup.php). Unknown paths return `404`; a wrong method returns `405`.
 2. **Signup** reads `username`, `password`, and `confirm_password` in [`backend/auth/signup.php`](backend/auth/signup.php). It validates the input, creates the `users` table if needed, stores a bcrypt password hash through [`backend/db.php`](backend/db.php), and starts a session for the new user. The database itself must already exist.
 3. **Login** in [`backend/auth/login.php`](backend/auth/login.php) reads form fields `username` and `password`. It finds the user, checks the submitted password with `password_verify()`, regenerates the session ID, and stores `user_id` in the session. A wrong password or unknown username follows the same failure path.
 4. **Session check** in [`backend/auth/session.php`](backend/auth/session.php) reads the `PHPSESSID` cookie and returns whether the session has a valid `user_id`. It does not query MySQL.
@@ -101,8 +101,7 @@ The `password` column contains a bcrypt hash, normally beginning with `$2y$`. Us
 ## Project map
 
 ~~~text
-api/routes.php                  HTTP router for the four API endpoints
-backend/auth/handlers.php      Loads the route handlers and dispatches signup
+api/routes.php                  HTTP router for the four API endpoints and handler loading
 backend/auth/signup.php        Signup implementation
 backend/auth/login.php         Login handler
 backend/auth/logout.php        Logout handler
