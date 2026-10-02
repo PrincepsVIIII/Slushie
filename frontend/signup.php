@@ -42,6 +42,8 @@
       .brand h2{font-size:26px}
       .brand p,.brand ul{display:none}
     }
+    .error{color:var(--accent);font-size:14px;margin-bottom:16px}
+    .error:empty{display:none}
   </style>
 </head>
 <body>
@@ -63,7 +65,7 @@
       <div class="form-box">
         <h1>Create your Slushie account</h1>
         <p class="subtitle">It takes about two minutes to get set up.</p>
-
+        <p id="form-error" class="error" role="alert"></p>
         <form method="POST" action="../backend/auth/signup.php">
           <label for="username">Username</label>
           <input type="text" id="username" name="username">
@@ -81,5 +83,30 @@
       </div>
     </main>
   </div>
+
+  <script>
+    const form = document.querySelector('form');
+    const errorBox = document.getElementById('form-error');
+
+    form.addEventListener('submit', function (event) {
+      const username = form.username.value.trim();
+      const password = form.password.value;
+      const confirm = form.confirm_password.value;
+      let message = '';
+
+      if (username === '' || password === '' || confirm === '') {
+        message = 'Please fill in a username and a password.';
+      } else if (password.length < 8) {
+        message = 'Your password must be at least 8 characters.';
+      } else if (password !== confirm) {
+        message = 'The two passwords do not match.';
+      }
+
+      if (message !== '') {
+        event.preventDefault();          //stops sending, so you stay on this page
+        errorBox.textContent = message;  //textContent shows plain text, never HTML
+      }
+    });
+  </script>
 </body>
 </html>
