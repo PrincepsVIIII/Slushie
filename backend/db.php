@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config.php';
+
 function db(): PDO
 {
     static $connection = null;
@@ -9,23 +11,14 @@ function db(): PDO
         return $connection;
     }
 
-    $host = getenv('DB_HOST') ?: (getenv('SLUSHIE_DB_HOST') ?: 'localhost');
-    $port = getenv('DB_PORT') ?: '3306';
-    $name = getenv('DB_NAME') ?: (getenv('DB_DATABASE') ?: (getenv('SLUSHIE_DB_NAME') ?: ''));
-    $user = getenv('DB_USER') ?: (getenv('DB_USERNAME') ?: (getenv('SLUSHIE_DB_USER') ?: ''));
-    $password = getenv('DB_PASSWORD');
-    if ($password === false) {
-        $password = getenv('DB_PASS');
-    }
-    if ($password === false) {
-        $password = getenv('SLUSHIE_DB_PASSWORD');
-    }
+    $host = DB_HOST;
+    $port = DB_PORT;
+    $name = DB_NAME;
+    $user = DB_USER;
+    $password = DB_PASS;
 
     if ($name === '' || $user === '') {
         throw new RuntimeException('Database configuration is incomplete.');
-    }
-    if ($password === false) {
-        $password = '';
     }
 
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $name);
