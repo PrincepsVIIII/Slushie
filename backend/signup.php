@@ -117,9 +117,10 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
     } else {
         if (!isset($pdo) || !($pdo instanceof PDO)) {
             try {
-                require_once __DIR__ . '/auth/db.php';
+                require_once __DIR__ . '/db.php';
+                require_once __DIR__ . '/auth/schema.php';
                 $pdo = db();
-                db_ensure_users_table($pdo);
+                auth_ensure_users_table($pdo);
             } catch (Throwable $databaseError) {
                 error_log('Slushie signup database error: ' . $databaseError->getMessage());
                 http_response_code(503);

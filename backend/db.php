@@ -21,8 +21,11 @@ function db(): PDO
         $password = getenv('SLUSHIE_DB_PASSWORD');
     }
 
-    if ($name === '' || $user === '' || $password === false) {
+    if ($name === '' || $user === '') {
         throw new RuntimeException('Database configuration is incomplete.');
+    }
+    if ($password === false) {
+        $password = '';
     }
 
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $name);

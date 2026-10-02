@@ -19,7 +19,7 @@ The redirect targets default to `/login.php` and `/overview.php`. Set `SLUSHIE_L
 
 ## Database
 
-Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PHP server environment, and enable PDO MySQL. `DB_DATABASE`, `DB_USERNAME`, `DB_PASS`, and the older `SLUSHIE_DB_*` names are accepted as aliases. Do not commit credentials. Signup creates the `users` table if it does not exist, so its database account needs permission to create tables.
+Set `DB_HOST`, `DB_PORT`, `DB_NAME`, and `DB_USER` in the PHP server environment, and enable PDO MySQL. Set `DB_PASSWORD` when the account has a password; if the variable is absent, the backend uses an empty password for local development. `DB_DATABASE`, `DB_USERNAME`, `DB_PASS`, and the older `SLUSHIE_DB_*` names are accepted as aliases. Do not commit credentials. Signup creates the `users` table if it does not exist, so its database account needs permission to create tables.
 
 The code expects `users(id, username, password)`, with a positive integer ID, unique username, and a bcrypt hash in `password`. The password column needs at least 60 characters; `VARCHAR(255)` is suitable. Plaintext passwords are never accepted. Password input is not trimmed, and inputs over bcrypt's 72-byte limit are rejected.
 

@@ -57,18 +57,18 @@ function request(string $method, string $url, array $form = [], ?string $cookie 
     if ($body === false) {
         throw new RuntimeException("No HTTP response from {$url}.");
     }
-    if (!preg_match('/\s(\d{3})(?:\s|$)/', $headers[0] ?? '', $matches)) {
+    if (!preg_match('/\s(\d{3})(?:\s|$)/', $headers[0] ?? '', $statusMatches)) {
         throw new RuntimeException("Could not read the HTTP status for {$url}.");
     }
 
     $sessionCookie = null;
     $setCookie = response_header($headers, 'Set-Cookie');
-    if ($setCookie !== null && preg_match('/^PHPSESSID=([^;]*)/', $setCookie, $matches)) {
-        $sessionCookie = rawurldecode($matches[1]);
+    if ($setCookie !== null && preg_match('/^PHPSESSID=([^;]*)/', $setCookie, $cookieMatches)) {
+        $sessionCookie = rawurldecode($cookieMatches[1]);
     }
 
     return [
-        'status' => (int) $matches[1],
+        'status' => (int) $statusMatches[1],
         'headers' => $headers,
         'location' => response_header($headers, 'Location'),
         'cookie' => $sessionCookie,
@@ -113,7 +113,6 @@ try {
         throw new RuntimeException('SLUSHIE_TEST_DB_NAME must match the configured disposable database.');
     }
 
-    $testUsername = 'backendtest_' . bin2hex(random_bytes(8));
     $password = 'TestPassword2026!';
     $signupUrl = $baseUrl . '/api/signup';
     $loginUrl = $baseUrl . '/api/login';
@@ -123,9 +122,17 @@ try {
     check_result($wrongMethod['status'] === 405, 'signup rejects GET requests');
 
     $anonymousSession = request('GET', $sessionUrl);
-    require_condition($anonymousSession['status'] === 401, 'session endpoint rejects unauthenticated requests');
+    require_condition(
+        $anonymousSession['status'] === 401,
+        sprintf(
+            'session endpoint rejects unauthenticated requests (got HTTP %d: %s)',
+            $anonymousSession['status'],
+            trim($anonymousSession['body'])
+        )
+    );
     require_condition(is_string($anonymousSession['cookie']) && $anonymousSession['cookie'] !== '', 'anonymous session receives a session cookie');
 
+    $testUsername = 'backendtest_' . bin2hex(random_bytes(8));
     $invalidSignup = request('POST', $signupUrl, [
         'username' => $testUsername,
         'password' => $password,
@@ -140,9 +147,15 @@ try {
         'password' => $password,
         'confirm_password' => $password,
     ], $anonymousSession['cookie']);
-    require_condition($signup['status'] === 200, 'signup accepts valid credentials');
+    require_condition(
+        $signup['status'] === 200,
+        sprintf('signup accepts valid credentials (got HTTP %d: %s)', $signup['status'], trim($signup['body']))
+    );
     $signupData = json_decode($signup['body'], true);
-    require_condition(is_array($signupData) && ($signupData['success'] ?? null) === true, 'signup returns a successful result');
+    require_condition(
+        is_array($signupData) && ($signupData['success'] ?? null) === true,
+        sprintf('signup returns a successful result (got HTTP %d: %s)', $signup['status'], trim($signup['body']))
+    );
     require_condition(($signupData['username'] ?? null) === $testUsername, 'signup trims and normalizes the username');
     require_condition(is_string($signup['cookie']) && $signup['cookie'] !== $anonymousSession['cookie'], 'signup regenerates the session ID');
 
@@ -197,8 +210,14 @@ try {
 } finally {
     if ($connection instanceof PDO && is_string($testUsername)) {
         try {
-            $delete = $connection->prepare('DELETE FROM users WHERE username = :username');
-            $delete->execute(['username' => $testUsername]);
+            $tableExists = $connection->prepare(
+                'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = :table'
+            );
+            $tableExists->execute(['table' => 'users']);
+            if ((int) $tableExists->fetchColumn() > 0) {
+                $delete = $connection->prepare('DELETE FROM users WHERE username = :username');
+                $delete->execute(['username' => $testUsername]);
+            }
         } catch (Throwable $error) {
             $failures[] = 'Cleanup failed: ' . $error->getMessage();
             fwrite(STDERR, 'CLEANUP ERROR: ' . $error->getMessage() . "\n");
