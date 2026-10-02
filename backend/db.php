@@ -34,4 +34,3 @@ function db(): PDO
 
     return $connection;
 }
-}

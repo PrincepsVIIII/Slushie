@@ -86,7 +86,9 @@ function require_condition(bool $condition, string $message): void
 
 try {
     if (getenv('SLUSHIE_TEST_ALLOW_DB_WRITES') !== '1') {
-        throw new RuntimeException('Set SLUSHIE_TEST_ALLOW_DB_WRITES=1 to enable test account creation.');
+        throw new RuntimeException(
+            'Set SLUSHIE_TEST_ALLOW_DB_WRITES=1 in the PHP CLI process environment to enable test account creation.'
+        );
     }
 
     $baseUrl = rtrim((string) getenv('SLUSHIE_TEST_BASE_URL'), '/');
