@@ -169,6 +169,15 @@ try {
     }
 
     task_224_check(is_array($user), 'securedev exists after signup or was already present');
+
+
+
+    // ===========================================================================
+    // TESTS
+    // ===========================================================================
+
+
+    
     // Test 1, step 1: read securedev's stored hash and check its format.
     if (!is_array($user) || !is_string($user['password'] ?? null)) {
         throw new RuntimeException('Cannot continue without the securedev password hash.');
