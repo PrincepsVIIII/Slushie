@@ -1,0 +1,87 @@
+-- Slushie schema additions for card #163 (Overview / categorizing and quantifying dashboard)
+-- Run once per server, on aptitude and again on cattle.
+--
+-- This file creates the users table itself so it can run standalone against main
+-- before #224 merges. The definition is identical to backend/auth/schema.php on
+-- #224 (auth_ensure_users_table), and both use CREATE TABLE IF NOT EXISTS, so
+-- whichever runs first creates the table and the other is a harmless no-op -- the
+-- table comes out the same either way. transactions and budgets below carry
+-- foreign keys to users(id).
+
+-- ---------------------------------------------------------------------------
+-- 1. Accounts (users)
+--    Matches backend/auth/schema.php on #224 exactly.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 2. Transactions
+--    amount is SIGNED: purchases positive, refunds negative.
+--    bank_category is whatever the statement said.
+--    category is the Slushie-facing name shown on the Overview page.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS transactions (
+    id               INT AUTO_INCREMENT PRIMARY KEY,
+    user_id          INT            NOT NULL,
+    transaction_date DATE           NOT NULL,
+    posted_date      DATE           NULL,
+    card_no          VARCHAR(10)    NULL,
+    merchant         VARCHAR(255)   NOT NULL,
+    description      VARCHAR(255)   NULL,
+    bank_category    VARCHAR(50)    NULL,
+    category         VARCHAR(50)    NOT NULL DEFAULT 'Other',
+    amount           DECIMAL(10, 2) NOT NULL,
+    source           ENUM('imported', 'manual') NOT NULL DEFAULT 'imported',
+    created_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_tx_user_date (user_id, transaction_date),
+    KEY idx_tx_user_cat  (user_id, category),
+    CONSTRAINT fk_tx_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 3. Budgets (owned by story #3; Overview only reads it)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS budgets (
+    id       INT AUTO_INCREMENT PRIMARY KEY,
+    user_id  INT            NOT NULL,
+    category VARCHAR(50)    NOT NULL,
+    amount   DECIMAL(10, 2) NOT NULL,
+    UNIQUE KEY uq_budget_user_category (user_id, category),
+    CONSTRAINT fk_budget_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 4. Bank category -> Slushie category mapping
+--    Anything absent from this table falls through to 'Other'.
+--    'Payment/Credit' is deliberately absent AND excluded from spending,
+--    because a payment toward the card balance is not a purchase.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS category_map (
+    bank_category VARCHAR(50) NOT NULL PRIMARY KEY,
+    category      VARCHAR(50) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO category_map (bank_category, category) VALUES
+    ('Utilities',      'Housing and bills'),
+    ('Insurance',      'Housing and bills'),
+    ('Phone/Cable',    'Housing and bills'),
+    ('Grocery',        'Groceries'),
+    ('Dining',         'Eating out'),
+    ('Travel',         'Transport'),
+    ('Gas/Automotive', 'Transport'),
+    ('Other Services', 'Other'),
+    ('Merchandise',    'Other')
+ON DUPLICATE KEY UPDATE category = VALUES(category);
+
+-- ---------------------------------------------------------------------------
+-- 5. Backfill: apply the map to any rows already imported.
+--    The CSV import should do this at insert time; this is for existing rows.
+-- ---------------------------------------------------------------------------
+UPDATE transactions t
+LEFT JOIN category_map m ON m.bank_category = t.bank_category
+SET t.category = COALESCE(m.category, 'Other');
