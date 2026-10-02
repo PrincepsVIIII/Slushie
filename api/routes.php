@@ -4,6 +4,7 @@ declare(strict_types=1);
 // Send /api/* requests to this file from the web server.
 $routes = [
     '/api/login' => ['POST', 'auth_handle_login'],
+    '/api/signup' => ['POST', 'auth_handle_signup'],
     '/api/session' => ['GET', 'auth_handle_session'],
     '/api/logout' => ['POST', 'auth_handle_logout'],
 ];

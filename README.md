@@ -1,6 +1,6 @@
 # Slushie login backend
 
-This repository contains a small PHP login and session backend. There are no frontend pages or deployment database settings here yet.
+This repository contains a small PHP login, signup, and session backend.
 
 ## Routes
 
@@ -9,6 +9,7 @@ This repository contains a small PHP login and session backend. There are no fro
 | Method | Path | Behavior |
 | --- | --- | --- |
 | `POST` | `/api/login` | Accepts form fields `username` and `password`. On success, regenerates the session ID and redirects to Overview with `303`. Unknown users and wrong passwords both set the same generic session error and redirect to Login with `303`. |
+| `POST` | `/api/signup` | Accepts `username`, `password`, and `confirm_password`. Creates the account, starts a session, and redirects to Overview with `303`; JSON clients receive a JSON result. |
 | `GET` | `/api/session` | Returns `{"authenticated":true}` with `200`, or `{"authenticated":false}` with `401`. |
 | `POST` | `/api/logout` | Clears session data, expires the cookie, destroys the session, and redirects to Login with `303`. |
 
@@ -18,7 +19,7 @@ The redirect targets default to `/login.php` and `/overview.php`. Set `SLUSHIE_L
 
 ## Database
 
-Set `SLUSHIE_DB_HOST`, `SLUSHIE_DB_NAME`, `SLUSHIE_DB_USER`, and `SLUSHIE_DB_PASSWORD` in the PHP server environment, and enable PDO MySQL. Do not commit credentials.
+Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PHP server environment, and enable PDO MySQL. `DB_DATABASE`, `DB_USERNAME`, `DB_PASS`, and the older `SLUSHIE_DB_*` names are accepted as aliases. Do not commit credentials. Signup creates the `users` table if it does not exist, so its database account needs permission to create tables.
 
 The code expects `users(id, username, password)`, with a positive integer ID, unique username, and a bcrypt hash in `password`. The password column needs at least 60 characters; `VARCHAR(255)` is suitable. Plaintext passwords are never accepted. Password input is not trimmed, and inputs over bcrypt's 72-byte limit are rejected.
 

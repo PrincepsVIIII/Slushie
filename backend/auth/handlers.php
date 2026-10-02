@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/session.php';
-require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/../db.php';
 
 function auth_login_failed(): void
 {
@@ -21,13 +21,13 @@ function auth_handle_login(): void
         auth_login_failed();
     }
 
-    $username = trim($username);
+    $username = strtolower(trim($username));
     if ($username === '' || $password === '' || strlen($password) > 72) {
         auth_login_failed();
     }
 
     try {
-        $query = db()->prepare('SELECT id, password FROM users WHERE username = :username LIMIT 1');
+        $query = db()->prepare('SELECT id, password FROM users WHERE LOWER(TRIM(username)) = :username LIMIT 1');
         $query->execute(['username' => $username]);
         $user = $query->fetch();
     } catch (Throwable $error) {
@@ -53,6 +53,11 @@ function auth_handle_login(): void
     $_SESSION = ['user_id' => $userId];
     header('Location: ' . (getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php'), true, 303);
     exit;
+}
+
+function auth_handle_signup(): void
+{
+    require __DIR__ . '/../signup.php';
 }
 
 function auth_handle_session(): void

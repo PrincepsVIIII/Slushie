@@ -23,17 +23,8 @@
 // PHP sessions rely on a unique identifier stored in a cookie called "PHPSESSID".
 // Calling session_start() instructs PHP to either create a new session ID and
 // send the Set-Cookie: PHPSESSID header, or resume an existing session.
-if (session_status() === PHP_SESSION_NONE) {
-    // Fall back to system temporary directory if default session save path is not writable
-    $savePath = session_save_path();
-    if (empty($savePath) || !@is_dir($savePath) || !@is_writable($savePath)) {
-        $tempDir = sys_get_temp_dir();
-        if (@is_dir($tempDir) && @is_writable($tempDir)) {
-            @session_save_path($tempDir);
-        }
-    }
-    session_start();
-}
+require_once __DIR__ . '/auth/session.php';
+auth_start_session();
 
 // WHY CHECK IF THE USER IS ALREADY SIGNED IN?
 // If a user has already authenticated, allowing them to access or resubmit the
@@ -41,19 +32,10 @@ if (session_status() === PHP_SESSION_NONE) {
 // redirect authenticated users to the Overview page or inform them of their status.
 if (!empty($_SESSION['user_id']) || !empty($_SESSION['username'])) {
     if (!headers_sent()) {
-        header("Location: overview.php");
+        header('Location: ' . (getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php'), true, 303);
     }
     echo "You are already signed in.";
     exit();
-}
-
-// ----------------------------------------------------------------------------
-// 2. Database Connection
-// ----------------------------------------------------------------------------
-// We require the PDO database connection helper. If $pdo was already initialized
-// in the calling scope (such as in an automated test harness), we reuse it.
-if (!isset($pdo) || !($pdo instanceof PDO)) {
-    $pdo = require __DIR__ . '/db.php';
 }
 
 // Initialize error and state variables
@@ -102,7 +84,8 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
     // or different casing (e.g., "SIGNUPDEV" vs "signupdev").
     // Normalizing the input with trim() and strtolower() before querying the database
     // ensures case-insensitive and whitespace-padded duplicates are caught.
-    $formattedUsername = strtolower(trim($rawUsername));
+    $validInputTypes = is_string($rawUsername) && is_string($password) && is_string($confirmPassword);
+    $formattedUsername = $validInputTypes ? strtolower(trim($rawUsername)) : '';
 
     // ------------------------------------------------------------------------
     // Step 3C: Backend Input Validation
@@ -113,8 +96,12 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
     // validate all input rules to maintain data integrity.
     $minPasswordLength = 8;
 
-    if ($formattedUsername === '') {
+    if (!$validInputTypes) {
+        $errorMessage = 'Invalid signup input.';
+    } elseif ($formattedUsername === '') {
         $errorMessage = "Username is required.";
+    } elseif (strlen($formattedUsername) > 255) {
+        $errorMessage = 'Username must be 255 characters or fewer.';
     } elseif ($password === '') {
         $errorMessage = "Password is required.";
     } elseif ($confirmPassword === '') {
@@ -122,10 +109,24 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
     } elseif (strlen($password) < $minPasswordLength) {
         // Enforce strong minimum password length requirement
         $errorMessage = "Password must be at least {$minPasswordLength} characters long.";
+    } elseif (strlen($password) > 72) {
+        $errorMessage = 'Password must be 72 bytes or fewer.';
     } elseif ($password !== $confirmPassword) {
         // Enforce password confirmation match
         $errorMessage = "Passwords do not match.";
     } else {
+        if (!isset($pdo) || !($pdo instanceof PDO)) {
+            try {
+                require_once __DIR__ . '/auth/db.php';
+                $pdo = db();
+                db_ensure_users_table($pdo);
+            } catch (Throwable $databaseError) {
+                error_log('Slushie signup database error: ' . $databaseError->getMessage());
+                http_response_code(503);
+                exit('Signup is temporarily unavailable.');
+            }
+        }
+
         // --------------------------------------------------------------------
         // Step 3D: Duplicate Username Check with Prepared Statements
         // --------------------------------------------------------------------
@@ -137,9 +138,15 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
         // In the SQL query below, LOWER(TRIM(username)) ensures that even if existing
         // rows in the database have mixed casing or spaces, the check accurately catches them.
         $duplicateQuery = "SELECT id FROM users WHERE LOWER(TRIM(username)) = :username LIMIT 1";
-        $duplicateStmt = $pdo->prepare($duplicateQuery);
-        $duplicateStmt->execute([':username' => $formattedUsername]);
-        $existingUser = $duplicateStmt->fetch();
+        try {
+            $duplicateStmt = $pdo->prepare($duplicateQuery);
+            $duplicateStmt->execute([':username' => $formattedUsername]);
+            $existingUser = $duplicateStmt->fetch();
+        } catch (Throwable $databaseError) {
+            error_log('Slushie signup database error: ' . $databaseError->getMessage());
+            http_response_code(503);
+            exit('Signup is temporarily unavailable.');
+        }
 
         if ($existingUser) {
             // EXACT ERROR MESSAGE REQUIRED BY SPECIFICATION:
@@ -166,63 +173,55 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
             // immunity against SQL injection during account creation.
             $insertQuery = "INSERT INTO users (username, password) VALUES (:username, :password)";
             $insertStmt = $pdo->prepare($insertQuery);
-            $insertStmt->execute([
-                ':username' => $formattedUsername,
-                ':password' => $hashedPassword,
-            ]);
-
-            // Retrieve the auto-generated primary key ID for this new user
-            $newUserId = $pdo->lastInsertId();
-
-            // ----------------------------------------------------------------
-            // Step 3G: Session & Security Verification (Auto-Login)
-            // ----------------------------------------------------------------
-            // WHY REGENERATE SESSION ID?
-            // session_regenerate_id(true) issues a brand new PHPSESSID cookie and
-            // deletes the old session file. This prevents "Session Fixation" attacks,
-            // where an attacker attempts to force a known session ID onto the user.
-            if (session_status() === PHP_SESSION_NONE) {
-                $savePath = session_save_path();
-                if (empty($savePath) || !@is_dir($savePath) || !@is_writable($savePath)) {
-                    $tempDir = sys_get_temp_dir();
-                    if (@is_dir($tempDir) && @is_writable($tempDir)) {
-                        @session_save_path($tempDir);
-                    }
-                }
-                session_start();
-            }
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_regenerate_id(true);
-            }
-
-            // Store user identity in session storage to log the user in immediately
-            $_SESSION['user_id'] = $newUserId;
-            $_SESSION['username'] = $formattedUsername;
-
-            // Check if the client expects a JSON response
-            $isJson = (
-                (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) ||
-                (isset($_SERVER['CONTENT_TYPE']) && strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false)
-            );
-
-            if ($isJson) {
-                header('Content-Type: application/json');
-                echo json_encode([
-                    'success'  => true,
-                    'redirect' => 'overview.php',
-                    'user_id'  => $newUserId,
-                    'username' => $formattedUsername,
+            try {
+                $insertStmt->execute([
+                    ':username' => $formattedUsername,
+                    ':password' => $hashedPassword,
                 ]);
+            } catch (PDOException $databaseError) {
+                if ($databaseError->getCode() === '23000') {
+                    $errorMessage = 'That username is already taken.';
+                } else {
+                    error_log('Slushie signup database error: ' . $databaseError->getMessage());
+                    http_response_code(503);
+                    exit('Signup is temporarily unavailable.');
+                }
+            }
+
+            if ($errorMessage === '') {
+                $newUserId = (int) $pdo->lastInsertId();
+
+                // Regenerate the session ID before logging the new user in.
+                if (!session_regenerate_id(true) || $newUserId < 1) {
+                    http_response_code(503);
+                    exit('Signup is temporarily unavailable.');
+                }
+
+                $_SESSION['user_id'] = $newUserId;
+                $_SESSION['username'] = $formattedUsername;
+
+                $isJson = (
+                    (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false) ||
+                    (isset($_SERVER['CONTENT_TYPE']) && strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false)
+                );
+
+                if ($isJson) {
+                    header('Content-Type: application/json');
+                    echo json_encode([
+                        'success'  => true,
+                        'redirect' => getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php',
+                        'user_id'  => $newUserId,
+                        'username' => $formattedUsername,
+                    ]);
+                    exit();
+                }
+
+                if (!headers_sent()) {
+                    header('Location: ' . (getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php'), true, 303);
+                }
+                echo 'Redirecting to overview.php';
                 exit();
             }
-
-            // Redirect successful signups directly to the Overview page
-            // without requiring a separate login step.
-            if (!headers_sent()) {
-                header("Location: overview.php");
-            }
-            echo "Redirecting to overview.php";
-            exit();
         }
     }
 
