@@ -23,11 +23,13 @@ Set `DB_HOST`, `DB_PORT`, `DB_NAME`, and `DB_USER` in the PHP server environment
 
 The code expects `users(id, username, password)`, with a positive integer ID, unique username, and a bcrypt hash in `password`. The password column needs at least 60 characters; `VARCHAR(255)` is suitable. Plaintext passwords are never accepted. Password input is not trimmed, and inputs over bcrypt's 72-byte limit are rejected.
 
-## Running the auth integration test
+## Auth test flow
 
-The integration test sends HTTP requests to a running backend and creates then removes a test account. Use a dedicated disposable MySQL database whose name contains `test` (for example, `slushie_test`). The PHP server and the test CLI process each need the database settings in their own environment. The test CLI process also needs its three `SLUSHIE_TEST_*` variables.
+Run [`backend/tests/auth/task-224-tests.php`](backend/tests/auth/task-224-tests.php) for the login and session checks. The test reads the existing `securedev` account, sends HTTP requests to the configured backend, and does not create, update, or delete user accounts.
 
-In one PowerShell terminal, set the database environment and start the server from the repository root:
+Set `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` for both the PHP server and the test CLI. The test also requires `SLUSHIE_TEST_DB_NAME` to match the database selected by the CLI connection. Use the test database for local runs; when running on the dev server, configure these values for the dev server database.
+
+Start the server from the repository root:
 
 ```powershell
 $env:DB_HOST = '127.0.0.1'
@@ -37,25 +39,16 @@ $env:DB_PASSWORD = 'your_test_password'
 php -S 127.0.0.1:8000 api\routes.php
 ```
 
-In a second PowerShell terminal, set the same database environment and the test settings, then run the test:
+In a second PowerShell terminal, set the same database environment and run the test:
 
 ```powershell
 $env:DB_HOST = '127.0.0.1'
 $env:DB_NAME = 'slushie_test'
 $env:DB_USER = 'your_test_user'
 $env:DB_PASSWORD = 'your_test_password'
-$env:SLUSHIE_TEST_ALLOW_DB_WRITES = '1'
 $env:SLUSHIE_TEST_BASE_URL = 'http://127.0.0.1:8000'
 $env:SLUSHIE_TEST_DB_NAME = 'slushie_test'
-php backend\tests\auth_integration_test.php
+php backend\tests\auth\task-224-tests.php
 ```
 
-PowerShell `$env:` assignments apply to commands started from that terminal only. If using `setx`, open new terminals (and restart VS Code if needed) before running the test. Do not point the test at a production database or commit database credentials.
-
-## Sessions and later page integration
-
-Session cookies use `HttpOnly`, `SameSite=Lax`, and `Secure` when PHP receives an HTTPS request. Serve the site over HTTPS. The login form can display and clear `$_SESSION['login_error']` after a failed attempt.
-
-At the start of each protected page, require `backend/auth/session.php` and call `$userId = auth_require_login();` before output or any other `session_start()` call. Scope its data queries and updates to that ID with prepared statements; never use a URL or form account ID to select whose data to show or edit.
-
-The deployed schema, frontend paths, and browser/database checks need confirmation once those parts of the project exist.
+For dev-server runs, use the dev server's `DB_*` values and backend URL, and set `SLUSHIE_TEST_DB_NAME` to that server's database name. The script verifies its own database connection against this value before testing. It makes no database changes.
