@@ -59,19 +59,14 @@ These commands are for macOS with Homebrew. If PHP and MySQL are already install
 
 ## Run the API
 
-From the repository root, set the credentials in the **same terminal** that starts PHP:
+Fill in `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` in [`config.php`](config.php) with the MySQL connection details for your server. Do not commit a real password. Then run PHP from the repository root:
 
 ~~~bash
 cd /path/to/f26-Slushie
-export DB_HOST=127.0.0.1
-export DB_PORT=3306
-export DB_NAME=slushiedev
-export DB_USER=slushieapp
-export DB_PASSWORD='replace-this-password'
 php -S 127.0.0.1:8000 api/routes.php
 ~~~
 
-If your local account is `admin` with no password, use `export DB_USER=admin` and `export DB_PASSWORD=''` instead. Use the database name you actually created. The API base URL is **`http://127.0.0.1:8000`**. Run PHP from the repository root: from another directory, the relative `api/routes.php` path cannot be found.
+If your local account is `admin` with no password, set `DB_USER` to `admin` and leave `DB_PASS` as `''`. Use the database name you actually created. The API base URL is **`http://127.0.0.1:8000`**. Run PHP from the repository root: from another directory, the relative `api/routes.php` path cannot be found.
 
 As a routing check, `GET http://127.0.0.1:8000/api/session` should return `401 {"authenticated":false}` before login. This check does not confirm the database connection; signup or login does.
 
@@ -108,5 +103,6 @@ backend/auth/logout.php        Logout handler
 backend/auth/session.php       Session handler and shared session helpers
 backend/auth/schema.php        Creates the users table when signup needs it
 backend/db.php                 PDO MySQL connection
+config.php                     MySQL connection settings
 backend/tests/                  Postman collection for manual API checks
 ~~~
