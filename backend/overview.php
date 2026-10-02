@@ -1,2 +1,0 @@
-<?php
-// Overview page placeholder

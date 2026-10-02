@@ -37,3 +37,14 @@ function auth_require_login(): int
     header('Cache-Control: no-store');
     return $userId;
 }
+
+function auth_handle_session(): void
+{
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $authenticated = auth_user_id() !== null;
+    if (!$authenticated) {
+        http_response_code(401);
+    }
+    echo json_encode(['authenticated' => $authenticated]);
+}
