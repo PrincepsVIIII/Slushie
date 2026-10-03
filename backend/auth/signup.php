@@ -32,7 +32,7 @@ auth_start_session();
 // redirect authenticated users to the Overview page or inform them of their status.
 if (!empty($_SESSION['user_id']) || !empty($_SESSION['username'])) {
     if (!headers_sent()) {
-        header('Location: ' . (getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php'), true, 303);
+        header('Location: ' . auth_overview_path(), true, 303);
     }
     echo "You are already signed in.";
     exit();
@@ -210,7 +210,7 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
                     header('Content-Type: application/json');
                     echo json_encode([
                         'success'  => true,
-                        'redirect' => getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php',
+                        'redirect' => auth_overview_path(),
                         'user_id'  => $newUserId,
                         'username' => $formattedUsername,
                     ]);
@@ -218,7 +218,7 @@ if ($requestMethod === 'POST' || !empty($_POST)) {
                 }
 
                 if (!headers_sent()) {
-                    header('Location: ' . (getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php'), true, 303);
+                    header('Location: ' . auth_overview_path(), true, 303);
                 }
                 echo 'Redirecting to overview.php';
                 exit();

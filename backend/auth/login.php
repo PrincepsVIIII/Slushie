@@ -7,7 +7,7 @@ require_once __DIR__ . '/../db.php';
 function auth_login_failed(): void
 {
     $_SESSION['login_error'] = 'Invalid username or password.';
-    header('Location: ' . (getenv('SLUSHIE_LOGIN_PATH') ?: '/login.php'), true, 303);
+    header('Location: ' . auth_login_path(), true, 303);
     exit;
 }
 
@@ -51,7 +51,6 @@ function auth_handle_login(): void
         exit('Login is temporarily unavailable.');
     }
     $_SESSION = ['user_id' => $userId];
-    header('Location: ' . (getenv('SLUSHIE_OVERVIEW_PATH') ?: '/overview.php'), true, 303);
+    header('Location: ' . auth_overview_path(), true, 303);
     exit;
 }
-

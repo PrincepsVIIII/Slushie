@@ -12,7 +12,11 @@ $routes = [
 ];
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-$route = is_string($path) ? ($routes[$path] ?? null) : null;
+// The deployed app may live below a URL prefix (for example,
+// /CSE442/2026-Fall/cse-442q). Match the API path within that prefix.
+$apiPosition = is_string($path) ? strrpos($path, '/api/') : false;
+$apiPath = $apiPosition !== false ? substr($path, $apiPosition) : null;
+$route = $apiPath !== null ? ($routes[$apiPath] ?? null) : null;
 if ($route === null) {
     http_response_code(404);
     exit;

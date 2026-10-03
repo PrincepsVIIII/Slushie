@@ -1,0 +1,5 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /CSE442/2026-Fall/cse-442q/api/
+    RewriteRule ^(login|signup|session|logout)$ routes.php [END]
+</IfModule>

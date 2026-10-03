@@ -17,6 +17,6 @@ function auth_handle_logout(): void
         'samesite' => $cookie['samesite'] ?? 'Lax',
     ]);
     session_destroy();
-    header('Location: ' . (getenv('SLUSHIE_LOGIN_PATH') ?: '/login.php'), true, 303);
+    header('Location: ' . auth_login_path(), true, 303);
     exit;
 }

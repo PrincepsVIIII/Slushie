@@ -15,11 +15,11 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | Method | Path | Request | Response |
 | --- | --- | --- | --- |
 | `POST` | `/api/signup` | `username`, `password`, `confirm_password` as form fields or JSON | With `Accept: application/json`, returns JSON (`200` on success, `400` for validation errors). A form client without that header gets a `303` redirect on success. |
-| `POST` | `/api/login` | `username`, `password` as `x-www-form-urlencoded` form fields | `303` to `/overview.php` on success or `/login.php` on invalid credentials; `503` if the database is unavailable. |
+| `POST` | `/api/login` | `username`, `password` as `x-www-form-urlencoded` form fields | `303` to the app's `overview.php` on success or `frontend/login.php` on invalid credentials; `503` if the database is unavailable. |
 | `GET` | `/api/session` | Send the session cookie | `200 {"authenticated":true}` or `401 {"authenticated":false}`. |
-| `POST` | `/api/logout` | Send the session cookie | `303` to `/login.php`; the old session is no longer valid. |
+| `POST` | `/api/logout` | Send the session cookie | `303` to the app's `frontend/login.php`; the old session is no longer valid. |
 
-The redirect paths can be changed with `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH`. The local API router does not serve those pages. In Postman, turn off **Automatically follow redirects** for login and logout so you can inspect the `303` instead of seeing a `404` from the redirected page.
+Redirects keep the app's URL prefix. Their destinations can be changed with `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH`. The local API router does not serve those pages. In Postman, turn off **Automatically follow redirects** for login and logout so you can inspect the `303` instead of seeing a `404` from the redirected page.
 
 ## Set up MySQL locally
 
@@ -59,16 +59,23 @@ These commands are for macOS with Homebrew. If PHP and MySQL are already install
 
 ## Run the API
 
-Fill in `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` in [`config.php`](config.php) with the MySQL connection details for your server. Do not commit a real password. Then run PHP from the repository root:
+Fill in `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS` in [`config.php`](config.php) with the MySQL connection details for your server. This file is gitignored, so provision it separately on Aptitude; do not commit a real password. Then run PHP from the repository root:
 
 ~~~bash
 cd /path/to/f26-Slushie
-php -S 127.0.0.1:8000 api/routes.php
+test -f "$PWD/api/routes.php"
+php -S 127.0.0.1:8000 -t "$PWD" "$PWD/api/routes.php"
 ~~~
 
-If your local account is `admin` with no password, set `DB_USER` to `admin` and leave `DB_PASS` as `''`. Use the database name you actually created. The API base URL is **`http://127.0.0.1:8000`**. Run PHP from the repository root: from another directory, the relative `api/routes.php` path cannot be found.
+If your local account is `admin` with no password, set `DB_USER` to `admin` and leave `DB_PASS` as `''`. Use the database name you actually created. The API base URL is **`http://127.0.0.1:8000`**. Restart the PHP server after changing its launch command. The absolute document-root and router paths above avoid `Failed opening required 'api/routes.php'` when PHP is started from another directory.
 
 As a routing check, `GET http://127.0.0.1:8000/api/session` should return `401 {"authenticated":false}` before login. This check does not confirm the database connection; signup or login does.
+
+To test the Apache/XAMPP deployment path locally, serve the project from `<xampp-htdocs>/CSE442/2026-Fall/cse-442q/` and start XAMPP's Apache and MySQL. Include the hidden `api/.htaccess` file and provision `config.php`. Apache needs `mod_rewrite` and permission to use rewrite rules from `.htaccess`. Set Postman's `base_url` to `http://localhost/CSE442/2026-Fall/cse-442q` and check `GET {{base_url}}/api/session` for `401` while signed out. This tests Apache's URL rewrite as well as the PHP handler; the `php -S` command above runs the router directly.
+
+For a deployment under a URL prefix, set Postman's `base_url` to that full prefix (for example, `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q`). The PHP router accepts both `/api/login` and prefixed paths such as `/CSE442/2026-Fall/cse-442q/api/login`. The server or reverse proxy must still send those API requests to `api/routes.php`; files in `backend/auth/` are handlers, not directly addressable `/api/*` endpoints. A direct `POST /api/login` returns a `303` or `503` once it reaches the login handler, so a `404` indicates a routing or URL problem. Check `GET /api/session` first: an unauthenticated request should return `401`.
+
+If Aptitude serves the project with Apache, include [`api/.htaccess`](api/.htaccess) when copying the project. It maps `/CSE442/2026-Fall/cse-442q/api/{login,signup,session,logout}` to `api/routes.php`. Apache must have `mod_rewrite` enabled and allow rewrite rules from `.htaccess` for this directory. A PHP built-in server ignores `.htaccess`; it must be launched with `api/routes.php` as its router, and any reverse proxy must forward the project-prefixed API paths to it. If `GET {{base_url}}/api/session` still returns `404` after deployment, check the server or proxy routing before debugging the auth handler.
 
 ## Test with Postman
 
@@ -79,8 +86,8 @@ For a clean end-to-end test, send these requests in this order:
 1. `GET /api/session` before login: expect `401` and `{"authenticated":false}`.
 2. `POST /api/signup` with `x-www-form-urlencoded` fields `username`, `password`, and `confirm_password`. Add `Accept: application/json` to see a `200` JSON success result. Log out first if Postman already has a session, and use a new username if an earlier signup created the account.
 3. `GET /api/session` using Postman's cookie jar: expect `200` and `{"authenticated":true}`.
-4. `POST /api/logout`: expect `303` to `/login.php`. Then `GET /api/session`: expect `401`.
-5. `POST /api/login` with `x-www-form-urlencoded` `username` and `password`: expect `303` to `/overview.php`. Then `GET /api/session`: expect `200` and `{"authenticated":true}`.
+4. `POST /api/logout`: expect `303` to the app's `frontend/login.php`. Then `GET /api/session`: expect `401`.
+5. `POST /api/login` with `x-www-form-urlencoded` `username` and `password`: expect `303` to the app's `overview.php`. Then `GET /api/session`: expect `200` and `{"authenticated":true}`.
 6. To test a wrong password, log out first, send login with the wrong password, and check that the session stays unauthenticated.
 
 Postman must keep the `PHPSESSID` cookie between related requests. The numbered collection requests cover additional login cases, but their numbering does not set up the required session state automatically. Run the anonymous session request after logout. For the replay-after-logout request, replace its sample `PHPSESSID` value with an ID captured from your own session before logout; a fixed ID from someone else's run does not test replay of *your* session.
