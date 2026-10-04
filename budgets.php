@@ -520,7 +520,7 @@ $monthLbl = strtoupper(date('F Y'));
           <small>Personal account</small>
         </div>
       </div>
-      <form class="nav" style="margin-top:6px" method="post" action="api/logout">
+      <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
         <button type="submit"><span class="ic"></span>Log out</button>
       </form>
     </div>
