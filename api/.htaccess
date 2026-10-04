@@ -1,5 +1,6 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /CSE442/2026-Fall/cse-442q/api/
-    RewriteRule ^(login|signup|session|logout)$ routes.php [END]
+    # Preserve the URL prefix used by this Apache host.
+    RewriteCond %{REQUEST_URI} ^(.*/api/)(?:login|signup|session|logout)$
+    RewriteRule ^(login|signup|session|logout)$ %1routes.php [END]
 </IfModule>

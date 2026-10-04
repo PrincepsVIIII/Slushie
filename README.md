@@ -71,26 +71,38 @@ If your local account is `admin` with no password, set `DB_USER` to `admin` and 
 
 As a routing check, `GET http://127.0.0.1:8000/api/session` should return `401 {"authenticated":false}` before login. This check does not confirm the database connection; signup or login does.
 
-To test the Apache/XAMPP deployment path locally, serve the project from `<xampp-htdocs>/CSE442/2026-Fall/cse-442q/` and start XAMPP's Apache and MySQL. Include the hidden `api/.htaccess` file and provision `config.php`. Apache needs `mod_rewrite` and permission to use rewrite rules from `.htaccess`. Set Postman's `base_url` to `http://localhost/CSE442/2026-Fall/cse-442q` and check `GET {{base_url}}/api/session` for `401` while signed out. This tests Apache's URL rewrite as well as the PHP handler; the `php -S` command above runs the router directly.
+On this development machine, `/Applications/XAMPP/xamppfiles/htdocs/CSE442/2026-Fall/cse-442q` links to this repository. Start XAMPP's Apache and MySQL. The local base URL is **`http://localhost/CSE442/2026-Fall/cse-442q`**. The older `/f26-Slushie` link also works, but using the server path locally checks the same URL shape as development and production. The rewrite rule in `api/.htaccess` uses the requested `/api/` prefix, so the same file handles both paths. Apache needs `mod_rewrite`, `FollowSymLinks`, and permission to use rewrite rules from `.htaccess`.
 
-For a deployment under a URL prefix, set Postman's `base_url` to that full prefix (for example, `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q`). The PHP router accepts both `/api/login` and prefixed paths such as `/CSE442/2026-Fall/cse-442q/api/login`. The server or reverse proxy must still send those API requests to `api/routes.php`; files in `backend/auth/` are handlers, not directly addressable `/api/*` endpoints. A direct `POST /api/login` returns a `303` or `503` once it reaches the login handler, so a `404` indicates a routing or URL problem. Check `GET /api/session` first: an unauthenticated request should return `401`.
+The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. For the Overview page, import `db/schema.sql` to create `transactions`, `budgets`, and `category_map` as well. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
 
-If Aptitude serves the project with Apache, include [`api/.htaccess`](api/.htaccess) when copying the project. It maps `/CSE442/2026-Fall/cse-442q/api/{login,signup,session,logout}` to `api/routes.php`. Apache must have `mod_rewrite` enabled and allow rewrite rules from `.htaccess` for this directory. A PHP built-in server ignores `.htaccess`; it must be launched with `api/routes.php` as its router, and any reverse proxy must forward the project-prefixed API paths to it. If `GET {{base_url}}/api/session` still returns `404` after deployment, check the server or proxy routing before debugging the auth handler.
+On Aptitude (development) and Cattle (production), serve the repository at `/CSE442/2026-Fall/cse-442q` and include the hidden `api/.htaccess` file and a server-specific, uncommitted `config.php`. The base URLs are `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q` and `https://cattle.cse.buffalo.edu/CSE442/2026-Fall/cse-442q`. The `base_url` value ends at `cse-442q`; requests append `/api/login`, `/api/session`, and so on. The server or reverse proxy must send those API requests to `api/routes.php`; files in `backend/auth/` are handlers, not directly addressable `/api/*` endpoints. Check `GET {{base_url}}/api/session` first: an unauthenticated request should return `401`. A `404` means the request did not reach the auth route.
+
+When deploying by `scp`, copy `api/` (including its hidden `.htaccess`), `backend/`, `frontend/`, and the root PHP pages required by the app. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` to a server database if its Overview tables have not been created there. A successful local XAMPP check does not update the two servers.
+
+For Apache, [`api/.htaccess`](api/.htaccess) maps the four API routes to `api/routes.php` using the URL prefix of the incoming request. Enable `mod_rewrite` and allow `FileInfo` overrides (or `AllowOverride All`) for the project directory. A PHP built-in server ignores `.htaccess`; launch it with `api/routes.php` as its router. A reverse proxy must forward the project-prefixed API paths to that router.
 
 ## Test with Postman
 
-Import [`backend/tests/Task_224.postman_collection.json`](backend/tests/Task_224.postman_collection.json) into Postman. Set its **collection variable** `base_url` to `http://127.0.0.1:8000` with no trailing slash. The collection contains manual requests, not automated assertions; use a disposable local account and check each status, response body, and `Location` header yourself.
+[`backend/tests/Task_224.postman_collection.json`](backend/tests/Task_224.postman_collection.json) is an exported snapshot, not the live Postman tests. In your actual Postman collection or environment, set `base_url` to one of these values, without `/api` or a trailing slash:
+
+| Target | `base_url` |
+| --- | --- |
+| XAMPP | `http://localhost/CSE442/2026-Fall/cse-442q` |
+| Aptitude (development) | `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q` |
+| Cattle (production) | `https://cattle.cse.buffalo.edu/CSE442/2026-Fall/cse-442q` |
+
+For login and logout, turn off **Automatically follow redirects** in each request's Settings tab to inspect the `303` response.
 
 For a clean end-to-end test, send these requests in this order:
 
 1. `GET /api/session` before login: expect `401` and `{"authenticated":false}`.
-2. `POST /api/signup` with `x-www-form-urlencoded` fields `username`, `password`, and `confirm_password`. Add `Accept: application/json` to see a `200` JSON success result. Log out first if Postman already has a session, and use a new username if an earlier signup created the account.
+2. `POST /api/signup` with `x-www-form-urlencoded` fields `username`, `password`, and `confirm_password`, plus `Accept: application/json`: expect `200` JSON with `success: true`. Log out first if Postman already has a session, and use a new username if an earlier signup created the account. Use that username and password for the later login request.
 3. `GET /api/session` using Postman's cookie jar: expect `200` and `{"authenticated":true}`.
 4. `POST /api/logout`: expect `303` to the app's `frontend/login.php`. Then `GET /api/session`: expect `401`.
 5. `POST /api/login` with `x-www-form-urlencoded` `username` and `password`: expect `303` to the app's `overview.php`. Then `GET /api/session`: expect `200` and `{"authenticated":true}`.
 6. To test a wrong password, log out first, send login with the wrong password, and check that the session stays unauthenticated.
 
-Postman must keep the `PHPSESSID` cookie between related requests. The numbered collection requests cover additional login cases, but their numbering does not set up the required session state automatically. Run the anonymous session request after logout. For the replay-after-logout request, replace its sample `PHPSESSID` value with an ID captured from your own session before logout; a fixed ID from someone else's run does not test replay of *your* session.
+Postman must keep the `PHPSESSID` cookie between related requests; check **Cookies** for the target host if the session result is unexpected. Run the anonymous session request after logout. Log out before each negative login case so an earlier successful session does not remain authenticated. To test replay after logout, save your own `PHPSESSID` value before logout, clear Postman's cookies for that host after logout, and send a session request with the saved cookie. A fixed cookie from an exported collection does not test replay of *your* session.
 
 To inspect the stored hash after signup, connect to your local database and run:
 
