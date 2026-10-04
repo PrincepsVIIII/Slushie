@@ -1,6 +1,6 @@
-# Slushie authentication API
+# Slushie PHP API
 
-This repository contains a PHP API for signup, login, session checks, and logout. It stores users in MySQL and uses a `PHPSESSID` cookie to keep a user signed in.
+This repository contains PHP endpoints for authentication and bills. It stores users and bills in MySQL and uses a `PHPSESSID` cookie to keep a user signed in.
 
 ## How requests flow
 
@@ -9,6 +9,7 @@ This repository contains a PHP API for signup, login, session checks, and logout
 3. **Login** in [`backend/auth/login.php`](backend/auth/login.php) reads form fields `username` and `password`. It finds the user, checks the submitted password with `password_verify()`, regenerates the session ID, and stores `user_id` in the session. A wrong password or unknown username follows the same failure path.
 4. **Session check** in [`backend/auth/session.php`](backend/auth/session.php) reads the `PHPSESSID` cookie and returns whether the session has a valid `user_id`. It does not query MySQL.
 5. **Logout** in [`backend/auth/logout.php`](backend/auth/logout.php) clears and destroys the session and expires its cookie.
+6. **Bills** in [`backend/bills.php`](backend/bills.php) uses the session's numeric `user_id` for every read and write. Clients do not supply a username or user ID.
 
 Passwords are never stored as plaintext. Username input is trimmed and lowercased; password input is kept as entered. Signup requires a password of at least 8 characters and at most 72 bytes.
 
@@ -18,6 +19,13 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `POST` | `/api/login.php` | `username`, `password` as `x-www-form-urlencoded` form fields | `303` to the app's `overview.php` on success or `frontend/login.php` on invalid credentials; `503` if the database is unavailable. |
 | `GET` | `/api/session.php` | Send the session cookie | `200 {"authenticated":true}` or `401 {"authenticated":false}`. |
 | `POST` | `/api/logout.php` | Send the session cookie | `303` to the app's `frontend/login.php`; the old session is no longer valid. |
+| `GET` | `/api/bills.php` | Send the session cookie | `200` JSON array of all owned bills, including past bills. |
+| `GET` | `/api/bills.php?view=upcoming&limit=3` | Send the session cookie; `limit` is optional | `200` JSON array of bills due today or later, ordered by due date then ID. Without `limit`, returns all upcoming bills. |
+| `POST` | `/api/bills.php` | JSON `name`, `amount`, `dueDate` | `201` with the created bill. |
+| `PATCH` | `/api/bills.php?id=123` | JSON with at least one of `name`, `amount`, `dueDate` | `200` with the updated bill. |
+| `DELETE` | `/api/bills.php?id=123` | Send the session cookie | `204` with no body. |
+
+Bill JSON uses `{ "id": 123, "name": "Electric", "amount": "85.50", "dueDate": "2026-10-05" }`. Amounts are returned as decimal strings to preserve cents; writes accept a JSON number or decimal string. Names must be nonblank and at most 255 characters, amounts must be greater than zero with at most two decimal places, and dates must be real `YYYY-MM-DD` dates. `id` and `limit` must be positive integers. The upcoming cutoff is today's date in `America/New_York`. Bill requests return `401` without a session, `404` for a missing or another user's bill ID, `400` for invalid values, and `415` if a write body is not JSON.
 
 Redirects keep the app's URL prefix. Their destinations can be changed with `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH`. In Postman, turn off **Automatically follow redirects** for login and logout so you can inspect the `303`.
 
@@ -43,11 +51,11 @@ These commands are for macOS with Homebrew. If PHP and MySQL are already install
    ~~~sql
    CREATE DATABASE IF NOT EXISTS slushiedev CHARACTER SET utf8mb4;
    CREATE USER 'slushieapp'@'127.0.0.1' IDENTIFIED BY 'replace-this-password';
-   GRANT SELECT, INSERT, CREATE ON slushiedev.* TO 'slushieapp'@'127.0.0.1';
+   GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES ON slushiedev.* TO 'slushieapp'@'127.0.0.1';
    EXIT;
    ~~~
 
-   `CREATE` is needed because the first valid signup creates the `users` table. If you already have a local MySQL account, such as `admin` with an empty password, you can use it if it has `SELECT`, `INSERT`, and `CREATE` privileges on this database.
+   `CREATE` is needed because the first valid signup creates the `users` table. `UPDATE` and `DELETE` are needed for bill edits, and `REFERENCES` is needed to create the bill foreign key. If you already have a local MySQL account, make sure it has these privileges.
 
 4. Check that the app user can connect (the client will prompt for the password):
 
@@ -72,11 +80,11 @@ As an endpoint check, `GET http://127.0.0.1:8000/api/session.php` should return 
 
 On this development machine, `/Applications/XAMPP/xamppfiles/htdocs/CSE442/2026-Fall/cse-442q` links to this repository. Start XAMPP's Apache and MySQL. The local base URL is **`http://localhost/CSE442/2026-Fall/cse-442q`**. The older `/f26-Slushie` link also works. The `.php` endpoints do not depend on Apache rewrite rules.
 
-The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. For the Overview page, import `db/schema.sql` to create `transactions`, `budgets`, and `category_map` as well. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
+The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. Import `db/schema.sql` before using bills to create `bills` (and the Overview tables). It is safe to re-run because the table definitions use `CREATE TABLE IF NOT EXISTS`. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
 
 On Aptitude (development) and Cattle (production), serve the repository at `/CSE442/2026-Fall/cse-442q` and provide a server-specific, uncommitted `config.php`. The base URLs are `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q` and `https://cattle.cse.buffalo.edu/CSE442/2026-Fall/cse-442q`. The `base_url` value ends at `cse-442q`; requests append `/api/login.php`, `/api/session.php`, and so on. The web server serves these PHP files directly. Check `GET {{base_url}}/api/session.php` first: an unauthenticated request should return `401`. An HTML `404` means the file is not reachable at that URL.
 
-When deploying by `scp`, copy the four `api/*.php` endpoint files, `backend/`, `frontend/`, and the root PHP pages required by the app. Delete the old `api/.htaccess` and `api/routes.php` from the server. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` to a server database if its Overview tables have not been created there. A successful local XAMPP check does not update the two servers.
+When deploying by `scp`, copy all `api/*.php` endpoint files, `backend/`, `frontend/`, and the root PHP pages required by the app. Delete the old `api/.htaccess` and `api/routes.php` from the server. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` to add the bills table. A successful local XAMPP check does not update the two servers.
 
 The `api/` endpoint files require PHP support but no URL rewrite configuration. The PHP built-in server can run them with the document-root command above.
 
@@ -103,6 +111,10 @@ For a clean end-to-end test, send these requests in this order:
 
 Postman must keep the `PHPSESSID` cookie between related requests; check **Cookies** for the target host if the session result is unexpected. Run the anonymous session request after logout. Log out before each negative login case so an earlier successful session does not remain authenticated. To test replay after logout, save your own `PHPSESSID` value before logout, clear Postman's cookies for that host after logout, and send a session request with the saved cookie. A fixed cookie from an exported collection does not test replay of *your* session.
 
+### Upcoming bills collection
+
+[`backend/tests/Upcoming_Bills.postman_collection.json`](backend/tests/Upcoming_Bills.postman_collection.json) creates and checks the bill fixtures through the API. Use an empty, dedicated `bob` test account in a database where `db/schema.sql` has been applied. Create `bob` once through `/api/signup.php` if needed, then set `base_url` and `bob_password` in a private Postman environment. Run the collection in order with Postman's cookie jar enabled and without automatically following the login redirect. The collection calculates due dates from the current New York date, runs the six bill cases, checks validation and cross-user ownership, and deletes its fixtures at the end. For the cross-user checks, also create an empty, dedicated second test account and set `other_username` and `other_password` in the environment.
+
 To inspect the stored hash after signup, connect to your local database and run:
 
 ~~~sql
@@ -118,6 +130,8 @@ api/signup.php                  Signup endpoint
 api/login.php                   Login endpoint
 api/session.php                 Session endpoint
 api/logout.php                  Logout endpoint
+api/bills.php                   Bills endpoint (all methods and upcoming view)
+backend/bills.php               Bill validation and database operations
 backend/auth/signup.php        Signup implementation
 backend/auth/login.php         Login handler
 backend/auth/logout.php        Logout handler
@@ -126,4 +140,5 @@ backend/auth/schema.php        Creates the users table when signup needs it
 backend/db.php                 PDO MySQL connection
 config.php                     MySQL connection settings
 backend/tests/                  Postman collection for manual API checks
+db/schema.sql                   Database schema, including bills
 ~~~
