@@ -16,8 +16,8 @@
         "method": "POST",
         "header": [
           {
-            "key": "",
-            "value": ""
+            "key": "Accept",
+            "value": "application/json"
           }
         ],
         "body": {
@@ -38,13 +38,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/signup",
+          "raw": "{{base_url}}/api/signup.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "signup"
+            "signup.php"
           ]
         }
       },
@@ -72,13 +72,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -106,13 +106,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -140,13 +140,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -174,13 +174,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -208,13 +208,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -242,13 +242,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -276,13 +276,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -301,13 +301,13 @@
           "urlencoded": []
         },
         "url": {
-          "raw": "{{base_url}}/api/session",
+          "raw": "{{base_url}}/api/session.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "session"
+            "session.php"
           ]
         }
       },
@@ -335,13 +335,13 @@
           ]
         },
         "url": {
-          "raw": "{{base_url}}/api/login",
+          "raw": "{{base_url}}/api/login.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "login"
+            "login.php"
           ]
         }
       },
@@ -356,13 +356,13 @@
         "method": "POST",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/logout",
+          "raw": "{{base_url}}/api/logout.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "logout"
+            "logout.php"
           ]
         }
       },
@@ -382,13 +382,13 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/session?=",
+          "raw": "{{base_url}}/api/session.php?=",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "session"
+            "session.php"
           ],
           "query": [
             {

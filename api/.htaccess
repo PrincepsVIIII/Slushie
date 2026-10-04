@@ -1,6 +1,0 @@
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    # Preserve the URL prefix used by this Apache host.
-    RewriteCond %{REQUEST_URI} ^(.*/api/)(?:login|signup|session|logout)$
-    RewriteRule ^(login|signup|session|logout)$ %1routes.php [END]
-</IfModule>
