@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Classic form login page: the backend (POST /api/login) redirects back here
+// Classic form login page: the backend (POST /api/login.php) redirects back here
 // with the error in $_SESSION['login_error'] on failure. We read it once
 // before render, then clear it so refreshing the page doesn't re-show it.
 session_start();
@@ -49,7 +49,7 @@ unset($_SESSION['login_error']);
         <h1>Welcome back</h1>
         <p class="sub">Log in to pick up where you left off.</p>
 
-        <form id="login-form" method="post" action="../api/login" novalidate>
+        <form id="login-form" method="post" action="../api/login.php" novalidate>
           <div id="form-message" class="form-message" role="alert" aria-live="polite"<?= $loginError === null ? ' hidden' : '' ?>><?= htmlspecialchars($loginError ?? '', ENT_QUOTES, 'UTF-8') ?></div>
 
           <div class="field">
