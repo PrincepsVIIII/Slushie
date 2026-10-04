@@ -49,7 +49,7 @@ unset($_SESSION['login_error']);
         <h1>Welcome back</h1>
         <p class="sub">Log in to pick up where you left off.</p>
 
-        <form id="login-form" method="post" action="/api/login" novalidate>
+        <form id="login-form" method="post" action="../api/login" novalidate>
           <div id="form-message" class="form-message" role="alert" aria-live="polite"<?= $loginError === null ? ' hidden' : '' ?>><?= htmlspecialchars($loginError ?? '', ENT_QUOTES, 'UTF-8') ?></div>
 
           <div class="field">

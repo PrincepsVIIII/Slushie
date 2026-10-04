@@ -66,7 +66,7 @@
         <h1>Create your Slushie account</h1>
         <p class="subtitle">It takes about two minutes to get set up.</p>
         <p id="form-error" class="error" role="alert"></p>
-        <form method="POST" action="../backend/auth/signup.php">
+        <form method="POST" action="../api/signup">
           <label for="username">Username</label>
           <input type="text" id="username" name="username">
 

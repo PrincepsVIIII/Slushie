@@ -21,8 +21,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/db.php';
-require_once __DIR__ . '/auth/session.php';
+require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/auth/session.php';
 
 // ?demo=1     sample figures, so the populated layout can be shown
 // ?demo=empty the first run state, so the import call to action can be shown
@@ -310,16 +310,7 @@ $monthLbl = strtoupper(date('F Y'));
           <small>Personal account</small>
         </div>
       </div>
-      <!--
-        Log out hits the team's logout endpoint, which is POST /api/logout
-        (see api/routes.php -> auth_handle_logout), so it must be a form, not a link.
-        TODO(#163): api/routes.php matches the LITERAL path "/api/logout", but under
-        the cse-442q/ subfolder the request path is "/CSE442/2026-Fall/cse-442q/api/logout",
-        which will not match that table and 404s. The action below is relative per the
-        subfolder rule; confirm the web server's /api rewrite (and adjust this action if
-        needed) once #224 lands and the routing is settled.
-      -->
-      <form class="nav" style="margin-top:6px" method="post" action="../api/logout">
+      <form class="nav" style="margin-top:6px" method="post" action="api/logout">
         <button type="submit"><span class="ic"></span>Log out</button>
       </form>
     </div>

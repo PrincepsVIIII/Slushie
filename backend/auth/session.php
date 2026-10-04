@@ -1,6 +1,33 @@
 <?php
 declare(strict_types=1);
 
+function auth_base_path(): string
+{
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    if (!is_string($path)) {
+        return '';
+    }
+
+    foreach (['/api/', '/frontend/', '/overview.php'] as $marker) {
+        $position = strrpos($path, $marker);
+        if ($position !== false) {
+            return substr($path, 0, $position);
+        }
+    }
+
+    return '';
+}
+
+function auth_login_path(): string
+{
+    return getenv('SLUSHIE_LOGIN_PATH') ?: auth_base_path() . '/frontend/login.php';
+}
+
+function auth_overview_path(): string
+{
+    return getenv('SLUSHIE_OVERVIEW_PATH') ?: auth_base_path() . '/overview.php';
+}
+
 function auth_start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -31,7 +58,7 @@ function auth_require_login(): int
 {
     $userId = auth_user_id();
     if ($userId === null) {
-        header('Location: ' . (getenv('SLUSHIE_LOGIN_PATH') ?: '/login.php'), true, 303);
+        header('Location: ' . auth_login_path(), true, 303);
         exit;
     }
     header('Cache-Control: no-store');
