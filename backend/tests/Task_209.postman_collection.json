@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "bf7f908e-7c80-4959-a9bf-00f21704b0c0",
     "name": "Task 209",
-    "description": "Run in order against an empty dedicated bob account. Set base_url, bob_password, other_username, and other_password in a private Postman environment. Create both accounts once before running. The collection creates and removes its own bill fixtures.",
+    "description": "Run in order against empty dedicated bob and second-user accounts. Set base_url, bob_password, other_username, and other_password in a private Postman environment. Apply the bills recurrence migration first. The collection creates and removes one-time and recurring fixtures.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "58588032",
     "_collection_link": "https://go.postman.co/collection/58588032-bf7f908e-7c80-4959-a9bf-00f21704b0c0?source=collection_link"
@@ -16,7 +16,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {\n  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'\n}).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));\nconst today = `${parts.year}-${parts.month}-${parts.day}`;\nfunction shifted(days) {\n  const date = new Date(`${today}T12:00:00Z`);\n  date.setUTCDate(date.getUTCDate() + days);\n  return date.toISOString().slice(0, 10);\n}\nfor (const [key, days] of Object.entries({rent_due: 0, electric_due: 4, internet_due: 9,\n                                         phone_due: 14, old_due: -30, shared_due: 20})) {\n  pm.collectionVariables.set(key, shifted(days));\n}"
+              "const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {\n  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'\n}).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));\nconst today = `${parts.year}-${parts.month}-${parts.day}`;\nfunction shifted(days) {\n  const date = new Date(`${today}T12:00:00Z`);\n  date.setUTCDate(date.getUTCDate() + days);\n  return date.toISOString().slice(0, 10);\n}\nfor (const [key, days] of Object.entries({rent_due: 0, electric_due: 4, internet_due: 9,\n                                         phone_due: 14, old_due: -30, shared_due: 20})) {\n  pm.collectionVariables.set(key, shifted(days));\n}\nconst recurrenceYear = Number(parts.year);\nconst recurrenceMonth = Number(parts.month) - 1;\nconst recurrenceDay = Number(parts.day);\nfunction monthDate(year, month, day) {\n  return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);\n}\npm.collectionVariables.set('biweekly_start', shifted(-15));\npm.collectionVariables.set('biweekly_next', shifted(13));\npm.collectionVariables.set('monthly_start', monthDate(recurrenceYear, recurrenceMonth - 1, 15));\npm.collectionVariables.set('monthly_next', monthDate(recurrenceYear,\n  recurrenceMonth + (recurrenceDay <= 15 ? 0 : 1), 15));\npm.collectionVariables.set('annual_start', monthDate(recurrenceYear - 1, 0, 1));\npm.collectionVariables.set('annual_next', monthDate(recurrenceYear +\n  (recurrenceMonth === 0 && recurrenceDay === 1 ? 0 : 1), 0, 1));\npm.collectionVariables.set('custom_start', shifted(-9));\npm.collectionVariables.set('custom_next_10', shifted(1));\npm.collectionVariables.set('custom_next_20', shifted(11));"
             ]
           }
         },
@@ -1432,12 +1432,559 @@
       "response": []
     },
     {
-      "name": "Create bob",
+      "name": "34 - Create Biweekly bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Biweekly bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('biweekly');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('biweekly_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('biweekly_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Biweekly bill\",\"amount\":\"20.00\",\"dueDate\":\"{{biweekly_start}}\",\"recurrence\":\"biweekly\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "35 - Create Monthly bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Monthly bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('monthly');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('monthly_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('monthly_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Monthly bill\",\"amount\":\"20.00\",\"dueDate\":\"{{monthly_start}}\",\"recurrence\":\"monthly\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "36 - Create Annual bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Annual bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('annual');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('annual_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('annual_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Annual bill\",\"amount\":\"20.00\",\"dueDate\":\"{{annual_start}}\",\"recurrence\":\"annual\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "37 - Test 7: standard recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const bills = pm.response.json();",
+              "const expected = {",
+              "  'Biweekly bill': ['biweekly_next', 'biweekly_start', 'biweekly'],",
+              "  'Monthly bill': ['monthly_next', 'monthly_start', 'monthly'],",
+              "  'Annual bill': ['annual_next', 'annual_start', 'annual']",
+              "};",
+              "pm.test('Each standard schedule has one correct next occurrence', () => {",
+              "  pm.expect(bills).to.have.lengthOf(3);",
+              "  for (const bill of bills) {",
+              "    pm.expect(expected).to.have.property(bill.name);",
+              "    pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get(expected[bill.name][0]));",
+              "    pm.expect(bill.startDate).to.eql(pm.collectionVariables.get(expected[bill.name][1]));",
+              "    pm.expect(bill.recurrence).to.eql(expected[bill.name][2]);",
+              "  }",
+              "  pm.expect(bills.map(bill => bill.dueDate)).to.eql(",
+              "    bills.map(bill => bill.dueDate).slice().sort());",
+              "});"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": ""
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "38 - Clean up biweekly schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{biweekly_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "39 - Clean up monthly schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{monthly_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "40 - Clean up annual schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{annual_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "41 - Create custom recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Custom bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('custom');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('custom_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(10);",
+              "});",
+              "pm.collectionVariables.set('custom_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Custom bill\",\"amount\":\"25.00\",\"dueDate\":\"{{custom_start}}\",\"recurrence\":\"custom\",\"customIntervalDays\":10}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "42 - Test 8: custom recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Custom interval advances the due date by ten days', () => {",
+              "  const bills = pm.response.json();",
+              "  pm.expect(bills).to.have.lengthOf(1);",
+              "  pm.expect(bills[0].name).to.eql('Custom bill');",
+              "  pm.expect(bills[0].dueDate).to.eql(pm.collectionVariables.get('custom_next_10'));",
+              "  pm.expect(bills[0].startDate).to.eql(pm.collectionVariables.get('custom_start'));",
+              "  pm.expect(bills[0].customIntervalDays).to.eql(10);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "43 - Change custom recurrence interval",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Updated interval is stored', () => {",
+              "  const bill = pm.response.json();",
+              "  pm.expect(bill.recurrence).to.eql('custom');",
+              "  pm.expect(bill.customIntervalDays).to.eql(20);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{custom_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"customIntervalDays\":20}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "44 - Verify changed custom due date",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Changing the interval changes the next occurrence', () => {",
+              "  const bills = pm.response.json();",
+              "  pm.expect(bills).to.have.lengthOf(1);",
+              "  pm.expect(bills[0].dueDate).to.eql(pm.collectionVariables.get('custom_next_20'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "45 - Reject custom recurrence without interval",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Invalid custom\",\"amount\":\"5.00\",\"dueDate\":\"{{custom_start}}\",\"recurrence\":\"custom\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "46 - Clean up custom recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{custom_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "47 - Confirm recurring cleanup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('All recurring fixtures were deleted', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
         }
       },
       "response": []
@@ -1498,6 +2045,58 @@
     },
     {
       "key": "same_b_id",
+      "value": ""
+    },
+    {
+      "key": "biweekly_start",
+      "value": ""
+    },
+    {
+      "key": "biweekly_next",
+      "value": ""
+    },
+    {
+      "key": "monthly_start",
+      "value": ""
+    },
+    {
+      "key": "monthly_next",
+      "value": ""
+    },
+    {
+      "key": "annual_start",
+      "value": ""
+    },
+    {
+      "key": "annual_next",
+      "value": ""
+    },
+    {
+      "key": "custom_start",
+      "value": ""
+    },
+    {
+      "key": "custom_next_10",
+      "value": ""
+    },
+    {
+      "key": "custom_next_20",
+      "value": ""
+    },
+    {
+      "key": "biweekly_id",
+      "value": ""
+    },
+    {
+      "key": "monthly_id",
+      "value": ""
+    },
+    {
+      "key": "annual_id",
+      "value": ""
+    },
+    {
+      "key": "custom_id",
       "value": ""
     }
   ]

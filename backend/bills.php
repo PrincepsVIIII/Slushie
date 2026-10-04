@@ -54,11 +54,13 @@ function bills_input(): array
 
 function bills_fields(array $input, bool $creating): array
 {
-    $allowed = ['name', 'amount', 'dueDate'];
+    $allowed = ['name', 'amount', 'dueDate', 'recurrence', 'customIntervalDays'];
     if (!$input || array_diff(array_keys($input), $allowed)) {
-        bills_error(400, 'Provide only bill fields: name, amount, dueDate.');
+        bills_error(400, 'Unknown or missing bill fields.');
     }
-    if ($creating && count($input) !== 3) {
+    if ($creating && (!array_key_exists('name', $input)
+        || !array_key_exists('amount', $input)
+        || !array_key_exists('dueDate', $input))) {
         bills_error(400, 'name, amount, and dueDate are required.');
     }
 
@@ -98,27 +100,133 @@ function bills_fields(array $input, bool $creating): array
         $fields['due_date'] = $date;
     }
 
+    if (array_key_exists('recurrence', $input)) {
+        $recurrence = $input['recurrence'];
+        if ($recurrence === 'biweely') {
+            $recurrence = 'biweekly';
+        }
+        if (!is_string($recurrence)
+            || !in_array($recurrence, ['none', 'biweekly', 'monthly', 'annual', 'custom'], true)) {
+            bills_error(400, 'recurrence must be none, biweekly, monthly, annual, or custom.');
+        }
+        $fields['recurrence'] = $recurrence;
+    }
+
+    if (array_key_exists('customIntervalDays', $input)) {
+        $interval = $input['customIntervalDays'];
+        if (!is_int($interval) && !is_string($interval)) {
+            bills_error(400, 'customIntervalDays must be an integer from 1 to 3650.');
+        }
+        if (!preg_match('/^[1-9][0-9]*$/', (string) $interval)
+            || ($interval = filter_var($interval, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => 3650],
+            ])) === false) {
+            bills_error(400, 'customIntervalDays must be an integer from 1 to 3650.');
+        }
+        $fields['custom_interval_days'] = $interval;
+    }
+
     return $fields;
 }
 
-function bills_row(array $row): array
+function bills_schedule_fields(array $fields, ?array $existing = null): array
+{
+    $recurrence = $fields['recurrence'] ?? $existing['recurrence'] ?? 'none';
+    $hasInterval = array_key_exists('custom_interval_days', $fields);
+    $interval = $hasInterval ? $fields['custom_interval_days'] : ($existing['custom_interval_days'] ?? null);
+    if ($recurrence === 'custom') {
+        if ($interval === null) {
+            bills_error(400, 'custom recurrence requires customIntervalDays.');
+        }
+    } elseif ($hasInterval) {
+        bills_error(400, 'customIntervalDays is only valid for custom recurrence.');
+    } else {
+        $fields['custom_interval_days'] = null;
+    }
+    if ($existing === null) {
+        $fields['recurrence'] = $recurrence;
+    }
+    return $fields;
+}
+
+function bills_row(array $row, ?string $nextDueDate = null): array
 {
     return [
         'id' => (int) $row['id'],
         'name' => $row['name'],
         'amount' => $row['amount'],
-        'dueDate' => $row['due_date'],
+        'dueDate' => $nextDueDate ?? $row['due_date'],
+        'startDate' => $row['due_date'],
+        'recurrence' => $row['recurrence'],
+        'customIntervalDays' => $row['custom_interval_days'] === null
+            ? null : (int) $row['custom_interval_days'],
     ];
 }
 
 function bills_find(PDO $connection, int $userId, int $id): ?array
 {
     $query = $connection->prepare(
-        'SELECT id, name, amount, due_date FROM bills WHERE id = :id AND user_id = :user_id'
+        'SELECT id, name, amount, due_date, recurrence, custom_interval_days '
+        . 'FROM bills WHERE id = :id AND user_id = :user_id'
     );
     $query->execute(['id' => $id, 'user_id' => $userId]);
     $row = $query->fetch();
-    return is_array($row) ? bills_row($row) : null;
+    return is_array($row) ? $row : null;
+}
+
+function bills_date(string $date): DateTimeImmutable
+{
+    return DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('UTC'));
+}
+
+function bills_monthly_date(DateTimeImmutable $start, int $months): DateTimeImmutable
+{
+    $month = $start->modify('first day of this month')->modify('+' . $months . ' months');
+    $day = min((int) $start->format('j'), (int) $month->format('t'));
+    return $month->setDate((int) $month->format('Y'), (int) $month->format('n'), $day);
+}
+
+function bills_annual_date(DateTimeImmutable $start, int $years): DateTimeImmutable
+{
+    $year = (int) $start->format('Y') + $years;
+    $month = (int) $start->format('n');
+    $first = bills_date(sprintf('%04d-%02d-01', $year, $month));
+    $day = min((int) $start->format('j'), (int) $first->format('t'));
+    return $first->setDate($year, $month, $day);
+}
+
+function bills_next_due(array $row, DateTimeImmutable $today): ?string
+{
+    $start = bills_date($row['due_date']);
+    if ($start >= $today) {
+        return $row['due_date'];
+    }
+
+    $recurrence = $row['recurrence'];
+    if ($recurrence === 'none') {
+        return null;
+    }
+    if ($recurrence === 'biweekly' || $recurrence === 'custom') {
+        $interval = $recurrence === 'biweekly' ? 14 : (int) $row['custom_interval_days'];
+        if ($interval < 1) {
+            throw new RuntimeException('Stored custom bill interval is invalid.');
+        }
+        $daysPast = $start->diff($today)->days;
+        $cycles = intdiv($daysPast + $interval - 1, $interval);
+        return $start->modify('+' . ($cycles * $interval) . ' days')->format('Y-m-d');
+    }
+    if ($recurrence === 'monthly') {
+        $months = ((int) $today->format('Y') - (int) $start->format('Y')) * 12
+            + (int) $today->format('n') - (int) $start->format('n');
+        $next = bills_monthly_date($start, $months);
+        return ($next < $today ? bills_monthly_date($start, $months + 1) : $next)->format('Y-m-d');
+    }
+    if ($recurrence !== 'annual') {
+        throw new RuntimeException('Stored bill recurrence is invalid.');
+    }
+    $years = (int) $today->format('Y') - (int) $start->format('Y');
+    $next = bills_annual_date($start, $years);
+    return ($next < $today ? bills_annual_date($start, $years + 1) : $next)->format('Y-m-d');
 }
 
 function bills_handle_request(string $method): void
@@ -154,42 +262,53 @@ function bills_handle_request(string $method): void
     try {
         $connection = db();
         if ($method === 'GET') {
-            $sql = 'SELECT id, name, amount, due_date FROM bills WHERE user_id = :user_id';
-            if ($view === 'upcoming') {
-                $sql .= ' AND due_date >= :today';
-            }
-            $sql .= ' ORDER BY due_date ASC, id ASC';
-            if ($limit !== null) {
-                $sql .= ' LIMIT :row_limit';
-            }
-            $query = $connection->prepare($sql);
+            $query = $connection->prepare(
+                'SELECT id, name, amount, due_date, recurrence, custom_interval_days '
+                . 'FROM bills WHERE user_id = :user_id ORDER BY due_date ASC, id ASC'
+            );
             $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-            if ($view === 'upcoming') {
-                $today = (new DateTimeImmutable('today', new DateTimeZone('America/New_York')))->format('Y-m-d');
-                $query->bindValue(':today', $today);
-            }
-            if ($limit !== null) {
-                $query->bindValue(':row_limit', $limit, PDO::PARAM_INT);
-            }
             $query->execute();
-            bills_json(array_map('bills_row', $query->fetchAll()));
+            $rows = $query->fetchAll();
+            if ($view === 'upcoming') {
+                $today = bills_date((new DateTimeImmutable('today', new DateTimeZone('America/New_York')))
+                    ->format('Y-m-d'));
+                $bills = [];
+                foreach ($rows as $row) {
+                    $nextDueDate = bills_next_due($row, $today);
+                    if ($nextDueDate !== null) {
+                        $bills[] = bills_row($row, $nextDueDate);
+                    }
+                }
+                usort($bills, static fn (array $left, array $right): int =>
+                    strcmp($left['dueDate'], $right['dueDate']) ?: $left['id'] <=> $right['id']);
+                bills_json($limit === null ? $bills : array_slice($bills, 0, $limit));
+            } else {
+                bills_json(array_map('bills_row', $rows));
+            }
             return;
         }
 
         if ($method === 'POST') {
+            $fields = bills_schedule_fields($fields);
             $query = $connection->prepare(
-                'INSERT INTO bills (user_id, name, amount, due_date) VALUES (:user_id, :name, :amount, :due_date)'
+                'INSERT INTO bills (user_id, name, amount, due_date, recurrence, custom_interval_days) '
+                . 'VALUES (:user_id, :name, :amount, :due_date, :recurrence, :custom_interval_days)'
             );
             $query->execute(['user_id' => $userId] + $fields);
             $bill = bills_find($connection, $userId, (int) $connection->lastInsertId());
             if ($bill === null) {
                 throw new RuntimeException('Created bill could not be read.');
             }
-            bills_json($bill, 201);
+            bills_json(bills_row($bill), 201);
             return;
         }
 
         if ($method === 'PATCH') {
+            $existing = bills_find($connection, $userId, $id);
+            if ($existing === null) {
+                bills_error(404, 'Bill not found.');
+            }
+            $fields = bills_schedule_fields($fields, $existing);
             $assignments = [];
             foreach (array_keys($fields) as $field) {
                 $assignments[] = "$field = :$field";
@@ -202,7 +321,7 @@ function bills_handle_request(string $method): void
             if ($bill === null) {
                 bills_error(404, 'Bill not found.');
             }
-            bills_json($bill);
+            bills_json(bills_row($bill));
             return;
         }
 

@@ -20,12 +20,14 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `GET` | `/api/session.php` | Send the session cookie | `200 {"authenticated":true}` or `401 {"authenticated":false}`. |
 | `POST` | `/api/logout.php` | Send the session cookie | `303` to the app's `frontend/login.php`; the old session is no longer valid. |
 | `GET` | `/api/bills.php` | Send the session cookie | `200` JSON array of all owned bills, including past bills. |
-| `GET` | `/api/bills.php?view=upcoming&limit=3` | Send the session cookie; `limit` is optional | `200` JSON array of bills due today or later, ordered by due date then ID. Without `limit`, returns all upcoming bills. |
-| `POST` | `/api/bills.php` | JSON `name`, `amount`, `dueDate` | `201` with the created bill. |
-| `PATCH` | `/api/bills.php?id=123` | JSON with at least one of `name`, `amount`, `dueDate` | `200` with the updated bill. |
+| `GET` | `/api/bills.php?view=upcoming&limit=3` | Send the session cookie; `limit` is optional | `200` JSON array with the next due date for each bill, ordered by that date then ID. Without `limit`, returns all upcoming bills. |
+| `POST` | `/api/bills.php` | JSON `name`, `amount`, `dueDate`, optional `recurrence` and `customIntervalDays` | `201` with the created bill. |
+| `PATCH` | `/api/bills.php?id=123` | JSON with at least one editable bill field | `200` with the updated bill. |
 | `DELETE` | `/api/bills.php?id=123` | Send the session cookie | `204` with no body. |
 
-Bill JSON uses `{ "id": 123, "name": "Electric", "amount": "85.50", "dueDate": "2026-10-05" }`. Amounts are returned as decimal strings to preserve cents; writes accept a JSON number or decimal string. Names must be nonblank and at most 255 characters, amounts must be greater than zero with at most two decimal places, and dates must be real `YYYY-MM-DD` dates. `id` and `limit` must be positive integers. The upcoming cutoff is today's date in `America/New_York`. Bill requests return `401` without a session, `404` for a missing or another user's bill ID, `400` for invalid values, and `415` if a write body is not JSON.
+Bill JSON includes `id`, `name`, decimal-string `amount`, `dueDate`, `startDate`, `recurrence`, and `customIntervalDays`. `startDate` is the stored schedule anchor. In the full bill list, `dueDate` is also that anchor; in the upcoming view, it is the next occurrence on or after today's date in `America/New_York`. The upcoming view returns one next occurrence per bill. Editing or deleting a bill changes or removes its whole schedule.
+
+`recurrence` accepts `none` (the default for existing and newly created bills), `biweekly` (every 14 days), `monthly`, `annual`, or `custom`. Custom recurrence requires `customIntervalDays` from 1 to 3650. Monthly and annual dates are calculated from the original anchor, with a date such as January 31 or February 29 clamped to the last day of shorter months. Amounts are returned as decimal strings to preserve cents; writes accept a JSON number or decimal string. Names must be nonblank and at most 255 characters, amounts must be greater than zero with at most two decimal places, and dates must be real `YYYY-MM-DD` dates. `id` and `limit` must be positive integers. Bill requests return `401` without a session, `404` for a missing or another user's bill ID, `400` for invalid values, and `415` if a write body is not JSON.
 
 Redirects keep the app's URL prefix. Their destinations can be changed with `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH`. In Postman, turn off **Automatically follow redirects** for login and logout so you can inspect the `303`.
 
@@ -80,11 +82,11 @@ As an endpoint check, `GET http://127.0.0.1:8000/api/session.php` should return 
 
 On this development machine, `/Applications/XAMPP/xamppfiles/htdocs/CSE442/2026-Fall/cse-442q` links to this repository. Start XAMPP's Apache and MySQL. The local base URL is **`http://localhost/CSE442/2026-Fall/cse-442q`**. The older `/f26-Slushie` link also works. The `.php` endpoints do not depend on Apache rewrite rules.
 
-The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. Import `db/schema.sql` before using bills to create `bills` (and the Overview tables). It is safe to re-run because the table definitions use `CREATE TABLE IF NOT EXISTS`. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
+The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. Import `db/schema.sql` before using bills to create `bills` (and the Overview tables). It is safe to re-run because the table definitions use `CREATE TABLE IF NOT EXISTS`. If the `bills` table already exists, run `db/migrations/209_bill_recurrence.sql` once with an administrator account; re-running `db/schema.sql` does not add columns to existing tables. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
 
 On Aptitude (development) and Cattle (production), serve the repository at `/CSE442/2026-Fall/cse-442q` and provide a server-specific, uncommitted `config.php`. The base URLs are `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q` and `https://cattle.cse.buffalo.edu/CSE442/2026-Fall/cse-442q`. The `base_url` value ends at `cse-442q`; requests append `/api/login.php`, `/api/session.php`, and so on. The web server serves these PHP files directly. Check `GET {{base_url}}/api/session.php` first: an unauthenticated request should return `401`. An HTML `404` means the file is not reachable at that URL.
 
-When deploying by `scp`, copy all `api/*.php` endpoint files, `backend/`, `frontend/`, and the root PHP pages required by the app. Delete the old `api/.htaccess` and `api/routes.php` from the server. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` to add the bills table. A successful local XAMPP check does not update the two servers.
+When deploying by `scp`, copy all `api/*.php` endpoint files, `backend/`, `frontend/`, and the root PHP pages required by the app. Delete the old `api/.htaccess` and `api/routes.php` from the server. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` for a new database or `db/migrations/209_bill_recurrence.sql` for an existing bills table. A successful local XAMPP check does not update the two servers.
 
 The `api/` endpoint files require PHP support but no URL rewrite configuration. The PHP built-in server can run them with the document-root command above.
 
@@ -113,7 +115,7 @@ Postman must keep the `PHPSESSID` cookie between related requests; check **Cooki
 
 ### Upcoming bills collection
 
-[`backend/tests/Upcoming_Bills.postman_collection.json`](backend/tests/Upcoming_Bills.postman_collection.json) creates and checks the bill fixtures through the API. Use an empty, dedicated `bob` test account in a database where `db/schema.sql` has been applied. Create `bob` once through `/api/signup.php` if needed, then set `base_url` and `bob_password` in a private Postman environment. Run the collection in order with Postman's cookie jar enabled and without automatically following the login redirect. The collection calculates due dates from the current New York date, runs the six bill cases, checks validation and cross-user ownership, and deletes its fixtures at the end. For the cross-user checks, also create an empty, dedicated second test account and set `other_username` and `other_password` in the environment.
+[`backend/tests/Task_209.postman_collection.json`](backend/tests/Task_209.postman_collection.json) creates and checks the bill fixtures through the API. Use an empty, dedicated `bob` test account in a database whose bills table has the recurrence columns. Create `bob` once through `/api/signup.php` if needed, then set `base_url` and `bob_password` in a private Postman environment. Run the collection in order with Postman's cookie jar enabled and without automatically following the login redirect. The collection calculates due dates from the current New York date, runs the six original bill cases and two recurrence cases, checks validation and cross-user ownership, and deletes its fixtures at the end. For the cross-user checks, also create an empty, dedicated second test account and set `other_username` and `other_password` in the environment.
 
 To inspect the stored hash after signup, connect to your local database and run:
 
@@ -141,4 +143,5 @@ backend/db.php                 PDO MySQL connection
 config.php                     MySQL connection settings
 backend/tests/                  Postman collection for manual API checks
 db/schema.sql                   Database schema, including bills
+db/migrations/209_bill_recurrence.sql  Upgrade existing bills tables
 ~~~

@@ -21,11 +21,13 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Bills are owned by a user. Dates can be in the past so history remains editable.
 CREATE TABLE IF NOT EXISTS bills (
-    id       INT AUTO_INCREMENT PRIMARY KEY,
-    user_id  INT            NOT NULL,
-    name     VARCHAR(255)   NOT NULL,
-    amount   DECIMAL(10, 2) NOT NULL,
-    due_date DATE           NOT NULL,
+    id                   INT AUTO_INCREMENT PRIMARY KEY,
+    user_id              INT            NOT NULL,
+    name                 VARCHAR(255)   NOT NULL,
+    amount               DECIMAL(10, 2) NOT NULL,
+    due_date             DATE           NOT NULL,
+    recurrence           VARCHAR(16)    NOT NULL DEFAULT 'none',
+    custom_interval_days INT            NULL,
     KEY idx_bills_user_due (user_id, due_date, id),
     CONSTRAINT fk_bills_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
