@@ -82,11 +82,11 @@ As an endpoint check, `GET http://127.0.0.1:8000/api/session.php` should return 
 
 On this development machine, `/Applications/XAMPP/xamppfiles/htdocs/CSE442/2026-Fall/cse-442q` links to this repository. Start XAMPP's Apache and MySQL. The local base URL is **`http://localhost/CSE442/2026-Fall/cse-442q`**. The older `/f26-Slushie` link also works. The `.php` endpoints do not depend on Apache rewrite rules.
 
-The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. Import `db/schema.sql` before using bills to create `bills` (and the Overview tables). It is safe to re-run because the table definitions use `CREATE TABLE IF NOT EXISTS`. If the `bills` table already exists, run `db/migrations/209_bill_recurrence.sql` once with an administrator account; re-running `db/schema.sql` does not add columns to existing tables. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
+The database must exist before signup. The first successful signup creates `users`; login against an empty database returns `503` until that table exists. Import `db/schema.sql` before using bills to create `bills` with recurrence support (and the Overview tables). The table definitions use `CREATE TABLE IF NOT EXISTS`. The root `index.php` still reads a separate `Slush` table that is not defined in that schema, so its database error does not indicate an auth API failure.
 
 On Aptitude (development) and Cattle (production), serve the repository at `/CSE442/2026-Fall/cse-442q` and provide a server-specific, uncommitted `config.php`. The base URLs are `https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q` and `https://cattle.cse.buffalo.edu/CSE442/2026-Fall/cse-442q`. The `base_url` value ends at `cse-442q`; requests append `/api/login.php`, `/api/session.php`, and so on. The web server serves these PHP files directly. Check `GET {{base_url}}/api/session.php` first: an unauthenticated request should return `401`. An HTML `404` means the file is not reachable at that URL.
 
-When deploying by `scp`, copy all `api/*.php` endpoint files, `backend/`, `frontend/`, and the root PHP pages required by the app. Delete the old `api/.htaccess` and `api/routes.php` from the server. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` for a new database or `db/migrations/209_bill_recurrence.sql` for an existing bills table. A successful local XAMPP check does not update the two servers.
+When deploying by `scp`, copy all `api/*.php` endpoint files, `backend/`, `frontend/`, and the root PHP pages required by the app. Delete the old `api/.htaccess` and `api/routes.php` from the server. Keep each server's own `config.php` and database credentials. Apply `db/schema.sql` to create the bills table. A successful local XAMPP check does not update the two servers.
 
 The `api/` endpoint files require PHP support but no URL rewrite configuration. The PHP built-in server can run them with the document-root command above.
 
@@ -143,5 +143,4 @@ backend/db.php                 PDO MySQL connection
 config.php                     MySQL connection settings
 backend/tests/                  Postman collection for manual API checks
 db/schema.sql                   Database schema, including bills
-db/migrations/209_bill_recurrence.sql  Upgrade existing bills tables
 ~~~

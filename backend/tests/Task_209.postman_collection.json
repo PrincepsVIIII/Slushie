@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "bf7f908e-7c80-4959-a9bf-00f21704b0c0",
     "name": "Task 209",
-    "description": "Run in order against empty dedicated bob and second-user accounts. Set base_url, bob_password, other_username, and other_password in a private Postman environment. Apply the bills recurrence migration first. The collection creates and removes one-time and recurring fixtures.",
+    "description": "Run in order against empty dedicated bob and second-user accounts. Set base_url, bob_password, other_username, and other_password in a private Postman environment. Create the bills table from db/schema.sql first. The collection creates and removes one-time and recurring fixtures.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_exporter_id": "58588032",
     "_collection_link": "https://go.postman.co/collection/58588032-bf7f908e-7c80-4959-a9bf-00f21704b0c0?source=collection_link"
