@@ -24,6 +24,8 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `POST` | `/api/bills.php` | JSON `name`, `amount`, `dueDate`, optional `recurrence` and `customIntervalDays` | `201` with the created bill. |
 | `PATCH` | `/api/bills.php?id=123` | JSON with at least one editable bill field | `200` with the updated bill. |
 | `DELETE` | `/api/bills.php?id=123` | Send the session cookie | `204` with no body. |
+| `GET` | `/api/goals.php` | Send the session cookie | `200` JSON array of the user's goals. Each has `id`, `name`, `term` (`short` or `long`), decimal-string `savedAmount` and `targetAmount`, and `completedOn` (a date or `null`). `savedAmount` is the sum of the goal's contributions. |
+| `PATCH` | `/api/goals.php?id=123` | JSON `{"term":"short"}` or `{"term":"long"}`; `term` is the only editable field | `200` with the updated goal. `401` without a session, `404` for a missing or another user's goal, `400` for an invalid `id` or `term`, `415` if the body is not JSON. |
 
 Bill JSON includes `id`, `name`, decimal-string `amount`, `dueDate`, `startDate`, `recurrence`, and `customIntervalDays`. `startDate` is the stored schedule anchor. In the full bill list, `dueDate` is also that anchor; in the upcoming view, it is the next occurrence on or after today's date in `America/New_York`. The upcoming view returns one next occurrence per bill. Editing or deleting a bill changes or removes its whole schedule.
 
@@ -133,7 +135,9 @@ api/login.php                   Login endpoint
 api/session.php                 Session endpoint
 api/logout.php                  Logout endpoint
 api/bills.php                   Bills endpoint (all methods and upcoming view)
+api/goals.php                   Goals endpoint (list, and change a goal's term)
 backend/bills.php               Bill validation and database operations
+backend/goals.php               Goal queries (shared with goals.php) and the goals API handler
 backend/auth/signup.php        Signup implementation
 backend/auth/login.php         Login handler
 backend/auth/logout.php        Logout handler
@@ -142,5 +146,7 @@ backend/auth/schema.php        Creates the users table when signup needs it
 backend/db.php                 PDO MySQL connection
 config.php                     MySQL connection settings
 backend/tests/                  Postman collection for manual API checks
-db/schema.sql                   Database schema, including bills
+db/schema.sql                   Database schema, including bills and goals
+db/seed-goals.sql               Test accounts goalterm1 and goalterm1u (password tester) with sample goals
+goals.php                       Goals page (overview, goals list, edit goal pop-up)
 ~~~

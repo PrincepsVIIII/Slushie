@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../backend/auth/session.php';
+require_once __DIR__ . '/../partials/icons.php';
 $demo = $_GET['demo'] ?? '';
 $isDemo = in_array($demo, ['1', 'empty'], true);
 $username = $isDemo ? 'Jamie' : 'Account';
@@ -41,13 +42,14 @@ unset($bill);
   :focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}
   .shell{display:flex;min-height:100vh}.main{flex:1;min-width:0;display:flex;flex-direction:column}
   .side{width:212px;flex:0 0 212px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
+  .side{position:sticky;top:0;height:100vh;overflow-y:auto}html{scrollbar-gutter:stable}
   .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}.brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent)}
   .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);text-transform:uppercase;padding:0 18px;margin:0 0 8px}
   .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);border:1px solid var(--border);border-radius:7px;color:var(--muted);display:flex;justify-content:space-between}
   .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);text-decoration:none}
   .nav a:hover{background:var(--raised);color:var(--text)}.nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}.nav a.sub{padding-left:38px;font-size:13px}
   .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);width:100%;min-height:0;background:none;border:0;text-align:left}.nav button:hover{background:var(--raised);color:var(--text)}
-  .ic{width:15px;height:15px;border-radius:4px;border:1.5px solid currentColor;opacity:.7;flex:0 0 15px}.side .foot{margin-top:auto;padding:0 10px}
+  .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}.nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}.side .foot{margin-top:auto;padding:0 10px}
   .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;border-top:1px solid var(--border)}.who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted);flex:0 0 27px}.who small{margin:0;color:var(--subtle);font-size:11px}
   .topbar{display:flex;align-items:center;gap:12px;padding:0 26px;min-height:44px;border-bottom:1px solid var(--border);color:var(--muted)}.topbar a{display:flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none}.topbar a:hover{color:var(--text)}.topbar [aria-current]{color:var(--text)}
   main{max-width:1240px;width:100%;padding:26px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:34px;margin:0 0 8px}h2{font-size:19px;margin:0}
@@ -70,11 +72,11 @@ unset($bill);
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
   .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}
-  .mobile-menu .side{display:flex;width:100%;min-height:100%;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
   .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
   .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
   .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
-  .side .ic svg{display:none}.mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .ic svg{display:block;width:100%;height:100%}.mobile-menu .foot{padding-top:24px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media(max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
 </head>
@@ -85,24 +87,24 @@ unset($bill);
   <h6>Workspace</h6><div class="ws"><span>Personal</span><span>&#9662;</span></div>
   <h6>Your money</h6>
   <nav class="nav" aria-label="Main navigation">
-    <a class="on" href="<?= e($overview) ?>"><span class="ic"></span>Overview</a>
-    <a href="../accounts.php"><span class="ic"></span>Accounts</a>
-    <a href="../transactions.php"><span class="ic"></span>Transactions</a>
-    <a href="../budgets.php"><span class="ic"></span>Budgets</a>
-    <a href="../spending-calendar.php"><span class="ic"></span>Spending Calendar</a>
-    <a href="../spending-analytics.php"><span class="ic"></span>Spending Analytics</a>
-    <a href="../financial-health.php"><span class="ic"></span>Financial Health</a>
-    <a href="../goals.php"><span class="ic"></span>Goals</a>
+    <a class="on" href="<?= e($overview) ?>"><?= slushie_icon('overview') ?>Overview</a>
+    <a href="../accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+    <a href="../transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+    <a href="../budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+    <a href="../spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+    <a href="../spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+    <a href="../financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+    <a href="../goals.php"><?= slushie_icon('goals') ?>Goals</a>
     <a class="sub" href="../financial-planning.php">Financial Planning</a>
-    <a href="../subscriptions.php"><span class="ic"></span>Subscriptions</a>
+    <a href="../subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
   </nav>
   <div class="foot">
     <nav class="nav" aria-label="Account navigation">
-      <a href="../settings.php"><span class="ic"></span>Settings</a>
-      <a href="../help.php"><span class="ic"></span>Help &amp; support</a>
+      <a href="../settings.php"><?= slushie_icon('settings') ?>Settings</a>
+      <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
     <div class="who"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></div>
-    <?php if (!$isDemo): ?><form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><span class="ic"></span>Log out</button></form><?php endif; ?>
+    <?php if (!$isDemo): ?><form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form><?php endif; ?>
   </div>
 </aside>
 <div class="main">
@@ -141,24 +143,6 @@ unset($bill);
 <script>
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
-const navigationIcons = {
-  'overview.php':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  'accounts.php':'M3 5h16v4H3zM3 9h18v12H3zM15 13h6v4h-6z',
-  'transactions.php':'M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5',
-  'budgets.php':'M3 3v18h18M7 16l5-7 4 3 5-7',
-  'spending-calendar.php':'M3 6h18v15H3zM3 10h18M7 3v5M17 3v5',
-  'spending-analytics.php':'M12 3v9h9a9 9 0 1 1-9-9zM15 3a9 9 0 0 1 6 6h-6z',
-  'financial-health.php':'M12 3 21 7v6c0 5-9 9-9 9s-9-4-9-9V7zM8 12l3 3 5-5',
-  'goals.php':'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
-  'subscriptions.php':'M3 5h16v4H3zM3 9h18v12H3zM15 13h6v4h-6z',
-  'settings.php':'M9 3h6l1 3 3 1 2 2-1 3 1 3-2 2-3 1-1 3H9l-1-3-3-1-2-2 1-3-1-3 2-2 3-1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-  'help.php':'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 17h.01',
-  'logout':'M9 3H3v18h6M9 12h12m-5-5 5 5-5 5'
-};
-sidebar.querySelectorAll('.nav a,.nav button').forEach(link => {
-  const icon = link.querySelector('.ic'), path = navigationIcons[(link.getAttribute('href') || 'logout').split('/').pop().split('?')[0]];
-  if (icon && path) icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
-});
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
 document.getElementById('menu-close').onclick = () => menu.close();
 menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };

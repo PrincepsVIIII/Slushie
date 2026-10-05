@@ -1,0 +1,693 @@
+<?php
+/**
+ * Slushie - My Budget
+ * Card #211: budget entry and per-category budget display (blocks user story #3).
+ *
+ * This page lets a signed-in user see, per budget category, how much they have
+ * spent this month against the budget they set, and add / modify / remove those
+ * budgets. It reuses the look of overview.php (card #163): the same sidebar, the
+ * same CSS tokens, the same top bar. Budgets is the active sidebar item here.
+ *
+ * It is gated exactly like overview.php, with the team's helpers from dev:
+ * auth_require_login() (backend/auth/session.php) redirects a logged-out visitor
+ * to the login page and returns the user id, and db() (backend/db.php) returns
+ * the shared PDO connection. Every query is a prepared statement scoped to the
+ * logged-in user, so one account can never see or change another's budgets.
+ *
+ * All writes are POST to this same file with an `action` of add/modify/remove,
+ * guarded by a per-session CSRF token, and answered with a 303 redirect
+ * (Post/Redirect/Get) so a browser refresh never re-submits a change.
+ *
+ * All money is handled in integer cents so no float rounding can creep into a
+ * total, a percentage, or the "low on funds" decision.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/partials/icons.php';
+
+// A budget is "low on funds" once spending reaches this percent of it. Kept in
+// one place because both the status label and (implicitly) the bar colour read
+// it, and the tests pin the exact boundary.
+const LOW_FUNDS_THRESHOLD = 80;
+
+// Gate the page. This starts the session, so $_SESSION is available below, and
+// redirects + exits for a logged-out visitor before any output is produced.
+// Logged-out visitors: send them to this folder's login page. Needed until
+// auth_base_path() in backend/auth/session.php recognizes root pages other
+// than overview.php. Safe to remove once that is fixed on dev.
+if (auth_user_id() === null) {
+    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    exit;
+}
+$userId = auth_require_login();
+
+// One CSRF token per session, checked on every POST further down.
+if (empty($_SESSION['csrf_budgets'])) {
+    $_SESSION['csrf_budgets'] = bin2hex(random_bytes(32));
+}
+$csrf = (string) $_SESSION['csrf_budgets'];
+
+// ---------------------------------------------------------------------------
+// Small pure helpers. Kept side-effect free so they are easy to reason about
+// and so the display rules live in exactly one spot each.
+// ---------------------------------------------------------------------------
+
+/** Escape a value for safe output inside HTML. */
+function e(?string $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * Format integer cents as money. Whole dollars drop the cents ($260, $1,100);
+ * anything with cents keeps two places ($349.55). Thousands are grouped.
+ */
+function money(int $cents): string
+{
+    $neg     = $cents < 0;
+    $cents   = abs($cents);
+    $dollars = intdiv($cents, 100);
+    $rem     = $cents % 100;
+
+    $body = '$' . number_format($dollars);
+    if ($rem !== 0) {
+        $body .= '.' . str_pad((string) $rem, 2, '0', STR_PAD_LEFT);
+    }
+    return ($neg ? '-' : '') . $body;
+}
+
+/**
+ * Row percentage: floor(spent * 100 / budget), as a whole number. Always rounds
+ * down. Negative spending (a net refund) shows as 0%.
+ */
+function row_pct(int $spentCents, int $budgetCents): int
+{
+    if ($spentCents < 0 || $budgetCents <= 0) {
+        return 0;
+    }
+    return intdiv($spentCents * 100, $budgetCents);
+}
+
+/**
+ * Low on funds once spending reaches the threshold percent of the budget.
+ * Compared with exact integer maths, not the rounded percent, so the boundary
+ * is precise (e.g. 150 of 175 is exactly 85% and counts as low).
+ */
+function is_low(int $spentCents, int $budgetCents): bool
+{
+    if ($budgetCents <= 0) {
+        return false;
+    }
+    return $spentCents * 100 >= LOW_FUNDS_THRESHOLD * $budgetCents;
+}
+
+/**
+ * Header "% used": floored to one decimal place, with a trailing ".0" dropped.
+ * 550 of 1100 -> "50", 550 of 900 -> "61.1".
+ */
+function header_pct(int $spentCents, int $budgetCents): string
+{
+    if ($budgetCents <= 0) {
+        return '';
+    }
+    if ($spentCents < 0) {
+        $spentCents = 0;
+    }
+    $tenths = intdiv($spentCents * 1000, $budgetCents); // floored tenths of a percent
+    $whole  = intdiv($tenths, 10);
+    $frac   = $tenths % 10;
+    return $frac === 0 ? (string) $whole : $whole . '.' . $frac;
+}
+
+/** Render integer cents as a plain decimal string for a DECIMAL(10,2) column. */
+function cents_to_amount(int $cents): string
+{
+    return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
+}
+
+/**
+ * Validate a user-entered budget amount and return [cents, error].
+ * Exactly one of the two is non-null. Checks run in the order the card pins:
+ * blank, not-a-number, negative, zero, then too-precise / too-large. Parsing is
+ * done on the digits of the string, not via float, so the cents are exact.
+ */
+function parse_amount_to_cents(string $raw): array
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return [null, 'Please enter a budget amount.'];
+    }
+    // Optional sign, then either digits with an optional fraction, or a bare
+    // fraction like ".50". Commas, currency signs and letters all fail here.
+    if (!preg_match('/^[+-]?(\d+(\.\d+)?|\.\d+)$/', $raw)) {
+        return [null, 'Please enter a number.'];
+    }
+
+    $neg  = $raw[0] === '-';
+    $body = ltrim($raw, '+-');
+
+    $dot = strpos($body, '.');
+    if ($dot === false) {
+        $intPart  = $body;
+        $fracPart = '';
+    } else {
+        $intPart  = substr($body, 0, $dot);
+        $fracPart = substr($body, $dot + 1);
+    }
+    if ($intPart === '') {
+        $intPart = '0';
+    }
+
+    $isZero = (ltrim($intPart, '0') === '') && (ltrim($fracPart, '0') === '');
+    if ($neg && !$isZero) {
+        return [null, 'A budget cannot be a negative amount.'];
+    }
+    if ($isZero) {
+        return [null, 'A budget must be more than $0.'];
+    }
+    // More than two decimal places, or above the DECIMAL(10,2) ceiling.
+    if (strlen($fracPart) > 2) {
+        return [null, 'Please enter a valid dollar amount.'];
+    }
+    $cents = (int) $intPart * 100 + (int) str_pad($fracPart, 2, '0');
+    if ($cents > 9999999999) { // 99,999,999.99
+        return [null, 'Please enter a valid dollar amount.'];
+    }
+    return [$cents, null];
+}
+
+/** Send a 303 redirect for Post/Redirect/Get and stop. */
+function redirect_to(string $url): void
+{
+    header('Location: ' . $url, true, 303);
+    exit;
+}
+
+// ---------------------------------------------------------------------------
+// POST: add / modify / remove. Each path ends in a redirect, so the browser
+// lands on a plain GET and a refresh cannot replay the change. Errors are
+// carried across the redirect in a one-shot session flash.
+// ---------------------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
+            // Stale form or forged request: change nothing, say so generically.
+            $_SESSION['budgets_flash'] = ['error' => 'Your session has expired. Please try again.'];
+            redirect_to('budgets.php?edit=1');
+        }
+
+        $action = (string) ($_POST['action'] ?? '');
+        $pdo    = db();
+
+        if ($action === 'add') {
+            $category        = trim((string) ($_POST['category'] ?? ''));
+            [$cents, $amtErr] = parse_amount_to_cents((string) ($_POST['amount'] ?? ''));
+
+            if ($category === '') {
+                $err = 'Please enter a category.';
+            } elseif ($amtErr !== null) {
+                $err = $amtErr;
+            } else {
+                $err = null;
+            }
+
+            if ($err === null) {
+                // Case-insensitive duplicate guard, then insert. The unique key
+                // on (user_id, category) is the real backstop: catch a racing
+                // duplicate and report it the same way instead of 500ing.
+                $chk = $pdo->prepare('SELECT 1 FROM budgets WHERE user_id = ? AND LOWER(category) = LOWER(?)');
+                $chk->execute([$userId, $category]);
+                if ($chk->fetchColumn()) {
+                    $err = 'You already have a budget for that category.';
+                } else {
+                    try {
+                        $ins = $pdo->prepare('INSERT INTO budgets (user_id, category, amount) VALUES (?, ?, ?)');
+                        $ins->execute([$userId, $category, cents_to_amount((int) $cents)]);
+                        redirect_to('budgets.php?edit=1');
+                    } catch (PDOException $dup) {
+                        if ($dup->getCode() === '23000') {
+                            $err = 'You already have a budget for that category.';
+                        } else {
+                            throw $dup;
+                        }
+                    }
+                }
+            }
+
+            $_SESSION['budgets_flash'] = [
+                'error'    => $err,
+                'form'     => 'add',
+                'category' => $category,
+                'amount'   => (string) ($_POST['amount'] ?? ''),
+            ];
+            redirect_to('budgets.php?edit=1&add=1');
+        }
+
+        if ($action === 'modify') {
+            $id              = (int) ($_POST['id'] ?? 0);
+            [$cents, $amtErr] = parse_amount_to_cents((string) ($_POST['amount'] ?? ''));
+
+            if ($amtErr !== null) {
+                $_SESSION['budgets_flash'] = [
+                    'error'  => $amtErr,
+                    'form'   => 'modify',
+                    'rowId'  => $id,
+                    'amount' => (string) ($_POST['amount'] ?? ''),
+                ];
+                redirect_to('budgets.php?edit=1&modify=' . $id);
+            }
+
+            // Scoped to the owner, so no one can edit another user's row.
+            $upd = $pdo->prepare('UPDATE budgets SET amount = ? WHERE id = ? AND user_id = ?');
+            $upd->execute([cents_to_amount((int) $cents), $id, $userId]);
+            redirect_to('budgets.php?edit=1');
+        }
+
+        if ($action === 'remove') {
+            $id  = (int) ($_POST['id'] ?? 0);
+            $del = $pdo->prepare('DELETE FROM budgets WHERE id = ? AND user_id = ?');
+            $del->execute([$id, $userId]);
+            redirect_to('budgets.php?edit=1');
+        }
+
+        // Unknown action: change nothing.
+        redirect_to('budgets.php?edit=1');
+    } catch (Throwable $ex) {
+        // Never surface the driver message; it carries the database name/user.
+        error_log('Slushie budgets error: ' . $ex->getMessage());
+        $_SESSION['budgets_flash'] = ['error' => 'Something went wrong. Please try again.'];
+        redirect_to('budgets.php?edit=1');
+    }
+}
+
+// ---------------------------------------------------------------------------
+// GET: read the one-shot flash, then load this user's budgets with spending.
+// ---------------------------------------------------------------------------
+$flash = $_SESSION['budgets_flash'] ?? null;
+unset($_SESSION['budgets_flash']);
+
+$error    = null;
+$budgets  = [];
+$username = 'there';
+
+try {
+    $pdo = db();
+
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
+
+    // One row per budget, with this month's spending in that category alongside.
+    //   amount is signed, so a refund subtracts on its own
+    //   Payment/Credit is excluded (paying the card is not a purchase); NULL kept
+    //   matched to the budget by category name
+    //   "this month" is the current calendar month
+    $sql = "
+        SELECT  b.id,
+                b.category,
+                b.amount AS budget,
+                COALESCE((
+                    SELECT SUM(t.amount)
+                      FROM transactions t
+                     WHERE t.user_id  = b.user_id
+                       AND t.category = b.category
+                       AND (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
+                       AND MONTH(t.transaction_date) = MONTH(CURDATE())
+                       AND YEAR(t.transaction_date)  = YEAR(CURDATE())
+                ), 0) AS spent
+        FROM    budgets b
+        WHERE   b.user_id = ?
+        ORDER BY b.category
+    ";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$userId]);
+    $budgets = $stmt->fetchAll();
+} catch (Throwable $ex) {
+    $error = 'Could not load your budgets right now.';
+    error_log('Slushie budgets error: ' . $ex->getMessage());
+}
+
+// Convert to integer cents once, and total in cents so the header can never
+// disagree with the rows beneath it.
+$totalBudgetCents = 0;
+$totalSpentCents  = 0;
+foreach ($budgets as $i => $b) {
+    $bc = (int) round(((float) $b['budget']) * 100);
+    $sc = (int) round(((float) $b['spent']) * 100);
+    $budgets[$i]['budgetCents'] = $bc;
+    $budgets[$i]['spentCents']  = $sc;
+    $totalBudgetCents += $bc;
+    $totalSpentCents  += $sc;
+}
+
+// View vs edit mode, and which inline form (if any) is open. The flash can
+// force a form back open after a validation error.
+$edit     = ($_GET['edit'] ?? '') === '1';
+$showAdd  = $edit && (($_GET['add'] ?? '') === '1');
+$modifyId = $edit ? (int) ($_GET['modify'] ?? 0) : 0;
+
+$flashError    = $flash['error'] ?? null;
+$flashForm     = $flash['form'] ?? null;
+$flashCategory = (string) ($flash['category'] ?? '');
+$flashAmount   = (string) ($flash['amount'] ?? '');
+if ($flashForm === 'add') {
+    $edit    = true;
+    $showAdd = true;
+}
+if ($flashForm === 'modify') {
+    $edit     = true;
+    $modifyId = (int) ($flash['rowId'] ?? 0);
+}
+
+$monthLbl = strtoupper(date('F Y'));
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budgets · Slushie</title>
+<style>
+  :root{
+    --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
+    --border:#30363a; --text:#f4f5f5; --muted:#a1aaaf; --subtle:#748087;
+    --accent:#ff8968; --accent-tint:#35221d; --success:#97cfb3;
+    --success-tint:#1e2b26; --warn:#e8b17a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--canvas);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+  a{color:inherit;text-decoration:none}
+  .shell{display:flex;min-height:100vh}
+
+  /* ---------------- sidebar ---------------- */
+  .side{width:212px;flex:0 0 212px;background:var(--sidebar);
+        border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
+  /* Keep the sidebar pinned to the window so it looks and sits the same on every page,
+     however long the page is, and reserve the scrollbar space so nothing shifts sideways. */
+  .side{position:sticky;top:0;height:100vh;overflow-y:auto}
+  html{scrollbar-gutter:stable}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}
+  .brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent);flex:0 0 22px}
+  .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);
+           text-transform:uppercase;padding:0 18px;margin-bottom:8px}
+  .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);
+      border:1px solid var(--border);border-radius:7px;color:var(--muted);
+      display:flex;justify-content:space-between;align-items:center}
+  .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}
+  .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;
+         border-radius:7px;color:var(--muted)}
+  .nav a:hover{background:var(--raised);color:var(--text)}
+  .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
+  .nav a.sub{padding-left:38px;font-size:13px}
+  .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;
+              border-radius:7px;color:var(--muted);width:100%;background:none;
+              border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .nav button:hover{background:var(--raised);color:var(--text)}
+  .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
+  .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
+  .side .foot{margin-top:auto;padding:0 10px}
+  .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;
+       border-top:1px solid var(--border)}
+  .who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);
+           display:flex;align-items:center;justify-content:center;
+           font-size:10px;color:var(--muted);flex:0 0 27px}
+  .who small{display:block;color:var(--subtle);font-size:11px}
+
+  /* ---------------- main ---------------- */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;justify-content:space-between;
+          padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
+  .wrap{padding:26px;max-width:1240px;width:100%}
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}
+  .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
+  .head p{color:var(--muted)}
+  .btns{display:flex;gap:9px;flex-shrink:0}
+  .btn{display:inline-block;padding:8px 15px;border-radius:7px;
+       border:1px solid var(--border);background:var(--raised);
+       color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.sm{padding:5px 11px;font-size:12px}
+  .btn.danger{color:var(--accent)}
+
+  .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
+       padding:14px 17px;border-radius:11px;margin-bottom:18px}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
+  .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .card .ch h2{font-size:15px;font-weight:600}
+
+  /* ---------------- summary box ---------------- */
+  .summary{background:var(--surface);border:1px solid var(--border);border-radius:11px;
+           padding:19px 21px;margin-bottom:18px}
+  .summary .month{font-size:11px;letter-spacing:.8px;color:var(--subtle);
+                  text-transform:uppercase;margin-bottom:10px}
+  .summary .total{font-size:36px;font-weight:600;letter-spacing:-.5px;
+                  font-variant-numeric:tabular-nums}
+  .summary .meta{color:var(--muted);font-size:13px;margin-top:6px}
+
+  /* ---------------- expenses table ---------------- */
+  .exp-head,.exp{display:grid;grid-template-columns:1.3fr 1fr 1.4fr 1fr;
+                 gap:14px;align-items:center}
+  .exp-head{padding:0 0 10px;border-bottom:1px solid var(--border);
+            font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle)}
+  .exp-head.editing,.exp.editing{grid-template-columns:1.3fr 1fr 1.4fr 1fr auto}
+  .exp{padding:14px 0;border-bottom:1px solid var(--border)}
+  .exp:last-child{border-bottom:0}
+  .exp .cat{font-weight:600}
+  .exp .amt{font-variant-numeric:tabular-nums;font-weight:600}
+  .exp .amt .of{display:block;color:var(--subtle);font-weight:400;font-size:12px;margin-top:2px}
+  .exp .prog .pct{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .bar{height:5px;border-radius:3px;background:var(--raised);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+  .bar i.ok{background:var(--success)}
+  .bar i.near{background:var(--warn)}
+  .status{display:inline-block;font-size:12px;padding:3px 10px;border-radius:999px;
+          border:1px solid var(--border)}
+  .status.ok{color:var(--success);background:var(--success-tint);border-color:transparent}
+  .status.low{color:var(--warn);background:var(--accent-tint);border-color:transparent}
+  .exp .act{display:flex;gap:7px;justify-content:flex-end}
+
+  .empty{color:var(--muted);padding:22px 2px;text-align:center}
+
+  /* ---------------- forms ---------------- */
+  .addform{border:1px solid var(--border);background:var(--raised);
+           border-radius:9px;padding:15px 16px;margin-bottom:16px}
+  .fields{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--subtle)}
+  .field input{background:var(--surface);border:1px solid var(--border);border-radius:7px;
+               color:var(--text);padding:8px 10px;font:inherit;font-size:14px;min-width:170px}
+  .field input:focus{outline:none;border-color:var(--accent)}
+  .inline{display:flex;gap:8px;align-items:center}
+  .inline input{background:var(--surface);border:1px solid var(--border);border-radius:7px;
+                color:var(--text);padding:6px 9px;font:inherit;font-size:13px;width:120px}
+  .formerr{color:var(--accent);font-size:12px;margin-bottom:10px}
+  .formerr.inline-err{margin:6px 0 0}
+
+  @media (max-width:980px){
+    .side{display:none}
+    .exp-head{display:none}
+    .exp,.exp.editing{grid-template-columns:1fr 1fr;row-gap:10px}
+    .exp .act{justify-content:flex-start}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ==================== SIDEBAR ==================== -->
+  <aside class="side">
+    <div class="brand"><span class="cup"></span>slushie</div>
+
+    <h6>Workspace</h6>
+    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+
+    <h6>Your money</h6>
+    <nav class="nav">
+      <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
+      <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a class="on" href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+      <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
+      <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
+    </nav>
+
+    <div class="foot">
+      <nav class="nav">
+        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
+      </nav>
+      <div class="who">
+        <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
+        <div>
+          <?= e($username) ?>
+          <small>Personal account</small>
+        </div>
+      </div>
+      <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
+        <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN ==================== -->
+  <div class="main">
+    <div class="topbar"><span>Budgets</span><span>&#9788;</span></div>
+
+    <div class="wrap">
+
+      <div class="head">
+        <div>
+          <h1>My Budget</h1>
+          <p>Personal workspace · <?= e($username) ?></p>
+        </div>
+        <div class="btns">
+          <?php if ($edit): ?>
+            <a class="btn" href="budgets.php">Finish Editing</a>
+          <?php else: ?>
+            <a class="btn primary" href="budgets.php?edit=1">Modify Expenses</a>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <?php if ($error): ?>
+        <div class="err"><?= e($error) ?></div>
+      <?php endif; ?>
+
+      <?php if ($flashError && $flashForm === null): ?>
+        <div class="err"><?= e($flashError) ?></div>
+      <?php endif; ?>
+
+      <!-- ---------------- SUMMARY ---------------- -->
+      <div class="summary">
+        <div class="month"><?= e($monthLbl) ?></div>
+        <div class="total"><?= e(money($totalSpentCents)) ?></div>
+        <div class="meta">
+          of <?= e(money($totalBudgetCents)) ?> monthly budget<?php
+            if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
+            endif; ?>
+        </div>
+      </div>
+
+      <!-- ---------------- EXPENSES ---------------- -->
+      <div class="card">
+        <div class="ch">
+          <h2>Expenses</h2>
+          <?php if ($edit && !$showAdd): ?>
+            <a class="btn sm primary" href="budgets.php?edit=1&amp;add=1">Add Expense</a>
+          <?php endif; ?>
+        </div>
+
+        <?php if ($edit && $showAdd): ?>
+          <form class="addform" method="post" action="budgets.php">
+            <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="add">
+            <?php if ($flashError && $flashForm === 'add'): ?>
+              <div class="formerr"><?= e($flashError) ?></div>
+            <?php endif; ?>
+            <div class="fields">
+              <div class="field">
+                <label for="add-cat">Category</label>
+                <input id="add-cat" name="category" list="catopts" autocomplete="off"
+                       value="<?= e($flashForm === 'add' ? $flashCategory : '') ?>">
+                <datalist id="catopts">
+                  <option value="Housing and bills"></option>
+                  <option value="Groceries"></option>
+                  <option value="Eating out"></option>
+                  <option value="Transport"></option>
+                  <option value="Other"></option>
+                </datalist>
+              </div>
+              <div class="field">
+                <label for="add-amt">Amount</label>
+                <input id="add-amt" name="amount" inputmode="decimal"
+                       value="<?= e($flashForm === 'add' ? $flashAmount : '') ?>">
+              </div>
+              <div class="field">
+                <button class="btn primary" type="submit">Save</button>
+              </div>
+              <div class="field">
+                <a class="btn" href="budgets.php?edit=1">Cancel</a>
+              </div>
+            </div>
+          </form>
+        <?php endif; ?>
+
+        <?php if (!$error && count($budgets) === 0): ?>
+          <div class="empty">You have not set any budgets yet.</div>
+        <?php elseif (!$error): ?>
+          <div class="exp-head<?= $edit ? ' editing' : '' ?>">
+            <div>Category</div>
+            <div>Spent</div>
+            <div>Progress</div>
+            <div>Status</div>
+            <?php if ($edit): ?><div></div><?php endif; ?>
+          </div>
+
+          <?php foreach ($budgets as $b):
+                $sc   = (int) $b['spentCents'];
+                $bc   = (int) $b['budgetCents'];
+                $p    = row_pct($sc, $bc);
+                $low  = is_low($sc, $bc);
+                $cls  = $p >= 100 ? '' : ($low ? 'near' : 'ok');
+          ?>
+            <div class="exp<?= $edit ? ' editing' : '' ?>">
+              <div class="cat"><?= e($b['category']) ?></div>
+              <div class="amt">
+                <?= e(money($sc)) ?>
+                <span class="of">of <?= e(money($bc)) ?></span>
+              </div>
+              <div class="prog">
+                <?php if ($edit && $modifyId === (int) $b['id']): ?>
+                  <form class="inline" method="post" action="budgets.php">
+                    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                    <input type="hidden" name="action" value="modify">
+                    <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                    <input name="amount" inputmode="decimal"
+                           value="<?= e($flashForm === 'modify' ? $flashAmount : cents_to_amount($bc)) ?>">
+                    <button class="btn sm primary" type="submit">Save</button>
+                    <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
+                  </form>
+                <?php else: ?>
+                  <div class="pct"><?= $p ?>%</div>
+                  <div class="bar"><i class="<?= $cls ?>" style="width:<?= min(100, max(0, $p)) ?>%"></i></div>
+                <?php endif; ?>
+                <?php if ($edit && $modifyId === (int) $b['id'] && $flashForm === 'modify' && $flashError): ?>
+                  <div class="formerr inline-err"><?= e($flashError) ?></div>
+                <?php endif; ?>
+              </div>
+              <div>
+                <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
+              </div>
+              <?php if ($edit): ?>
+                <div class="act">
+                  <?php if ($modifyId !== (int) $b['id']): ?>
+                    <a class="btn sm" href="budgets.php?edit=1&amp;modify=<?= (int) $b['id'] ?>">Modify</a>
+                  <?php endif; ?>
+                  <form method="post" action="budgets.php" style="display:inline">
+                    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                    <input type="hidden" name="action" value="remove">
+                    <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                    <button class="btn sm danger" type="submit">Remove</button>
+                  </form>
+                </div>
+              <?php endif; ?>
+            </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </div>
+
+    </div>
+  </div>
+</div>
+</body>
+</html>
