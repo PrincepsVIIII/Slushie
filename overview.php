@@ -153,6 +153,7 @@ function pct(string $spent, string $budget): int
 $hour     = (int) date('G');
 $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 $monthLbl = strtoupper(date('F Y'));
+$billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode) : '');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -271,7 +272,21 @@ $monthLbl = strtoupper(date('F Y'));
   .stub{color:var(--subtle);font-size:12px;line-height:1.6}
   .soon{display:inline-block;font-size:10px;letter-spacing:.5px;text-transform:uppercase;
         color:var(--subtle);border:1px solid var(--border);border-radius:4px;padding:1px 6px}
-  @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}}
+  .bills-widget{padding:0}
+  .bills-widget>a{display:block;padding:17px 19px;border-radius:11px}
+  .bills-widget:has(a:hover){border-color:var(--accent)}
+  .bills-widget .manage{color:var(--accent);font-size:13px}
+  .bills-widget ul{list-style:none}
+  .bill-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+  .bill-row:last-child{border:0;padding-bottom:0}
+  .bill-row>div{min-width:0;overflow-wrap:anywhere}
+  .bill-row small{display:block;color:var(--muted);margin-top:5px}
+  .bill-row .amt{flex-shrink:0;font-variant-numeric:tabular-nums}
+  #bills-retry{margin:0 19px 17px;min-height:44px}
+  #bills-retry[hidden]{display:none}
+  .topbar>a{display:flex;align-items:center;min-height:44px}
+  .bills-widget a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -287,6 +302,7 @@ $monthLbl = strtoupper(date('F Y'));
     <h6>Your money</h6>
     <nav class="nav">
       <a class="on" href="overview.php"><span class="ic"></span>Overview</a>
+      <a href="<?= e($billsPage) ?>"><span class="ic"></span>Bills</a>
       <a href="accounts.php"><span class="ic"></span>Accounts</a>
       <a href="transactions.php"><span class="ic"></span>Transactions</a>
       <a href="budgets.php"><span class="ic"></span>Budgets</a>
@@ -318,7 +334,7 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><span>Overview</span><span>&#9788;</span></div>
+    <div class="topbar"><span>Overview</span><a href="<?= e($billsPage) ?>">Bills &rarr;</a></div>
 
     <div class="wrap">
 
@@ -379,8 +395,8 @@ $monthLbl = strtoupper(date('F Y'));
 
         <div class="tile" data-owner="bills-story">
           <div class="lbl">Bills due soon</div>
-          <div class="big"><span class="ph w-big"></span></div>
-          <div class="sub"><span class="soon">Not built yet</span></div>
+          <div class="big" id="bills-total">&mdash;</div>
+          <div class="sub" id="bills-caption">Loading upcoming bills&hellip;</div>
         </div>
 
       </div>
@@ -481,12 +497,12 @@ $monthLbl = strtoupper(date('F Y'));
           </div>
 
           <!-- Bills due soon -->
-          <div class="card" data-owner="bills-story">
-            <div class="ch"><h2>Bills due soon</h2><a href="subscriptions.php">Manage</a></div>
-            <div class="stub">
-              <span class="soon">Not built yet</span><br><br>
-              One row per upcoming bill: name, due date, amount.
-            </div>
+          <div class="card bills-widget" data-owner="bills-story">
+            <a href="<?= e($billsPage) ?>">
+              <div class="ch"><h2>Bills due soon</h2><span class="manage">Manage &rarr;</span></div>
+              <div id="upcoming-bills" aria-live="polite">Loading upcoming bills&hellip;</div>
+            </a>
+            <button class="btn" id="bills-retry" type="button" hidden>Retry</button>
           </div>
 
           <!-- Goal progress -->
@@ -528,5 +544,54 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </div>
 </div>
+<script>
+const billsMoney = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+const billsDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
+async function loadUpcomingBills() {
+  const container = document.getElementById('upcoming-bills');
+  const retry = document.getElementById('bills-retry');
+  retry.hidden = true;
+  container.setAttribute('aria-busy', 'true');
+  try {
+    let bills;
+    <?php if ($isDemo): ?>
+    bills = <?= json_encode($demoMode === 'empty' ? [] : [
+        ['name' => 'Rent', 'amount' => '1200.00', 'dueDate' => '2026-10-01'],
+        ['name' => 'Electric', 'amount' => '85.50', 'dueDate' => '2026-10-05'],
+        ['name' => 'Internet', 'amount' => '60.00', 'dueDate' => '2026-10-10'],
+    ]) ?>;
+    <?php else: ?>
+    const response = await fetch('api/bills.php?view=upcoming&limit=3', {credentials:'same-origin'});
+    if (!response.ok) throw new Error(response.status === 401 ? 'Please log in again.' : 'Could not load upcoming bills.');
+    bills = await response.json();
+    <?php endif; ?>
+    if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');
+    bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
+    const list = document.createElement('ul');
+    let cents = 0;
+    for (const bill of bills.slice(0, 3)) {
+      const row = document.createElement('li');
+      row.className = 'bill-row';
+      row.innerHTML = '<div><strong></strong><small></small></div><span class="amt"></span>';
+      row.querySelector('strong').textContent = bill.name;
+      row.querySelector('small').textContent = 'Due ' + billsDate.format(new Date(bill.dueDate + 'T00:00:00Z'));
+      row.querySelector('.amt').textContent = billsMoney.format(Number(bill.amount));
+      cents += Math.round(Number(bill.amount) * 100);
+      list.append(row);
+    }
+    container.replaceChildren(list);
+    if (!list.children.length) container.textContent = 'No upcoming bills.';
+    document.getElementById('bills-total').textContent = billsMoney.format(cents / 100);
+    document.getElementById('bills-caption').textContent = 'Total of ' + list.children.length + ' displayed ' + (list.children.length === 1 ? 'bill' : 'bills');
+  } catch (error) {
+    container.textContent = error.message;
+    retry.hidden = false;
+    document.getElementById('bills-total').textContent = '—';
+    document.getElementById('bills-caption').textContent = 'Upcoming bills unavailable';
+  } finally { container.setAttribute('aria-busy', 'false'); }
+}
+document.getElementById('bills-retry').addEventListener('click', loadUpcomingBills);
+window.addEventListener('pageshow', loadUpcomingBills);
+</script>
 </body>
 </html>
