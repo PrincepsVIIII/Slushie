@@ -53,8 +53,8 @@ unset($_SESSION['login_error']);
           <div id="form-message" class="form-message" role="alert" aria-live="polite"<?= $loginError === null ? ' hidden' : '' ?>><?= htmlspecialchars($loginError ?? '', ENT_QUOTES, 'UTF-8') ?></div>
 
           <div class="field">
-            <label for="username">Username</label>
-            <input id="username" name="username" type="text" autocomplete="username"
+            <label for="username">Email / Username</label>
+            <input id="username" name="username" type="text" autocomplete="username email"
                    autocapitalize="none" spellcheck="false" autofocus>
           </div>
 

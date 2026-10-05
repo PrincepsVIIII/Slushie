@@ -124,3 +124,17 @@ CREATE TABLE IF NOT EXISTS goal_contributions (
     KEY idx_contrib_goal_date (goal_id, contributed_on),
     CONSTRAINT fk_contrib_goal FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 7. Subscriptions
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    user_id        INT            NOT NULL,
+    name           VARCHAR(255)   NOT NULL,
+    amount         DECIMAL(10, 2) NOT NULL,
+    billing_period VARCHAR(50)    NOT NULL,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_subscriptions_user (user_id),
+    CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
