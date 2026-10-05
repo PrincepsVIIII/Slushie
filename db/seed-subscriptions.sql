@@ -1,10 +1,21 @@
 -- Slushie dev seed: Subscriptions test accounts and subscription fixtures.
--- Run AFTER schema.sql (it needs the subscriptions table). Safe to re-run:
--- it deletes these three accounts first (their subscriptions cascade delete).
+-- Creates the subscriptions table if needed, then provisions the test accounts.
+-- Safe to re-run: it deletes these three accounts first (their subscriptions cascade delete).
 --
 -- Account 1: test5@slushie.com  | Password: TeamSlushie!
 -- Account 2: other5@slushie.com | Password: OtherTeamSlushie!
 -- Account 3: empty5@slushie.com | Password: EmptyTeamSlushie!
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    user_id        INT            NOT NULL,
+    name           VARCHAR(255)   NOT NULL,
+    amount         DECIMAL(10, 2) NOT NULL,
+    billing_period VARCHAR(50)    NOT NULL,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_subscriptions_user (user_id),
+    CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 DELETE FROM users WHERE username IN ('test5@slushie.com', 'other5@slushie.com', 'empty5@slushie.com');
 
@@ -37,3 +48,4 @@ WHERE u.username = 'other5@slushie.com';
 
 -- User 3: empty5@slushie.com
 -- [None]
+
