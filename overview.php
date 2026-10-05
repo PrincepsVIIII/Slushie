@@ -8,15 +8,9 @@
  * placeholders until those cards land. Every placeholder carries
  * data-owner="<story>" so the handoff points are greppable.
  *
- * Three states:
- *   1. demo      overview.php?demo=1   sample figures, no database, no session
- *   2. empty     signed in, no rows    full layout plus an Import call to action
- *   3. live      signed in, has rows   figures read from the database
- *
- * The non-demo path uses the team's helpers from dev: auth_require_login()
- * (backend/auth/session.php) gates the page and returns the user id, and db()
- * (backend/db.php) returns the shared PDO connection. Demo mode stays
- * self-contained and calls neither.
+ * Signed-in accounts load their figures from the database. Accounts without
+ * transactions display the empty state and an Import call to action.
+ * auth_require_login() gates the page, and db() supplies the shared connection.
  */
 
 declare(strict_types=1);
@@ -25,11 +19,6 @@ require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
 
-// ?demo=1     sample figures, so the populated layout can be shown
-// ?demo=empty the first run state, so the import call to action can be shown
-$demoMode = $_GET['demo'] ?? '';
-$isDemo   = ($demoMode === '1' || $demoMode === 'empty');
-
 $categories = [];
 $recent     = [];
 $spentTotal = null;   // null means "no figure to show yet"
@@ -37,98 +26,67 @@ $username   = 'there';
 $error      = null;
 $hasRows    = false;
 
-if ($isDemo) {
-    // ---------------------------------------------------------------------
-    // Demo view. Nothing here touches the database. It exists so the page can
-    // be shown before import and login are finished. The banner below makes
-    // it obvious the numbers are invented. It must never call auth_require_login()
-    // or db(), so it stays usable with no session and no database configured.
-    // ---------------------------------------------------------------------
-    $username = 'Jamie';
+$userId = auth_require_login();
 
-    // ?demo=empty leaves every value at its default, which puts the page into
-    // the first run state and shows the import call to action.
-    if ($demoMode === '1') {
-        $categories = [
-            ['category' => 'Housing and bills', 'spent' => '720.00', 'budget' => '780.00'],
-            ['category' => 'Groceries',         'spent' => '312.00', 'budget' => '400.00'],
-            ['category' => 'Eating out',        'spent' => '186.00', 'budget' => '150.00'],
-            ['category' => 'Transport',         'spent' => '66.00',  'budget' => '150.00'],
-        ];
-        $recent = [
-            ['merchant' => 'Wegmans',  'category' => 'Groceries',     'amount' => '-48.20',  'transaction_date' => '2026-09-15'],
-            ['merchant' => 'Spotify',  'category' => 'Subscriptions', 'amount' => '-11.99',  'transaction_date' => '2026-09-14'],
-            ['merchant' => 'Paycheck', 'category' => 'Income',        'amount' => '1420.00', 'transaction_date' => '2026-09-12'],
-        ];
-        $spentTotal = '1284.00';
-        $hasRows    = true;
-    }
-} else {
-    // The team's helper redirects logged-out visitors to the login page and
-    // exits, so nothing below runs for them. Demo mode is handled above and
-    // never reaches this branch, so it cannot be used to read anyone's real data.
-    $userId = auth_require_login();
+try {
+    $pdo = db();
 
-    try {
-        $pdo = db();
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
 
-        $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
-        $stmt->execute([$userId]);
-        $username = (string) ($stmt->fetchColumn() ?: 'there');
+    // Does this account have anything at all? Drives the empty state.
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM transactions WHERE user_id = ?');
+    $stmt->execute([$userId]);
+    $hasRows = ((int) $stmt->fetchColumn()) > 0;
 
-        // Does this account have anything at all? Drives the empty state.
-        $stmt = $pdo->prepare('SELECT COUNT(*) FROM transactions WHERE user_id = ?');
-        $stmt->execute([$userId]);
-        $hasRows = ((int) $stmt->fetchColumn()) > 0;
+    // Spending this month by category, with the budget alongside.
+    //   amount is signed, so a refund subtracts on its own
+    //   Payment/Credit is excluded: paying the card is not a purchase
+    //   LEFT JOIN so a category with no budget still renders
+    $sql = "
+        SELECT  t.category,
+                SUM(t.amount)            AS spent,
+                COALESCE(b.amount, 0.00) AS budget
+        FROM    transactions t
+        LEFT JOIN budgets b
+               ON b.user_id  = t.user_id
+              AND b.category = t.category
+        WHERE   t.user_id = :uid
+          AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
+          AND   MONTH(t.transaction_date) = MONTH(CURDATE())
+          AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
+        GROUP BY t.category, b.amount
+        ORDER BY spent DESC
+    ";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([':uid' => $userId]);
+    $categories = $stmt->fetchAll();
 
-        // Spending this month by category, with the budget alongside.
-        //   amount is signed, so a refund subtracts on its own
-        //   Payment/Credit is excluded: paying the card is not a purchase
-        //   LEFT JOIN so a category with no budget still renders
-        $sql = "
-            SELECT  t.category,
-                    SUM(t.amount)            AS spent,
-                    COALESCE(b.amount, 0.00) AS budget
-            FROM    transactions t
-            LEFT JOIN budgets b
-                   ON b.user_id  = t.user_id
-                  AND b.category = t.category
-            WHERE   t.user_id = :uid
-              AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
-              AND   MONTH(t.transaction_date) = MONTH(CURDATE())
-              AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
-            GROUP BY t.category, b.amount
-            ORDER BY spent DESC
-        ";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute([':uid' => $userId]);
-        $categories = $stmt->fetchAll();
-
-        // Summed in whole cents so the headline can never disagree with the
-        // rows printed beneath it, and no float rounding creeps in.
-        if ($hasRows) {
-            $cents = 0;
-            foreach ($categories as $row) {
-                $cents += (int) round(((float) $row['spent']) * 100);
-            }
-            $spentTotal = number_format($cents / 100, 2, '.', '');
+    // Summed in whole cents so the headline can never disagree with the
+    // rows printed beneath it, and no float rounding creeps in.
+    if ($hasRows) {
+        $cents = 0;
+        foreach ($categories as $row) {
+            $cents += (int) round(((float) $row['spent']) * 100);
         }
-
-        $stmt = $pdo->prepare(
-            'SELECT merchant, category, amount, transaction_date
-               FROM transactions
-              WHERE user_id = ?
-           ORDER BY transaction_date DESC, id DESC
-              LIMIT 3'
-        );
-        $stmt->execute([$userId]);
-        $recent = $stmt->fetchAll();
-    } catch (Throwable $e) {
-        // Never echo the driver message: it carries the database name and user.
-        // Throwable covers both a failed connection and any query error.
-        $error = 'Could not load your spending right now.';
-        error_log('Slushie overview error: ' . $e->getMessage());
+        $spentTotal = number_format($cents / 100, 2, '.', '');
     }
+
+    $stmt = $pdo->prepare(
+        'SELECT merchant, category, amount, transaction_date
+           FROM transactions
+          WHERE user_id = ?
+       ORDER BY transaction_date DESC, id DESC
+          LIMIT 3'
+    );
+    $stmt->execute([$userId]);
+    $recent = $stmt->fetchAll();
+} catch (Throwable $e) {
+    // Never echo the driver message: it carries the database name and user.
+    // Throwable covers both a failed connection and any query error.
+    $error = 'Could not load your spending right now.';
+    error_log('Slushie overview error: ' . $e->getMessage());
 }
 
 function e(?string $v): string
@@ -212,7 +170,7 @@ $monthLbl = strtoupper(date('F Y'));
   /* ---------------- main ---------------- */
   .main{flex:1;min-width:0;display:flex;flex-direction:column}
   .topbar{display:flex;align-items:center;justify-content:space-between;
-          padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
+          padding:0 26px;min-height:44px;border-bottom:1px solid var(--border);color:var(--muted)}
   .wrap{padding:26px;max-width:1240px;width:100%}
   .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}
   .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
@@ -223,8 +181,6 @@ $monthLbl = strtoupper(date('F Y'));
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
 
-  .banner{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
-          padding:10px 16px;border-radius:9px;margin-bottom:18px;font-size:13px}
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
 
@@ -276,20 +232,31 @@ $monthLbl = strtoupper(date('F Y'));
   .stub{color:var(--subtle);font-size:12px;line-height:1.6}
   .soon{display:inline-block;font-size:10px;letter-spacing:.5px;text-transform:uppercase;
         color:var(--subtle);border:1px solid var(--border);border-radius:4px;padding:1px 6px}
-  .menu-btn{display:none;align-items:center;gap:6px;background:var(--raised);
-            border:1px solid var(--border);border-radius:7px;color:var(--text);
-            padding:6px 10px;font-size:13px;cursor:pointer}
-  .menu-btn:hover{background:var(--surface);border-color:var(--accent)}
-  .menu-btn svg{width:18px;height:18px}
-  .sidebar-backdrop{display:none}
-  @media (max-width:980px){
-    .grid{grid-template-columns:1fr}
-    .menu-btn{display:inline-flex}
-    .side{display:none;position:fixed;top:0;left:0;bottom:0;width:250px;
-          z-index:1000;background:var(--sidebar);box-shadow:4px 0 24px rgba(0,0,0,0.6)}
-    .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:999}
-  }
+  .bills-widget{padding:0}
+  .bills-widget>a{display:block;padding:17px 19px;border-radius:11px}
+  .bills-widget:has(a:hover){border-color:var(--accent)}
+  .bills-widget .manage{color:var(--accent);font-size:13px}
+  .bills-widget ul{list-style:none}
+  .bill-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+  .bill-row:last-child{border:0;padding-bottom:0}
+  .bill-row>div{min-width:0;overflow-wrap:anywhere}
+  .bill-row small{display:block;color:var(--muted);margin-top:5px}
+  .bill-row .amt{flex-shrink:0;font-variant-numeric:tabular-nums}
+  #bills-retry{margin:0 19px 17px;min-height:44px}
+  #bills-retry[hidden]{display:none}
+  .bills-widget a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .topbar{gap:12px}.topbar .page-name{margin-right:auto}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}body:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
 </head>
 <body>
@@ -297,13 +264,13 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
+    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
 
     <h6>Your money</h6>
-    <nav class="nav">
+    <nav class="nav" aria-label="Main navigation">
       <a class="on" href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
@@ -334,20 +301,9 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </aside>
 
-  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar">
-      <div style="display:flex;align-items:center;gap:12px">
-        <button type="button" class="menu-btn" id="menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          <span>Menu</span>
-        </button>
-        <span>Overview</span>
-      </div>
-      <span>&#9788;</span>
-    </div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><span>&#9788;</span></div>
 
     <div class="wrap">
 
@@ -362,12 +318,6 @@ $monthLbl = strtoupper(date('F Y'));
         </div>
       </div>
 
-      <?php if ($isDemo): ?>
-        <div class="banner">
-          Demo view. These figures are sample data for showing the layout, not
-          anything from the database. <a href="overview.php" style="text-decoration:underline">Leave demo</a>
-        </div>
-      <?php endif; ?>
 
       <?php if ($error): ?>
         <div class="err"><?= e($error) ?></div>
@@ -408,8 +358,8 @@ $monthLbl = strtoupper(date('F Y'));
 
         <div class="tile" data-owner="bills-story">
           <div class="lbl">Bills due soon</div>
-          <div class="big"><span class="ph w-big"></span></div>
-          <div class="sub"><span class="soon">Not built yet</span></div>
+          <div class="big" id="bills-total">&mdash;</div>
+          <div class="sub" id="bills-caption">Loading upcoming bills&hellip;</div>
         </div>
 
       </div>
@@ -510,12 +460,12 @@ $monthLbl = strtoupper(date('F Y'));
           </div>
 
           <!-- Bills due soon -->
-          <div class="card" data-owner="bills-story">
-            <div class="ch"><h2>Bills due soon</h2><a href="subscriptions.php">Manage</a></div>
-            <div class="stub">
-              <span class="soon">Not built yet</span><br><br>
-              One row per upcoming bill: name, due date, amount.
-            </div>
+          <div class="card bills-widget" data-owner="bills-story">
+            <a href="frontend/bills.php">
+              <div class="ch"><h2>Bills due soon</h2><span class="manage">Manage &rarr;</span></div>
+              <div id="upcoming-bills" aria-live="polite">Loading upcoming bills&hellip;</div>
+            </a>
+            <button class="btn" id="bills-retry" type="button" hidden>Retry</button>
           </div>
 
           <!-- Goal progress -->
@@ -557,36 +507,54 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </div>
 </div>
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script>
-  (function () {
-    var menuToggle = document.getElementById('menu-toggle');
-    var sidebar = document.getElementById('sidebar');
-    var backdrop = document.getElementById('sidebar-backdrop');
-
-    if (!menuToggle || !sidebar || !backdrop) return;
-
-    function openNav() {
-      sidebar.classList.add('open');
-      backdrop.classList.add('active');
-      menuToggle.setAttribute('aria-expanded', 'true');
+const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
+const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
+menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
+document.getElementById('menu-close').onclick = () => menu.close();
+menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
+menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
+mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
+window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
+const billsMoney = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+const billsDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
+async function loadUpcomingBills() {
+  const container = document.getElementById('upcoming-bills');
+  const retry = document.getElementById('bills-retry');
+  retry.hidden = true;
+  container.setAttribute('aria-busy', 'true');
+  try {
+    const response = await fetch('api/bills.php?view=upcoming&limit=3', {credentials:'same-origin'});
+    if (!response.ok) throw new Error(response.status === 401 ? 'Please log in again.' : 'Could not load upcoming bills.');
+    const bills = await response.json();
+    if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');
+    bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
+    const list = document.createElement('ul');
+    let cents = 0;
+    for (const bill of bills.slice(0, 3)) {
+      const row = document.createElement('li');
+      row.className = 'bill-row';
+      row.innerHTML = '<div><strong></strong><small></small></div><span class="amt"></span>';
+      row.querySelector('strong').textContent = bill.name;
+      row.querySelector('small').textContent = 'Due ' + billsDate.format(new Date(bill.dueDate + 'T00:00:00Z'));
+      row.querySelector('.amt').textContent = billsMoney.format(Number(bill.amount));
+      cents += Math.round(Number(bill.amount) * 100);
+      list.append(row);
     }
-
-    function closeNav() {
-      sidebar.classList.remove('open');
-      backdrop.classList.remove('active');
-      menuToggle.setAttribute('aria-expanded', 'false');
-    }
-
-    menuToggle.addEventListener('click', function () {
-      if (sidebar.classList.contains('open')) {
-        closeNav();
-      } else {
-        openNav();
-      }
-    });
-
-    backdrop.addEventListener('click', closeNav);
-  })();
+    container.replaceChildren(list);
+    if (!list.children.length) container.textContent = 'No upcoming bills.';
+    document.getElementById('bills-total').textContent = billsMoney.format(cents / 100);
+    document.getElementById('bills-caption').textContent = 'Total of ' + list.children.length + ' displayed ' + (list.children.length === 1 ? 'bill' : 'bills');
+  } catch (error) {
+    container.textContent = error.message;
+    retry.hidden = false;
+    document.getElementById('bills-total').textContent = '—';
+    document.getElementById('bills-caption').textContent = 'Upcoming bills unavailable';
+  } finally { container.setAttribute('aria-busy', 'false'); }
+}
+document.getElementById('bills-retry').addEventListener('click', loadUpcomingBills);
+window.addEventListener('pageshow', loadUpcomingBills);
 </script>
 </body>
 </html>
