@@ -314,7 +314,7 @@ $monthLbl = strtoupper(date('F Y'));
         </div>
         <div class="btns">
           <a class="btn" href="export.php">Export Data</a>
-          <a class="btn primary" href="transactions.php?add=1">Add transaction</a>
+          <a class="btn primary" href="frontend/add_transaction.php">Add transaction</a>
         </div>
       </div>
 
