@@ -70,3 +70,42 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
   ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-29', '2026-10-30', '9911', 'SECOND CARD PURCHASE', 'SECOND CARD PURCHASE', 'Grocery', 'Groceries', 60.00, 'imported');
 
 -- emptydev deliberately has no transactions.
+
+-- ===========================================================================
+-- Card #211 (budget entry and per-category budget display) test accounts.
+-- Kept separate from the three accounts above, which are left exactly as they
+-- were. Same password as the rest: Slushie2026! (same bcrypt hash).
+-- Safe to re-run: these two accounts are deleted and recreated.
+--
+-- Transactions are dated inside the CURRENT month (days 05-20) via
+-- DATE_FORMAT(CURDATE(), ...), so the figures below hold in any month the
+-- tests run. 'budgetdev2' is deliberately empty (no transactions, no budgets).
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('budgetdev','budgetdev2');
+
+INSERT INTO users (username, password) VALUES
+  ('budgetdev',  '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.'),
+  ('budgetdev2', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.');
+
+-- ---- budgetdev: 7 transactions this month ----
+--   Groceries  148.75 + 111.25            = 260.00  (of 400 -> 65%)
+--   Eating out  62.40 +   9.10 +  78.50    = 150.00  (of 300 -> 50%)
+--   Transport   25.00 + 115.00             = 140.00  (of 400 -> 35%)
+--   Header: spent 550.00 of budget 1,100.00 -> 50% used
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'WEGMANS #0342',      'WEGMANS #0342',      'Grocery',        'Groceries',  148.75, 'imported'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-07'), NULL, '3246', 'TOPS MARKETS 0087',  'TOPS MARKETS 0087',  'Grocery',        'Groceries',  111.25, 'imported'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-09'), NULL, '3246', 'ZETTIS PIZZA',       'ZETTIS PIZZA',       'Dining',         'Eating out',  62.40, 'imported'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), NULL, '3246', 'TIM HORTONS #4412',  'TIM HORTONS #4412',  'Dining',         'Eating out',   9.10, 'imported'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-13'), NULL, '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining',         'Eating out',  78.50, 'imported'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',         'NFTA METRO',         'Travel',         'Transport',   25.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-17'), NULL, '3246', 'DELTA SONIC GAS',    'DELTA SONIC GAS',    'Gas/Automotive', 'Transport',  115.00, 'imported');
+
+-- ---- budgetdev: budgets ----
+INSERT INTO budgets (user_id, category, amount) VALUES
+  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Groceries',  400.00),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Eating out', 300.00),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Transport',  400.00);
+
+-- budgetdev2 deliberately has no transactions and no budgets (empty state).
