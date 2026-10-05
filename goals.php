@@ -7,19 +7,16 @@
  * Goals as the active item. Gated with the team's helper auth_require_login()
  * (backend/auth/session.php), so a logged-out visitor goes to the login page.
  *
- * DATA: the goals below are SAMPLE data so the layout and the Edit Goal
- * pop-up work before the goals backend exists. When the backend lands, replace
- * the $goals array with a query for the logged-in user's goals (same keys) and
- * nothing else on the page has to change. Changing a goal's term in the
- * pop-up is client-side only for now (it does not persist on refresh).
+ * DATA: goals come from the database through backend/goals.php, scoped to the
+ * logged-in user. The Edit Goal pop-up saves a goal's term with
+ * PATCH api/goals.php?id=<goal id> and only updates the tag once that succeeds.
  *
  * All money is handled in integer cents so no float rounding creeps in.
  */
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/backend/db.php';
-require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/backend/goals.php'; // also loads backend/db.php and backend/auth/session.php
 require_once __DIR__ . '/partials/icons.php';
 
 // Logged-out visitors: send them to this folder's login page. Needed until
@@ -43,19 +40,34 @@ function money(int $cents): string
     return ($cents < 0 ? '-$' : '$') . number_format(abs($cents) / 100, 2);
 }
 
-// ---------------------------------------------------------------------------
-// SAMPLE goals (replace with a database query later). Amounts are cents.
-//   term         'short' or 'long'
-//   completed_on date the goal was reached, or null if still in progress
-// ---------------------------------------------------------------------------
-$goals = [
-    ['id' => 1, 'name' => 'Japan Trip',          'term' => 'short', 'saved' => 120000, 'target' => 200000, 'completed_on' => null],
-    ['id' => 2, 'name' => 'Emergency Fund',      'term' => 'long',  'saved' => 340000, 'target' => 500000, 'completed_on' => null],
-    ['id' => 3, 'name' => 'New Laptop',          'term' => 'short', 'saved' => 45000,  'target' => 120000, 'completed_on' => null],
-    ['id' => 4, 'name' => 'Car Down Payment',    'term' => 'long',  'saved' => 250000, 'target' => 800000, 'completed_on' => null],
-    ['id' => 5, 'name' => 'Concert Tickets',     'term' => 'short', 'saved' => 18000,  'target' => 18000,  'completed_on' => '2026-09-20'],
-];
-$savedThisMonth = 35000; // sample
+$goals          = [];
+$savedThisMonth = 0;
+$username       = 'there';
+$error          = null;
+
+try {
+    $pdo = db();
+
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
+
+    foreach (goals_fetch_all($pdo, $userId) as $g) {
+        $goals[] = [
+            'id'           => $g['id'],
+            'name'         => $g['name'],
+            'term'         => $g['term'],
+            'saved'        => goals_cents($g['savedAmount']),
+            'target'       => goals_cents($g['targetAmount']),
+            'completed_on' => $g['completedOn'],
+        ];
+    }
+    $savedThisMonth = goals_saved_this_month($pdo, $userId);
+} catch (Throwable $err) {
+    // Never echo the driver message: it carries the database name and user.
+    $error = 'Could not load your goals right now.';
+    error_log('Slushie goals error: ' . $err->getMessage());
+}
 
 $totalSaved  = 0;
 $totalTarget = 0;
@@ -71,16 +83,6 @@ foreach ($goals as $g) {
 function pct(int $saved, int $target): int
 {
     return $target <= 0 ? 0 : min(100, (int) floor($saved / $target * 100));
-}
-
-// Username for the sidebar footer.
-$username = 'there';
-try {
-    $stmt = db()->prepare('SELECT username FROM users WHERE id = ?');
-    $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
-} catch (Throwable $err) {
-    error_log('Slushie goals error: ' . $err->getMessage());
 }
 ?>
 <!DOCTYPE html>
@@ -180,6 +182,10 @@ try {
   .dots:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .dots svg{width:18px;height:18px}
 
+  .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
+       padding:14px 17px;border-radius:11px;margin-bottom:18px}
+  .empty{color:var(--muted);font-size:13px}
+
   /* Edit Goal pop-up */
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:50}
@@ -192,6 +198,8 @@ try {
                        gap:12px;margin-bottom:20px;padding:12px 14px;
                        background:var(--raised);border:1px solid var(--border);border-radius:9px}
   .modal-box .term-row span{color:var(--subtle);font-size:12px}
+  .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
+  .modal-error[hidden]{display:none}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
@@ -256,6 +264,10 @@ try {
         <p>Track what you are saving toward.</p>
       </div>
 
+      <?php if ($error): ?>
+        <div class="err" role="alert"><?= e($error) ?></div>
+      <?php endif; ?>
+
       <!-- ---------------- GOALS OVERVIEW ---------------- -->
       <section class="card" id="goals-overview" aria-labelledby="goals-overview-title">
         <div class="ch"><h2 id="goals-overview-title">Goals Overview</h2></div>
@@ -294,6 +306,9 @@ try {
       <!-- ---------------- GOALS LIST ---------------- -->
       <section class="card" id="goals-list" aria-labelledby="goals-list-title">
         <div class="ch"><h2 id="goals-list-title">Your Goals</h2></div>
+        <?php if (!$error && count($goals) === 0): ?>
+          <p class="empty">No goals yet.</p>
+        <?php endif; ?>
         <ul class="goal-list">
           <?php foreach ($goals as $g):
                 $p    = pct($g['saved'], $g['target']);
@@ -337,6 +352,7 @@ try {
       <div><span>Current term</span><br><strong id="edit-goal-term"></strong></div>
       <button type="button" class="btn" id="edit-goal-change">Change Term</button>
     </div>
+    <p class="modal-error" id="edit-goal-error" role="alert" hidden></p>
     <div class="modal-actions">
       <button type="button" class="btn primary" id="edit-goal-okay">Okay</button>
     </div>
@@ -345,9 +361,10 @@ try {
 
 <script>
 // Edit Goal pop-up. Each goal's overflow (three dots) button opens the pop-up
-// for that goal. "Change Term" flips Short Term / Long Term inside the pop-up,
-// and "Okay" applies it to the goal's tag and closes the pop-up. Escape or a
-// click outside the box closes it without applying. Client-side only for now.
+// for that goal. "Change Term" flips Short Term / Long Term inside the pop-up.
+// "Okay" saves it with PATCH api/goals.php and, once that succeeds, updates the
+// goal's tag and closes the pop-up. Escape or a click outside the box closes it
+// without saving.
 (function () {
   'use strict';
 
@@ -356,6 +373,7 @@ try {
   var termEl = document.getElementById('edit-goal-term');
   var change = document.getElementById('edit-goal-change');
   var okay   = document.getElementById('edit-goal-okay');
+  var errEl  = document.getElementById('edit-goal-error');
   var item = null;     // the goal <li> being edited
   var pending = null;  // 'short' or 'long', not applied until Okay
 
@@ -370,6 +388,7 @@ try {
     pending = li.getAttribute('data-term');
     nameEl.textContent = li.querySelector('.goal-name').textContent;
     render();
+    errEl.hidden = true;
     popup.hidden = false;
     change.focus();
   }
@@ -389,13 +408,40 @@ try {
   });
 
   okay.addEventListener('click', function () {
-    if (item) {
-      var tag = item.querySelector('.term-tag');
-      item.setAttribute('data-term', pending);
-      tag.textContent = label(pending);
-      tag.className = 'term-tag ' + pending;
-    }
-    close();
+    var target = item;
+    if (!target || pending === target.getAttribute('data-term')) { close(); return; }
+
+    okay.disabled = true;
+    change.disabled = true;
+    errEl.hidden = true;
+
+    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ term: pending })
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        return res.json();
+      })
+      .then(function (goal) {
+        var tag = target.querySelector('.term-tag');
+        target.setAttribute('data-term', goal.term);
+        tag.textContent = label(goal.term);
+        tag.className = 'term-tag ' + goal.term;
+        close();
+      })
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : 'Could not save the change. Please try again.';
+        errEl.hidden = false;
+      })
+      .then(function () {
+        okay.disabled = false;
+        change.disabled = false;
+      });
   });
 
   popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
