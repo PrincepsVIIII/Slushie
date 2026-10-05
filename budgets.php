@@ -34,6 +34,14 @@ const LOW_FUNDS_THRESHOLD = 80;
 
 // Gate the page. This starts the session, so $_SESSION is available below, and
 // redirects + exits for a logged-out visitor before any output is produced.
+// Logged-out visitors: send them to this folder's login page. Needed until
+// auth_base_path() in backend/auth/session.php recognizes root pages other
+// than overview.php. Safe to remove once that is fixed on dev.
+if (auth_user_id() === null) {
+    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    exit;
+}
 $userId = auth_require_login();
 
 // One CSRF token per session, checked on every POST further down.
