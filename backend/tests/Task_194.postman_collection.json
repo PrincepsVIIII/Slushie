@@ -85,6 +85,49 @@
       "response": []
     },
     {
+      "name": "01a - Anonymous create is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Nope\",\"targetAmount\":\"100.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
       "name": "02 - Login as goalterm1",
       "event": [
         {
@@ -140,7 +183,7 @@
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const goals = pm.response.json();",
-              "pm.test('Returns the five seeded goals', () => pm.expect(goals).to.be.an('array').with.lengthOf(5));",
+              "pm.test('Returns at least the five seeded goals', () => pm.expect(goals).to.be.an('array').with.length.of.at.least(5));",
               "pm.test('Every goal has the documented fields', () => goals.forEach(g => {",
               "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
               "  pm.expect(g.term).to.be.oneOf(['short', 'long']);",
@@ -606,7 +649,329 @@
       "response": []
     },
     {
-      "name": "13 - POST is not allowed",
+      "name": "12a - Create a goal",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const g = pm.response.json();",
+              "pm.test('New goal is short term with the starting amount saved', () => {",
+              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
+              "  pm.expect(g.name).to.equal('Postman Test Goal');",
+              "  pm.expect(g.term).to.equal('short');",
+              "  pm.expect(g.savedAmount).to.equal('100.00');",
+              "  pm.expect(g.targetAmount).to.equal('500.00');",
+              "  pm.expect(g.completedOn).to.equal(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Test Goal\",\"targetAmount\":\"500.00\",\"startingAmount\":\"100.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12b - A date over a year away makes it long term",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = new Date();",
+              "d.setFullYear(d.getFullYear() + 2);",
+              "pm.collectionVariables.set('far_date', d.toISOString().slice(0, 10));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Term is long', () => pm.expect(pm.response.json().term).to.equal('long'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman Long Goal\",\"targetAmount\":\"900\",\"targetDate\":\"{{far_date}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12c - Invalid name is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Bad <name>!\",\"targetAmount\":\"100.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12d - Invalid amount is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Zero goal\",\"targetAmount\":\"0\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12e - Starting amount above the goal amount is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Too much\",\"targetAmount\":\"100.00\",\"startingAmount\":\"150.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12f - Past date is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Old date\",\"targetAmount\":\"100.00\",\"targetDate\":\"2020-01-01\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12g - Create with a non-JSON body is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 415', () => pm.response.to.have.status(415));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "name=Nope",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 - PUT is not allowed",
       "event": [
         {
           "listen": "test",
@@ -614,13 +979,13 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
-              "pm.test('Allow header lists GET and PATCH', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, PATCH'));"
+              "pm.test('Allow header lists GET, POST and PATCH', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, POST, PATCH'));"
             ]
           }
         }
       ],
       "request": {
-        "method": "POST",
+        "method": "PUT",
         "header": [
           {
             "key": "Content-Type",

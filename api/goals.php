@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
-if (!in_array($method, ['GET', 'PATCH'], true)) {
-    header('Allow: GET, PATCH');
+if (!in_array($method, ['GET', 'POST', 'PATCH'], true)) {
+    header('Allow: GET, POST, PATCH');
     http_response_code(405);
     exit;
 }
