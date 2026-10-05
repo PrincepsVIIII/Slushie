@@ -303,7 +303,7 @@ try {
               <div class="goal-main">
                 <div class="goal-line">
                   <span class="goal-name"><?= e($g['name']) ?></span>
-                  <span class="goal-amt"><?= e(money($g['saved'])) ?><span class="of">of <?= e(money($g['target'])) ?></span></span>
+                  <span class="goal-amt"><?= e(money($g['saved'])) ?> <span class="of">of <?= e(money($g['target'])) ?></span></span>
                 </div>
                 <div class="bar" role="progressbar" aria-label="<?= e($g['name']) ?> progress"
                      aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $p ?>">
