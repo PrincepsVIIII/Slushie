@@ -1,7 +1,7 @@
 <?php
 /**
  * Slushie - Goals
- * Card #194: Goals page (Goals Overview, Goals List, Edit Goal pop-up).
+ * Card #194: Goals page (Goals Overview, Goals List, Edit Goal pop-up, Create Goal pop-up).
  *
  * Same sidebar, CSS tokens and top bar as overview.php and budgets.php, with
  * Goals as the active item. Gated with the team's helper auth_require_login()
@@ -10,6 +10,9 @@
  * DATA: goals come from the database through backend/goals.php, scoped to the
  * logged-in user. The Edit Goal pop-up saves a goal's term with
  * PATCH api/goals.php?id=<goal id> and only updates the tag once that succeeds.
+ *
+ * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
+ * the page so the overview totals and list stay correct.
  *
  * All money is handled in integer cents so no float rounding creeps in.
  */
@@ -208,7 +211,28 @@ function pct(int $saved, int $target): int
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
+  .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+
+  /* Create Goal pop-up */
+  .modal-box.wide{max-width:820px;max-height:calc(100vh - 40px);overflow-y:auto}
+  .modal-box .sub-line{color:var(--muted);margin-bottom:18px}
+  .create-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .fields .full{grid-column:1 / -1}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  .field label small{color:var(--subtle);font-weight:400;margin-left:5px}
+  .field input{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
+               border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+  .field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .field input[aria-invalid="true"]{border-color:var(--accent)}
+  .field .hint{color:var(--subtle);font-size:12px;margin-top:5px}
+  .plan{background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:16px 18px;align-self:start}
+  .plan h3{font-size:14px;font-weight:600;margin-bottom:14px}
+  .plan .plan-big{font-size:19px;font-weight:600;margin-bottom:10px}
+  .plan p{color:var(--muted);font-size:13px;line-height:1.5}
+
   @media (max-width:980px){.side{display:none}}
+  @media (max-width:720px){.create-grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -259,9 +283,12 @@ function pct(int $saved, int $target): int
 
     <div class="wrap">
 
-      <div class="head">
-        <h1>Goals</h1>
-        <p>Track what you are saving toward.</p>
+      <div class="head head-row">
+        <div>
+          <h1>Goals</h1>
+          <p>Track what you are saving toward.</p>
+        </div>
+        <button type="button" class="btn primary" id="new-goal-button">+ New goal</button>
       </div>
 
       <?php if ($error): ?>
@@ -341,6 +368,52 @@ function pct(int $saved, int $target): int
 
     </div>
   </div>
+</div>
+
+<!-- ==================== CREATE GOAL POP-UP ==================== -->
+<div class="modal" id="create-goal-popup" role="dialog" aria-modal="true" aria-labelledby="create-goal-heading" hidden>
+  <form class="modal-box wide" id="create-goal-form" novalidate>
+    <h2 id="create-goal-heading">Create goal</h2>
+    <p class="sub-line">Make room for what matters. Set a target and a plan to get there.</p>
+    <div class="create-grid">
+      <div class="fields">
+        <div class="field full">
+          <label for="goal-name">Goal name</label>
+          <input type="text" id="goal-name" maxlength="100" placeholder="e.g. Travel fund" autocomplete="off">
+          <p class="hint">Letters, numbers and spaces only.</p>
+        </div>
+        <div class="field">
+          <label for="goal-amount">Goal amount</label>
+          <input type="text" id="goal-amount" inputmode="decimal" placeholder="$ 0.00" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="goal-start">Starting amount <small>Optional</small></label>
+          <input type="text" id="goal-start" inputmode="decimal" placeholder="$ 0.00" autocomplete="off">
+          <p class="hint">Already saved toward this goal.</p>
+        </div>
+        <div class="field">
+          <label for="goal-date">Desired completion date <small>Optional</small></label>
+          <input type="date" id="goal-date">
+          <p class="hint">A date over a year away makes it a long term goal.</p>
+        </div>
+        <div class="field">
+          <label for="goal-monthly">Monthly contribution <small>Optional</small></label>
+          <input type="text" id="goal-monthly" inputmode="decimal" placeholder="Use recommended amount" autocomplete="off">
+          <p class="hint">Only used for the plan preview.</p>
+        </div>
+      </div>
+      <div class="plan" aria-live="polite">
+        <h3>Your savings plan</h3>
+        <div class="plan-big" id="plan-title">Let's make a plan</div>
+        <p id="plan-text">Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.</p>
+      </div>
+    </div>
+    <p class="modal-error" id="create-goal-error" role="alert" hidden style="margin-top:16px"></p>
+    <div class="modal-actions" style="margin-top:20px">
+      <button type="button" class="btn" id="create-goal-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="create-goal-submit">Create goal</button>
+    </div>
+  </form>
 </div>
 
 <!-- ==================== EDIT GOAL POP-UP ==================== -->
@@ -447,6 +520,150 @@ function pct(int $saved, int $target): int
   popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+})();
+
+// Create Goal pop-up. "+ New goal" opens it. The savings plan panel recommends
+// a monthly amount from the goal amount, starting amount and date. Create goal
+// sends POST api/goals.php and reloads the page on success.
+(function () {
+  'use strict';
+
+  var popup  = document.getElementById('create-goal-popup');
+  var form   = document.getElementById('create-goal-form');
+  var nameIn = document.getElementById('goal-name');
+  var amtIn  = document.getElementById('goal-amount');
+  var startIn = document.getElementById('goal-start');
+  var dateIn = document.getElementById('goal-date');
+  var monthIn = document.getElementById('goal-monthly');
+  var errEl  = document.getElementById('create-goal-error');
+  var submit = document.getElementById('create-goal-submit');
+  var planTitle = document.getElementById('plan-title');
+  var planText  = document.getElementById('plan-text');
+  var inputs = [nameIn, amtIn, startIn, dateIn, monthIn];
+
+  // "$1,200.50" or "1200.5" to a plain "1200.50" string, or null if not a valid amount.
+  function cleanMoney(v) {
+    v = v.replace(/[$,\s]/g, '');
+    if (!/^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(v)) { return null; }
+    return v;
+  }
+  function dollars(n) {
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function renderPlan() {
+    var target = cleanMoney(amtIn.value);
+    var start = startIn.value.trim() === '' ? '0' : cleanMoney(startIn.value);
+    if (target === null || start === null || parseFloat(target) <= 0) {
+      planTitle.textContent = "Let's make a plan";
+      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+      return;
+    }
+    var remaining = parseFloat(target) - parseFloat(start);
+    if (remaining <= 0) {
+      planTitle.textContent = 'Already there';
+      planText.textContent = 'Your starting amount covers this goal, so it will be marked completed.';
+      return;
+    }
+    var monthly = cleanMoney(monthIn.value);
+    if (monthly !== null && parseFloat(monthly) > 0) {
+      var months = Math.ceil(remaining / parseFloat(monthly));
+      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+      planText.textContent = 'Saving ' + dollars(parseFloat(monthly)) + ' a month, you would reach ' + dollars(parseFloat(target)) + '.';
+      return;
+    }
+    if (dateIn.value && dateIn.value > todayStr()) {
+      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+      var m = Math.max(1, Math.ceil(days / 30.44));
+      planTitle.textContent = dollars(Math.ceil(remaining / m * 100) / 100) + ' a month';
+      planText.textContent = 'Recommended to save ' + dollars(remaining) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+      return;
+    }
+    planTitle.textContent = dollars(remaining) + ' left to save';
+    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
+  }
+
+  function open() {
+    form.reset();
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    errEl.hidden = true;
+    dateIn.min = todayStr();
+    renderPlan();
+    popup.hidden = false;
+    nameIn.focus();
+  }
+  function close() { popup.hidden = true; }
+
+  document.getElementById('new-goal-button').addEventListener('click', open);
+  document.getElementById('create-goal-cancel').addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+  inputs.forEach(function (i) {
+    i.addEventListener('input', function () {
+      i.removeAttribute('aria-invalid');
+      errEl.hidden = true;
+      renderPlan();
+    });
+  });
+
+  function fail(input, message) {
+    input.setAttribute('aria-invalid', 'true');
+    errEl.textContent = message;
+    errEl.hidden = false;
+    input.focus();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    errEl.hidden = true;
+
+    var name = nameIn.value.replace(/\s+/g, ' ').trim();
+    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
+    }
+    var target = cleanMoney(amtIn.value);
+    if (target === null || parseFloat(target) <= 0) {
+      return fail(amtIn, 'Enter a goal amount above $0.');
+    }
+    var start = startIn.value.trim() === '' ? '0' : cleanMoney(startIn.value);
+    if (start === null || parseFloat(start) > parseFloat(target)) {
+      return fail(startIn, 'Starting amount cannot be more than the goal amount.');
+    }
+    if (dateIn.value && dateIn.value <= todayStr()) {
+      return fail(dateIn, 'Pick a date in the future.');
+    }
+
+    var body = { name: name, targetAmount: target, startingAmount: start };
+    if (dateIn.value) { body.targetDate = dateIn.value; }
+
+    submit.disabled = true;
+    fetch('api/goals.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        window.location.reload();
+      })
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : status === 400
+            ? 'Some of those details are not valid. Please check them and try again.'
+            : 'Could not create the goal. Please try again.';
+        errEl.hidden = false;
+        submit.disabled = false;
+      });
   });
 })();
 </script>
