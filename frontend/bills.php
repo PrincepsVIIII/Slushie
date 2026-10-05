@@ -2,30 +2,15 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../backend/auth/session.php';
 require_once __DIR__ . '/../partials/icons.php';
-$demo = $_GET['demo'] ?? '';
-$isDemo = in_array($demo, ['1', 'empty'], true);
-$username = $isDemo ? 'Jamie' : 'Account';
-if (!$isDemo) {
-    $userId = auth_require_login();
-    require_once __DIR__ . '/../backend/db.php';
-    try {
-        $query = db()->prepare('SELECT username FROM users WHERE id = ?');
-        $query->execute([$userId]);
-        $username = (string) ($query->fetchColumn() ?: 'Account');
-    } catch (Throwable $error) { /* Keep navigation usable if the database is unavailable. */ }
-}
-$overview = '../overview.php' . ($isDemo ? '?demo=' . rawurlencode($demo) : '');
+$userId = auth_require_login();
+require_once __DIR__ . '/../backend/db.php';
+$username = 'Account';
+try {
+    $query = db()->prepare('SELECT username FROM users WHERE id = ?');
+    $query->execute([$userId]);
+    $username = (string) ($query->fetchColumn() ?: 'Account');
+} catch (Throwable $error) { /* Keep navigation usable if the database is unavailable. */ }
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
-$sample = $demo === 'empty' ? [] : [
-    ['id'=>1, 'name'=>'Rent', 'amount'=>'1200.00', 'dueDate'=>'2026-10-01'],
-    ['id'=>2, 'name'=>'Electric', 'amount'=>'85.50', 'dueDate'=>'2026-10-05'],
-    ['id'=>3, 'name'=>'Internet', 'amount'=>'60.00', 'dueDate'=>'2026-10-10'],
-    ['id'=>4, 'name'=>'Phone', 'amount'=>'45.00', 'dueDate'=>'2026-10-15'],
-];
-foreach ($sample as &$bill) {
-    $bill += ['startDate'=>$bill['dueDate'], 'recurrence'=>'monthly', 'customIntervalDays'=>null];
-}
-unset($bill);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -87,7 +72,7 @@ unset($bill);
   <h6>Workspace</h6><div class="ws"><span>Personal</span><span>&#9662;</span></div>
   <h6>Your money</h6>
   <nav class="nav" aria-label="Main navigation">
-    <a class="on" href="<?= e($overview) ?>"><?= slushie_icon('overview') ?>Overview</a>
+    <a class="on" href="../overview.php"><?= slushie_icon('overview') ?>Overview</a>
     <a href="../accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
     <a href="../transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
     <a href="../budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
@@ -104,14 +89,13 @@ unset($bill);
       <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
     <div class="who"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></div>
-    <?php if (!$isDemo): ?><form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form><?php endif; ?>
+    <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form>
   </div>
 </aside>
 <div class="main">
-<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?= e($overview) ?>">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav></div>
+<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../overview.php">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav></div>
 <main>
-  <header><div><h1>Bills</h1><p class="muted">Every bill, and when it's next due.</p></div><button class="primary" id="add-bill" <?= $isDemo ? 'disabled' : '' ?>>＋ Add Bill</button></header>
-  <?php if ($isDemo): ?><p class="muted">Demo view. Sample data; adding, editing, and deleting are disabled. <a href="bills.php">Leave demo</a></p><?php endif; ?>
+  <header><div><h1>Bills</h1><p class="muted">Every bill, and when it's next due.</p></div><button class="primary" id="add-bill">＋ Add Bill</button></header>
   <noscript><p>Enable JavaScript to view and manage bills.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
   <div id="page-error" hidden><p class="error" role="alert"></p><button id="retry">Retry</button> <a href="login.php">Log in</a></div>
@@ -149,8 +133,6 @@ menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuTo
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
-const demo = <?= json_encode($isDemo) ?>;
-const sample = <?= $isDemo ? json_encode($sample) : '[]' ?>;
 const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
 const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const $ = id => document.getElementById(id);
@@ -196,7 +178,7 @@ function render() {
     const days = Math.round((new Date(bill.dueDate + 'T00:00:00Z') - todayTime) / 86400000);
     row.querySelector('.date-note').textContent = !knownDueDate ? 'Schedule start' : days < 0 ? 'Past date' : days === 0 ? 'Due today' : days <= 3 ? 'Due in ' + days + (days === 1 ? ' day' : ' days') : '';
     const edit = row.querySelector('[data-edit]'), remove = row.querySelector('[data-delete]');
-    edit.disabled = remove.disabled = demo || !Number.isInteger(bill.id) || bill.id < 1;
+    edit.disabled = remove.disabled = !Number.isInteger(bill.id) || bill.id < 1;
     edit.setAttribute('aria-label', 'Edit ' + bill.name); remove.setAttribute('aria-label', 'Delete ' + bill.name);
     edit.onclick = () => openEditor(bill);
     remove.onclick = async () => {
@@ -221,7 +203,7 @@ function render() {
 async function load() {
   const current = ++generation;
   $('bill-list').setAttribute('aria-busy','true');
-  const results = await Promise.allSettled([demo ? sample : request('?view=upcoming'), demo ? sample : request()]);
+  const results = await Promise.allSettled([request('?view=upcoming'), request()]);
   if (current !== generation) return;
   if (results[0].status === 'fulfilled') { upcoming = results[0].value; upcomingError = ''; } else upcomingError = results[0].reason.message;
   if (results[1].status === 'fulfilled') { all = results[1].value; allError = ''; } else allError = results[1].reason.message;
@@ -236,7 +218,7 @@ function scheduleFields() {
 }
 const draft = () => JSON.stringify(Array.from(new FormData(form)));
 function openEditor(bill) {
-  if (demo || busy) return;
+  if (busy) return;
   editing = bill || null; form.reset(); $('form-error').hidden = true;
   for (const input of form.querySelectorAll('input')) input.setCustomValidity('');
   if (bill) for (const key of ['name','amount','recurrence','customIntervalDays']) $(key).value = bill[key] ?? '';
@@ -248,7 +230,7 @@ function closeEditor() {
   if (!busy && (draft() === baseline || confirm('Discard your unsaved changes?'))) editor.close();
 }
 form.onsubmit = async event => {
-  event.preventDefault(); if (busy || demo) return;
+  event.preventDefault(); if (busy) return;
   $('name').setCustomValidity(!$('name').value.trim() || [...$('name').value.trim()].length > 255 ? 'Enter a name from 1 to 255 characters.' : '');
   $('amount').setCustomValidity(Number($('amount').value) > 0 ? '' : 'Amount must be greater than zero.');
   if (!form.reportValidity()) return;

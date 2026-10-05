@@ -8,15 +8,9 @@
  * placeholders until those cards land. Every placeholder carries
  * data-owner="<story>" so the handoff points are greppable.
  *
- * Three states:
- *   1. demo      overview.php?demo=1   sample figures, no database, no session
- *   2. empty     signed in, no rows    full layout plus an Import call to action
- *   3. live      signed in, has rows   figures read from the database
- *
- * The non-demo path uses the team's helpers from dev: auth_require_login()
- * (backend/auth/session.php) gates the page and returns the user id, and db()
- * (backend/db.php) returns the shared PDO connection. Demo mode stays
- * self-contained and calls neither.
+ * Signed-in accounts load their figures from the database. Accounts without
+ * transactions display the empty state and an Import call to action.
+ * auth_require_login() gates the page, and db() supplies the shared connection.
  */
 
 declare(strict_types=1);
@@ -25,11 +19,6 @@ require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
 
-// ?demo=1     sample figures, so the populated layout can be shown
-// ?demo=empty the first run state, so the import call to action can be shown
-$demoMode = $_GET['demo'] ?? '';
-$isDemo   = ($demoMode === '1' || $demoMode === 'empty');
-
 $categories = [];
 $recent     = [];
 $spentTotal = null;   // null means "no figure to show yet"
@@ -37,98 +26,67 @@ $username   = 'there';
 $error      = null;
 $hasRows    = false;
 
-if ($isDemo) {
-    // ---------------------------------------------------------------------
-    // Demo view. Nothing here touches the database. It exists so the page can
-    // be shown before import and login are finished. The banner below makes
-    // it obvious the numbers are invented. It must never call auth_require_login()
-    // or db(), so it stays usable with no session and no database configured.
-    // ---------------------------------------------------------------------
-    $username = 'Jamie';
+$userId = auth_require_login();
 
-    // ?demo=empty leaves every value at its default, which puts the page into
-    // the first run state and shows the import call to action.
-    if ($demoMode === '1') {
-        $categories = [
-            ['category' => 'Housing and bills', 'spent' => '720.00', 'budget' => '780.00'],
-            ['category' => 'Groceries',         'spent' => '312.00', 'budget' => '400.00'],
-            ['category' => 'Eating out',        'spent' => '186.00', 'budget' => '150.00'],
-            ['category' => 'Transport',         'spent' => '66.00',  'budget' => '150.00'],
-        ];
-        $recent = [
-            ['merchant' => 'Wegmans',  'category' => 'Groceries',     'amount' => '-48.20',  'transaction_date' => '2026-09-15'],
-            ['merchant' => 'Spotify',  'category' => 'Subscriptions', 'amount' => '-11.99',  'transaction_date' => '2026-09-14'],
-            ['merchant' => 'Paycheck', 'category' => 'Income',        'amount' => '1420.00', 'transaction_date' => '2026-09-12'],
-        ];
-        $spentTotal = '1284.00';
-        $hasRows    = true;
-    }
-} else {
-    // The team's helper redirects logged-out visitors to the login page and
-    // exits, so nothing below runs for them. Demo mode is handled above and
-    // never reaches this branch, so it cannot be used to read anyone's real data.
-    $userId = auth_require_login();
+try {
+    $pdo = db();
 
-    try {
-        $pdo = db();
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
 
-        $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
-        $stmt->execute([$userId]);
-        $username = (string) ($stmt->fetchColumn() ?: 'there');
+    // Does this account have anything at all? Drives the empty state.
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM transactions WHERE user_id = ?');
+    $stmt->execute([$userId]);
+    $hasRows = ((int) $stmt->fetchColumn()) > 0;
 
-        // Does this account have anything at all? Drives the empty state.
-        $stmt = $pdo->prepare('SELECT COUNT(*) FROM transactions WHERE user_id = ?');
-        $stmt->execute([$userId]);
-        $hasRows = ((int) $stmt->fetchColumn()) > 0;
+    // Spending this month by category, with the budget alongside.
+    //   amount is signed, so a refund subtracts on its own
+    //   Payment/Credit is excluded: paying the card is not a purchase
+    //   LEFT JOIN so a category with no budget still renders
+    $sql = "
+        SELECT  t.category,
+                SUM(t.amount)            AS spent,
+                COALESCE(b.amount, 0.00) AS budget
+        FROM    transactions t
+        LEFT JOIN budgets b
+               ON b.user_id  = t.user_id
+              AND b.category = t.category
+        WHERE   t.user_id = :uid
+          AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
+          AND   MONTH(t.transaction_date) = MONTH(CURDATE())
+          AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
+        GROUP BY t.category, b.amount
+        ORDER BY spent DESC
+    ";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([':uid' => $userId]);
+    $categories = $stmt->fetchAll();
 
-        // Spending this month by category, with the budget alongside.
-        //   amount is signed, so a refund subtracts on its own
-        //   Payment/Credit is excluded: paying the card is not a purchase
-        //   LEFT JOIN so a category with no budget still renders
-        $sql = "
-            SELECT  t.category,
-                    SUM(t.amount)            AS spent,
-                    COALESCE(b.amount, 0.00) AS budget
-            FROM    transactions t
-            LEFT JOIN budgets b
-                   ON b.user_id  = t.user_id
-                  AND b.category = t.category
-            WHERE   t.user_id = :uid
-              AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
-              AND   MONTH(t.transaction_date) = MONTH(CURDATE())
-              AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
-            GROUP BY t.category, b.amount
-            ORDER BY spent DESC
-        ";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute([':uid' => $userId]);
-        $categories = $stmt->fetchAll();
-
-        // Summed in whole cents so the headline can never disagree with the
-        // rows printed beneath it, and no float rounding creeps in.
-        if ($hasRows) {
-            $cents = 0;
-            foreach ($categories as $row) {
-                $cents += (int) round(((float) $row['spent']) * 100);
-            }
-            $spentTotal = number_format($cents / 100, 2, '.', '');
+    // Summed in whole cents so the headline can never disagree with the
+    // rows printed beneath it, and no float rounding creeps in.
+    if ($hasRows) {
+        $cents = 0;
+        foreach ($categories as $row) {
+            $cents += (int) round(((float) $row['spent']) * 100);
         }
-
-        $stmt = $pdo->prepare(
-            'SELECT merchant, category, amount, transaction_date
-               FROM transactions
-              WHERE user_id = ?
-           ORDER BY transaction_date DESC, id DESC
-              LIMIT 3'
-        );
-        $stmt->execute([$userId]);
-        $recent = $stmt->fetchAll();
-    } catch (Throwable $e) {
-        // Never echo the driver message: it carries the database name and user.
-        // Throwable covers both a failed connection and any query error.
-        $error = 'Could not load your spending right now.';
-        error_log('Slushie overview error: ' . $e->getMessage());
+        $spentTotal = number_format($cents / 100, 2, '.', '');
     }
+
+    $stmt = $pdo->prepare(
+        'SELECT merchant, category, amount, transaction_date
+           FROM transactions
+          WHERE user_id = ?
+       ORDER BY transaction_date DESC, id DESC
+          LIMIT 3'
+    );
+    $stmt->execute([$userId]);
+    $recent = $stmt->fetchAll();
+} catch (Throwable $e) {
+    // Never echo the driver message: it carries the database name and user.
+    // Throwable covers both a failed connection and any query error.
+    $error = 'Could not load your spending right now.';
+    error_log('Slushie overview error: ' . $e->getMessage());
 }
 
 function e(?string $v): string
@@ -154,7 +112,6 @@ function pct(string $spent, string $budget): int
 $hour     = (int) date('G');
 $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
 $monthLbl = strtoupper(date('F Y'));
-$billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode) : '');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -224,8 +181,6 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
 
-  .banner{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
-          padding:10px 16px;border-radius:9px;margin-bottom:18px;font-size:13px}
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
 
@@ -316,7 +271,7 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
-      <a class="on" href="<?= e('overview.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode) : '')) ?>"><?= slushie_icon('overview') ?>Overview</a>
+      <a class="on" href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
@@ -363,12 +318,6 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
         </div>
       </div>
 
-      <?php if ($isDemo): ?>
-        <div class="banner">
-          Demo view. These figures are sample data for showing the layout, not
-          anything from the database. <a href="overview.php" style="text-decoration:underline">Leave demo</a>
-        </div>
-      <?php endif; ?>
 
       <?php if ($error): ?>
         <div class="err"><?= e($error) ?></div>
@@ -512,7 +461,7 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
 
           <!-- Bills due soon -->
           <div class="card bills-widget" data-owner="bills-story">
-            <a href="<?= e($billsPage) ?>">
+            <a href="frontend/bills.php">
               <div class="ch"><h2>Bills due soon</h2><span class="manage">Manage &rarr;</span></div>
               <div id="upcoming-bills" aria-live="polite">Loading upcoming bills&hellip;</div>
             </a>
@@ -576,18 +525,9 @@ async function loadUpcomingBills() {
   retry.hidden = true;
   container.setAttribute('aria-busy', 'true');
   try {
-    let bills;
-    <?php if ($isDemo): ?>
-    bills = <?= json_encode($demoMode === 'empty' ? [] : [
-        ['name' => 'Rent', 'amount' => '1200.00', 'dueDate' => '2026-10-01'],
-        ['name' => 'Electric', 'amount' => '85.50', 'dueDate' => '2026-10-05'],
-        ['name' => 'Internet', 'amount' => '60.00', 'dueDate' => '2026-10-10'],
-    ]) ?>;
-    <?php else: ?>
     const response = await fetch('api/bills.php?view=upcoming&limit=3', {credentials:'same-origin'});
     if (!response.ok) throw new Error(response.status === 401 ? 'Please log in again.' : 'Could not load upcoming bills.');
-    bills = await response.json();
-    <?php endif; ?>
+    const bills = await response.json();
     if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');
     bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
     const list = document.createElement('ul');
