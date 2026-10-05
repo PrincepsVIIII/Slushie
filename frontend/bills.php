@@ -160,7 +160,7 @@ function render() {
   const rows = view === 'all' ? all : upcoming;
   $('bill-list').replaceChildren();
   $('list-state').hidden = rows !== null && rows.length > 0;
-  $('list-state').textContent = rows === null ? 'Could not load bills.' : rows.length ? '' : view === 'all' ? 'No bills yet.' : 'No upcoming bills.';
+  $('list-state').textContent = rows === null ? 'Could not load bills.' : rows.length ? '' : 'No upcoming bills.';
   const nextDates = new Map((upcoming || []).map(bill => [bill.id, bill.dueDate]));
   const displayed = (rows || []).map(bill => ({...bill,dueDate:view === 'all' ? nextDates.get(bill.id) || bill.startDate || bill.dueDate : bill.dueDate}));
   const today = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(part => [part.type,part.value]));
