@@ -1,0 +1,2103 @@
+{
+  "info": {
+    "_postman_id": "bf7f908e-7c80-4959-a9bf-00f21704b0c0",
+    "name": "Task 209",
+    "description": "Run in order against empty dedicated bob and second-user accounts. Set base_url, bob_password, other_username, and other_password in a private Postman environment. Create the bills table from db/schema.sql first. The collection creates and removes one-time and recurring fixtures.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "58588032",
+    "_collection_link": "https://go.postman.co/collection/58588032-bf7f908e-7c80-4959-a9bf-00f21704b0c0?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "00 - Login as bob",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {\n  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'\n}).formatToParts(new Date()).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));\nconst today = `${parts.year}-${parts.month}-${parts.day}`;\nfunction shifted(days) {\n  const date = new Date(`${today}T12:00:00Z`);\n  date.setUTCDate(date.getUTCDate() + days);\n  return date.toISOString().slice(0, 10);\n}\nfor (const [key, days] of Object.entries({rent_due: 0, electric_due: 4, internet_due: 9,\n                                         phone_due: 14, old_due: -30, shared_due: 20})) {\n  pm.collectionVariables.set(key, shifted(days));\n}\nconst recurrenceYear = Number(parts.year);\nconst recurrenceMonth = Number(parts.month) - 1;\nconst recurrenceDay = Number(parts.day);\nfunction monthDate(year, month, day) {\n  return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);\n}\npm.collectionVariables.set('biweekly_start', shifted(-15));\npm.collectionVariables.set('biweekly_next', shifted(13));\npm.collectionVariables.set('monthly_start', monthDate(recurrenceYear, recurrenceMonth - 1, 15));\npm.collectionVariables.set('monthly_next', monthDate(recurrenceYear,\n  recurrenceMonth + (recurrenceDay <= 15 ? 0 : 1), 15));\npm.collectionVariables.set('annual_start', monthDate(recurrenceYear - 1, 0, 1));\npm.collectionVariables.set('annual_next', monthDate(recurrenceYear +\n  (recurrenceMonth === 0 && recurrenceDay === 1 ? 0 : 1), 0, 1));\npm.collectionVariables.set('custom_start', shifted(-9));\npm.collectionVariables.set('custom_next_10', shifted(1));\npm.collectionVariables.set('custom_next_20', shifted(11));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "password",
+              "value": "{{bob_password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 - Confirm bob starts with no bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dedicated bob account is empty', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Create Rent",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Rent with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Rent');",
+              "  pm.expect(bill.amount).to.eql('1200.00');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('rent_due'));",
+              "});",
+              "pm.collectionVariables.set('rent_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Rent\",\"amount\":\"1200.00\",\"dueDate\":\"{{rent_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Create Electric",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Electric with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Electric');",
+              "  pm.expect(bill.amount).to.eql('85.50');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('electric_due'));",
+              "});",
+              "pm.collectionVariables.set('electric_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Electric\",\"amount\":\"85.50\",\"dueDate\":\"{{electric_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Create Internet",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Internet with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Internet');",
+              "  pm.expect(bill.amount).to.eql('60.00');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('internet_due'));",
+              "});",
+              "pm.collectionVariables.set('internet_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Internet\",\"amount\":\"60.00\",\"dueDate\":\"{{internet_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Create Phone",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Phone with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Phone');",
+              "  pm.expect(bill.amount).to.eql('45.00');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('phone_due'));",
+              "});",
+              "pm.collectionVariables.set('phone_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Phone\",\"amount\":\"45.00\",\"dueDate\":\"{{phone_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Create Old Bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Old Bill with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Old Bill');",
+              "  pm.expect(bill.amount).to.eql('30.00');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('old_due'));",
+              "});",
+              "pm.collectionVariables.set('old_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Old Bill\",\"amount\":\"30.00\",\"dueDate\":\"{{old_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Test 1: next three upcoming bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const bills = pm.response.json();",
+              "pm.test('Exactly Rent, Electric, Internet in due-date order', () => {",
+              "  pm.expect(bills).to.have.lengthOf(3);",
+              "  pm.expect(bills.map(bill => bill.name)).to.eql(['Rent', 'Electric', 'Internet']);",
+              "  pm.expect(bills.map(bill => bill.dueDate)).to.eql(['rent_due', 'electric_due', 'internet_due']",
+              "    .map(key => pm.collectionVariables.get(key)));",
+              "  pm.expect(bills.some(bill => bill.name === 'Old Bill')).to.be.false;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming&limit=3",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            },
+            {
+              "key": "limit",
+              "value": "3"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Test 2: amounts and due dates",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const bills = pm.response.json();",
+              "const expected = { Rent: ['1200.00', 'rent_due'], Electric: ['85.50', 'electric_due'],",
+              "                   Internet: ['60.00', 'internet_due'] };",
+              "pm.test('Each bill has its exact amount and due date', () => {",
+              "  pm.expect(bills).to.have.lengthOf(3);",
+              "  for (const bill of bills) {",
+              "    pm.expect(expected).to.have.property(bill.name);",
+              "    pm.expect(bill.amount).to.eql(expected[bill.name][0]);",
+              "    pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get(expected[bill.name][1]));",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming&limit=3",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            },
+            {
+              "key": "limit",
+              "value": "3"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Test 3: all upcoming bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const bills = pm.response.json();",
+              "pm.test('Four upcoming bills, no past bill, ordered by due date', () => {",
+              "  pm.expect(bills.map(bill => bill.name)).to.eql(['Rent', 'Electric', 'Internet', 'Phone']);",
+              "  pm.expect(bills.map(bill => bill.dueDate)).to.eql(['rent_due', 'electric_due', 'internet_due', 'phone_due']",
+              "    .map(key => pm.collectionVariables.get(key)));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Edit an owned bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('PATCH returns the updated bill', () => {",
+              "  const bill = pm.response.json();",
+              "  pm.expect(bill.id).to.eql(Number(pm.collectionVariables.get('electric_id')));",
+              "  pm.expect(bill.amount).to.eql('86.00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":\"86.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{electric_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{electric_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Reject invalid amount",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Invalid bill was rejected', () => pm.expect(pm.response.json()).to.have.property('error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Invalid\",\"amount\":\"0.00\",\"dueDate\":\"{{rent_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Reject invalid limit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming&limit=0",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            },
+            {
+              "key": "limit",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 - Logout bob",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 - Reject unauthenticated bill read",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Login as second user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{other_username}}"
+            },
+            {
+              "key": "password",
+              "value": "{{other_password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 - Other user cannot see bob bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Other account has no bob bills', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17 - Other user cannot modify bob bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Stolen\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{rent_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{rent_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "18 - Other user cannot delete bob bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{rent_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{rent_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "19 - Logout second user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "20 - Login as bob again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "password",
+              "value": "{{bob_password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "21 - Remove Internet",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{internet_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{internet_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "22 - Remove Phone",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{phone_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{phone_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "23 - Test 4: fewer than three upcoming bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Exactly two real bills, no placeholders', () => {",
+              "  const bills = pm.response.json();",
+              "  pm.expect(bills).to.have.lengthOf(2);",
+              "  pm.expect(bills.map(bill => bill.name)).to.eql(['Rent', 'Electric']);",
+              "  pm.expect(bills.every(bill => bill.id && bill.name && bill.dueDate && bill.amount)).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming&limit=3",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            },
+            {
+              "key": "limit",
+              "value": "3"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "24 - Remove Rent",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{rent_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{rent_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "25 - Remove Electric",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{electric_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{electric_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "26 - Test 5: no upcoming bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Upcoming list is empty', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming&limit=3",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            },
+            {
+              "key": "limit",
+              "value": "3"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "27 - Create Same Date A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Same Date A with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Same Date A');",
+              "  pm.expect(bill.amount).to.eql('12.00');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('shared_due'));",
+              "});",
+              "pm.collectionVariables.set('same_a_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Same Date A\",\"amount\":\"12.00\",\"dueDate\":\"{{shared_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "28 - Create Same Date B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Created Same Date B with the expected fields', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.name).to.eql('Same Date B');",
+              "  pm.expect(bill.amount).to.eql('13.00');",
+              "  pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get('shared_due'));",
+              "});",
+              "pm.collectionVariables.set('same_b_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Same Date B\",\"amount\":\"13.00\",\"dueDate\":\"{{shared_due}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "29 - Test 6: same due date remains two bills",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Both same-date bills are present as separate records', () => {",
+              "  const bills = pm.response.json();",
+              "  pm.expect(bills).to.have.lengthOf(2);",
+              "  pm.expect(bills.map(bill => bill.name)).to.eql(['Same Date A', 'Same Date B']);",
+              "  pm.expect(bills.map(bill => bill.dueDate)).to.eql([",
+              "    pm.collectionVariables.get('shared_due'), pm.collectionVariables.get('shared_due')]);",
+              "  pm.expect(bills[0].id).to.not.eql(bills[1].id);",
+              "  pm.expect(bills[0].id).to.be.below(bills[1].id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "upcoming"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "30 - Clean up Same Date A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{same_a_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{same_a_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "31 - Clean up Same Date B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{same_b_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{same_b_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "32 - Clean up Old Bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{old_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{old_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "33 - Confirm cleanup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Dedicated bob account is empty again', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "34 - Create Biweekly bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Biweekly bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('biweekly');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('biweekly_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('biweekly_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Biweekly bill\",\"amount\":\"20.00\",\"dueDate\":\"{{biweekly_start}}\",\"recurrence\":\"biweekly\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "35 - Create Monthly bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Monthly bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('monthly');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('monthly_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('monthly_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Monthly bill\",\"amount\":\"20.00\",\"dueDate\":\"{{monthly_start}}\",\"recurrence\":\"monthly\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "36 - Create Annual bill",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Annual bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('annual');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('annual_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(null);",
+              "});",
+              "pm.collectionVariables.set('annual_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Annual bill\",\"amount\":\"20.00\",\"dueDate\":\"{{annual_start}}\",\"recurrence\":\"annual\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "37 - Test 7: standard recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const bills = pm.response.json();",
+              "const expected = {",
+              "  'Biweekly bill': ['biweekly_next', 'biweekly_start', 'biweekly'],",
+              "  'Monthly bill': ['monthly_next', 'monthly_start', 'monthly'],",
+              "  'Annual bill': ['annual_next', 'annual_start', 'annual']",
+              "};",
+              "pm.test('Each standard schedule has one correct next occurrence', () => {",
+              "  pm.expect(bills).to.have.lengthOf(3);",
+              "  for (const bill of bills) {",
+              "    pm.expect(expected).to.have.property(bill.name);",
+              "    pm.expect(bill.dueDate).to.eql(pm.collectionVariables.get(expected[bill.name][0]));",
+              "    pm.expect(bill.startDate).to.eql(pm.collectionVariables.get(expected[bill.name][1]));",
+              "    pm.expect(bill.recurrence).to.eql(expected[bill.name][2]);",
+              "  }",
+              "  pm.expect(bills.map(bill => bill.dueDate)).to.eql(",
+              "    bills.map(bill => bill.dueDate).slice().sort());",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "38 - Clean up biweekly schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{biweekly_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "39 - Clean up monthly schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{monthly_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "40 - Clean up annual schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{annual_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "41 - Create custom recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const bill = pm.response.json();",
+              "pm.test('Custom bill recurrence saved', () => {",
+              "  pm.expect(bill.id).to.be.a('number');",
+              "  pm.expect(bill.recurrence).to.eql('custom');",
+              "  pm.expect(bill.startDate).to.eql(pm.collectionVariables.get('custom_start'));",
+              "  pm.expect(bill.customIntervalDays).to.eql(10);",
+              "});",
+              "pm.collectionVariables.set('custom_id', bill.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Custom bill\",\"amount\":\"25.00\",\"dueDate\":\"{{custom_start}}\",\"recurrence\":\"custom\",\"customIntervalDays\":10}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "42 - Test 8: custom recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Custom interval advances the due date by ten days', () => {",
+              "  const bills = pm.response.json();",
+              "  pm.expect(bills).to.have.lengthOf(1);",
+              "  pm.expect(bills[0].name).to.eql('Custom bill');",
+              "  pm.expect(bills[0].dueDate).to.eql(pm.collectionVariables.get('custom_next_10'));",
+              "  pm.expect(bills[0].startDate).to.eql(pm.collectionVariables.get('custom_start'));",
+              "  pm.expect(bills[0].customIntervalDays).to.eql(10);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "43 - Change custom recurrence interval",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Updated interval is stored', () => {",
+              "  const bill = pm.response.json();",
+              "  pm.expect(bill.recurrence).to.eql('custom');",
+              "  pm.expect(bill.customIntervalDays).to.eql(20);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{custom_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"customIntervalDays\":20}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "44 - Verify changed custom due date",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Changing the interval changes the next occurrence', () => {",
+              "  const bills = pm.response.json();",
+              "  pm.expect(bills).to.have.lengthOf(1);",
+              "  pm.expect(bills[0].dueDate).to.eql(pm.collectionVariables.get('custom_next_20'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?view=upcoming",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "45 - Reject custom recurrence without interval",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Invalid custom\",\"amount\":\"5.00\",\"dueDate\":\"{{custom_start}}\",\"recurrence\":\"custom\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "46 - Clean up custom recurrence",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php?id={{custom_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "47 - Confirm recurring cleanup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('All recurring fixtures were deleted', () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/bills.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "bills.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "rent_due",
+      "value": ""
+    },
+    {
+      "key": "electric_due",
+      "value": ""
+    },
+    {
+      "key": "internet_due",
+      "value": ""
+    },
+    {
+      "key": "phone_due",
+      "value": ""
+    },
+    {
+      "key": "old_due",
+      "value": ""
+    },
+    {
+      "key": "shared_due",
+      "value": ""
+    },
+    {
+      "key": "rent_id",
+      "value": ""
+    },
+    {
+      "key": "electric_id",
+      "value": ""
+    },
+    {
+      "key": "internet_id",
+      "value": ""
+    },
+    {
+      "key": "phone_id",
+      "value": ""
+    },
+    {
+      "key": "old_id",
+      "value": ""
+    },
+    {
+      "key": "same_a_id",
+      "value": ""
+    },
+    {
+      "key": "same_b_id",
+      "value": ""
+    },
+    {
+      "key": "biweekly_start",
+      "value": ""
+    },
+    {
+      "key": "biweekly_next",
+      "value": ""
+    },
+    {
+      "key": "monthly_start",
+      "value": ""
+    },
+    {
+      "key": "monthly_next",
+      "value": ""
+    },
+    {
+      "key": "annual_start",
+      "value": ""
+    },
+    {
+      "key": "annual_next",
+      "value": ""
+    },
+    {
+      "key": "custom_start",
+      "value": ""
+    },
+    {
+      "key": "custom_next_10",
+      "value": ""
+    },
+    {
+      "key": "custom_next_20",
+      "value": ""
+    },
+    {
+      "key": "biweekly_id",
+      "value": ""
+    },
+    {
+      "key": "monthly_id",
+      "value": ""
+    },
+    {
+      "key": "annual_id",
+      "value": ""
+    },
+    {
+      "key": "custom_id",
+      "value": ""
+    }
+  ]
+}
