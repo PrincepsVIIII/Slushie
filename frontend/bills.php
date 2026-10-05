@@ -65,13 +65,23 @@ unset($bill);
   select{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1aaaf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px 16px;background-position:right 14px center}
   small{display:block;color:var(--muted);line-height:1.6;margin-top:8px}footer{display:flex;justify-content:flex-end;gap:10px;padding-top:16px}
   @media(max-width:760px){main{padding:24px 16px}.columns{display:none}.bill{grid-template-columns:1fr 1fr}.field-label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.actions{grid-column:1/-1}.fields{grid-template-columns:1fr}header{flex-wrap:wrap}.summary{padding:20px}dialog{padding:20px}footer{position:sticky;bottom:-20px;background:var(--canvas);padding:16px 0 20px}}
-  @media(max-width:980px){.side{display:none}}
+  .breadcrumb{display:flex;align-items:center;gap:12px}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}
+  .mobile-menu .side{display:flex;width:100%;min-height:100%;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .side .ic svg{display:none}.mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .ic svg{display:block;width:100%;height:100%}.mobile-menu .foot{padding-top:24px}
+  @media(max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
 </head>
 <body>
 <div class="shell">
 <aside class="side">
-  <div class="brand"><span class="cup"></span>slushie</div>
+  <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
   <h6>Workspace</h6><div class="ws"><span>Personal</span><span>&#9662;</span></div>
   <h6>Your money</h6>
   <nav class="nav" aria-label="Main navigation">
@@ -96,7 +106,7 @@ unset($bill);
   </div>
 </aside>
 <div class="main">
-<nav class="topbar" aria-label="Breadcrumb"><a href="<?= e($overview) ?>">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav>
+<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="<?= e($overview) ?>">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav></div>
 <main>
   <header><div><h1>Bills</h1><p class="muted">Every bill, and when it's next due.</p></div><button class="primary" id="add-bill" <?= $isDemo ? 'disabled' : '' ?>>＋ Add Bill</button></header>
   <?php if ($isDemo): ?><p class="muted">Demo view. Sample data; adding, editing, and deleting are disabled. <a href="bills.php">Leave demo</a></p><?php endif; ?>
@@ -112,6 +122,7 @@ unset($bill);
 </main>
 </div>
 </div>
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <dialog id="editor" aria-labelledby="editor-title">
   <header><h2 id="editor-title">Add Bill</h2><button class="icon-button" type="button" data-close aria-label="Close bill editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
   <form id="bill-form" method="dialog">
@@ -128,6 +139,32 @@ unset($bill);
   </form>
 </dialog>
 <script>
+const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
+const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
+const navigationIcons = {
+  'overview.php':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  'accounts.php':'M3 5h16v4H3zM3 9h18v12H3zM15 13h6v4h-6z',
+  'transactions.php':'M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5',
+  'budgets.php':'M3 3v18h18M7 16l5-7 4 3 5-7',
+  'spending-calendar.php':'M3 6h18v15H3zM3 10h18M7 3v5M17 3v5',
+  'spending-analytics.php':'M12 3v9h9a9 9 0 1 1-9-9zM15 3a9 9 0 0 1 6 6h-6z',
+  'financial-health.php':'M12 3 21 7v6c0 5-9 9-9 9s-9-4-9-9V7zM8 12l3 3 5-5',
+  'goals.php':'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  'subscriptions.php':'M3 5h16v4H3zM3 9h18v12H3zM15 13h6v4h-6z',
+  'settings.php':'M9 3h6l1 3 3 1 2 2-1 3 1 3-2 2-3 1-1 3H9l-1-3-3-1-2-2 1-3-1-3 2-2 3-1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  'help.php':'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 17h.01',
+  'logout':'M9 3H3v18h6M9 12h12m-5-5 5 5-5 5'
+};
+sidebar.querySelectorAll('.nav a,.nav button').forEach(link => {
+  const icon = link.querySelector('.ic'), path = navigationIcons[(link.getAttribute('href') || 'logout').split('/').pop().split('?')[0]];
+  if (icon && path) icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + path + '"/></svg>';
+});
+menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
+document.getElementById('menu-close').onclick = () => menu.close();
+menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
+menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
+mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
+window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 const demo = <?= json_encode($isDemo) ?>;
 const sample = <?= $isDemo ? json_encode($sample) : '[]' ?>;
 const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
