@@ -9,6 +9,7 @@ declare(strict_types=1);
  * logged-in user's numeric id from the session, so one account can never read
  * or change another account's goals. Clients never send a user id.
  *
+ * POST creates a goal (name, target amount, optional starting amount and date).
  * A goal's saved amount is the sum of its goal_contributions rows, so
  * "Saved This Month" is just the same rows filtered to the current month.
  */
@@ -76,6 +77,67 @@ function goals_fields(array $input): array
         goals_error(400, 'term must be short or long.');
     }
     return ['term' => $term];
+}
+
+/** Dollar string such as "1200" or "1200.50" to integer cents, or null if invalid. */
+function goals_parse_money(mixed $value, bool $allowZero): ?int
+{
+    if (!is_string($value) || !preg_match('/^[0-9]{1,8}(\.[0-9]{1,2})?$/', $value)) {
+        return null;
+    }
+    $cents = goals_cents($value);
+    if ($cents < ($allowZero ? 0 : 1)) {
+        return null;
+    }
+    return $cents;
+}
+
+/**
+ * Validates a new goal. Returns name, cents, starting cents and the term.
+ * The term is long when the target date is more than a year away, else short.
+ */
+function goals_new_fields(array $input): array
+{
+    if (array_diff(array_keys($input), ['name', 'targetAmount', 'startingAmount', 'targetDate'])) {
+        goals_error(400, 'Unknown goal fields.');
+    }
+
+    $name = $input['name'] ?? null;
+    if (!is_string($name)) {
+        goals_error(400, 'name is required.');
+    }
+    $name = trim(preg_replace('/\s+/', ' ', $name));
+    if (!preg_match('/^[A-Za-z0-9 ]{1,100}$/', $name)) {
+        goals_error(400, 'name must be 1 to 100 letters, numbers and spaces.');
+    }
+
+    $target = goals_parse_money($input['targetAmount'] ?? null, false);
+    if ($target === null) {
+        goals_error(400, 'targetAmount must be a dollar amount above 0.');
+    }
+
+    $starting = 0;
+    if (array_key_exists('startingAmount', $input) && $input['startingAmount'] !== '') {
+        $starting = goals_parse_money($input['startingAmount'], true);
+        if ($starting === null || $starting > $target) {
+            goals_error(400, 'startingAmount must be a dollar amount from 0 up to the goal amount.');
+        }
+    }
+
+    $term = 'short';
+    $date = $input['targetDate'] ?? null;
+    if ($date !== null && $date !== '') {
+        $parsed = is_string($date) ? DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('America/New_York')) : false;
+        $today = new DateTimeImmutable('today', new DateTimeZone('America/New_York'));
+        if ($parsed === false || $parsed->format('Y-m-d') !== $date || $parsed <= $today) {
+            goals_error(400, 'targetDate must be a future date (YYYY-MM-DD).');
+        }
+        if ($parsed > $today->modify('+1 year')) {
+            $term = 'long';
+        }
+    }
+
+    return ['name' => $name, 'target' => $target, 'starting' => $starting, 'term' => $term];
 }
 
 /** Decimal string such as "1200.00" to integer cents. */
@@ -154,6 +216,8 @@ function goals_handle_request(string $method): void
     if ($method === 'PATCH') {
         $id = goals_positive_int($_GET['id'] ?? null, 'id');
         $fields = goals_fields(goals_input());
+    } elseif ($method === 'POST') {
+        $new = goals_new_fields(goals_input());
     }
 
     try {
@@ -161,6 +225,41 @@ function goals_handle_request(string $method): void
 
         if ($method === 'GET') {
             goals_json(goals_fetch_all($connection, $userId));
+            return;
+        }
+
+        if ($method === 'POST') {
+            $today = (new DateTimeImmutable('today', new DateTimeZone('America/New_York')))->format('Y-m-d');
+            $connection->beginTransaction();
+            $insert = $connection->prepare(
+                'INSERT INTO goals (user_id, name, term, target_amount, completed_on) '
+                . 'VALUES (:user_id, :name, :term, :target, :completed_on)'
+            );
+            $insert->execute([
+                'user_id' => $userId,
+                'name' => $new['name'],
+                'term' => $new['term'],
+                'target' => goals_money_string($new['target']),
+                'completed_on' => $new['starting'] >= $new['target'] ? $today : null,
+            ]);
+            $goalId = (int) $connection->lastInsertId();
+            if ($new['starting'] > 0) {
+                $contribution = $connection->prepare(
+                    'INSERT INTO goal_contributions (goal_id, amount, contributed_on) VALUES (:goal_id, :amount, :day)'
+                );
+                $contribution->execute([
+                    'goal_id' => $goalId,
+                    'amount' => goals_money_string($new['starting']),
+                    'day' => $today,
+                ]);
+            }
+            $connection->commit();
+
+            $goal = goals_find($connection, $userId, $goalId);
+            if ($goal === null) {
+                goals_error(503, 'Goals are temporarily unavailable.');
+            }
+            goals_json($goal, 201);
             return;
         }
 
@@ -176,6 +275,9 @@ function goals_handle_request(string $method): void
         }
         goals_json($goal);
     } catch (Throwable $error) {
+        if (isset($connection) && $connection->inTransaction()) {
+            $connection->rollBack();
+        }
         error_log('Slushie goals database error: ' . $error->getMessage());
         goals_error(503, 'Goals are temporarily unavailable.');
     }
