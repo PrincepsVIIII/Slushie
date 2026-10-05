@@ -26,6 +26,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/partials/icons.php';
 
 // A budget is "low on funds" once spending reaches this percent of it. Kept in
 // one place because both the status label and (implicitly) the bar colour read
@@ -403,8 +404,8 @@ $monthLbl = strtoupper(date('F Y'));
               border-radius:7px;color:var(--muted);width:100%;background:none;
               border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
   .nav button:hover{background:var(--raised);color:var(--text)}
-  .ic{width:15px;height:15px;border-radius:4px;border:1.5px solid currentColor;
-      opacity:.7;flex:0 0 15px}
+  .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
+  .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
   .side .foot{margin-top:auto;padding:0 10px}
   .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;
        border-top:1px solid var(--border)}
@@ -504,22 +505,22 @@ $monthLbl = strtoupper(date('F Y'));
 
     <h6>Your money</h6>
     <nav class="nav">
-      <a href="overview.php"><span class="ic"></span>Overview</a>
-      <a href="accounts.php"><span class="ic"></span>Accounts</a>
-      <a href="transactions.php"><span class="ic"></span>Transactions</a>
-      <a class="on" href="budgets.php"><span class="ic"></span>Budgets</a>
-      <a href="spending-calendar.php"><span class="ic"></span>Spending Calendar</a>
-      <a href="spending-analytics.php"><span class="ic"></span>Spending Analytics</a>
-      <a href="financial-health.php"><span class="ic"></span>Financial Health</a>
-      <a href="goals.php"><span class="ic"></span>Goals</a>
+      <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
+      <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a class="on" href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+      <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
       <a class="sub" href="financial-planning.php">Financial Planning</a>
-      <a href="subscriptions.php"><span class="ic"></span>Subscriptions</a>
+      <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
     <div class="foot">
       <nav class="nav">
-        <a href="settings.php"><span class="ic"></span>Settings</a>
-        <a href="help.php"><span class="ic"></span>Help &amp; support</a>
+        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
       <div class="who">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
@@ -529,7 +530,7 @@ $monthLbl = strtoupper(date('F Y'));
         </div>
       </div>
       <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
-        <button type="submit"><span class="ic"></span>Log out</button>
+        <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
     </div>
   </aside>
