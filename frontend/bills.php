@@ -3,8 +3,18 @@ declare(strict_types=1);
 require_once __DIR__ . '/../backend/auth/session.php';
 $demo = $_GET['demo'] ?? '';
 $isDemo = in_array($demo, ['1', 'empty'], true);
-if (!$isDemo) auth_require_login();
+$username = $isDemo ? 'Jamie' : 'Account';
+if (!$isDemo) {
+    $userId = auth_require_login();
+    require_once __DIR__ . '/../backend/db.php';
+    try {
+        $query = db()->prepare('SELECT username FROM users WHERE id = ?');
+        $query->execute([$userId]);
+        $username = (string) ($query->fetchColumn() ?: 'Account');
+    } catch (Throwable $error) { /* Keep navigation usable if the database is unavailable. */ }
+}
 $overview = '../overview.php' . ($isDemo ? '?demo=' . rawurlencode($demo) : '');
+function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 $sample = $demo === 'empty' ? [] : [
     ['id'=>1, 'name'=>'Rent', 'amount'=>'1200.00', 'dueDate'=>'2026-10-01'],
     ['id'=>2, 'name'=>'Electric', 'amount'=>'85.50', 'dueDate'=>'2026-10-05'],
@@ -23,37 +33,73 @@ unset($bill);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bills · Slushie</title>
 <style>
-  :root{color-scheme:dark;--canvas:#101214;--surface:#191d20;--border:#30363a;--text:#f4f5f5;--muted:#a1aaaf;--accent:#ff8968}
+  :root{color-scheme:dark;--canvas:#101214;--sidebar:#141719;--surface:#191d20;--raised:#22272b;--border:#30363a;--text:#f4f5f5;--muted:#a1aaaf;--subtle:#748087;--accent:#ff8968;--accent-tint:#35221d}
   *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--text);font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
   a{color:var(--accent)}button,input,select{font:inherit}button,a,input,select{touch-action:manipulation}
   button{min-height:44px;padding:10px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer}
   button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
   :focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}
-  nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 24px;border-bottom:1px solid var(--border)}nav a{display:inline-block;padding:12px 0;min-height:44px}nav form{margin:0}
-  main{max-width:1280px;margin:auto;padding:32px 24px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:34px;margin:0 0 8px}h2{font-size:19px;margin:0}
+  .shell{display:flex;min-height:100vh}.main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .side{width:212px;flex:0 0 212px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}.brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent)}
+  .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);text-transform:uppercase;padding:0 18px;margin:0 0 8px}
+  .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);border:1px solid var(--border);border-radius:7px;color:var(--muted);display:flex;justify-content:space-between}
+  .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);text-decoration:none}
+  .nav a:hover{background:var(--raised);color:var(--text)}.nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}.nav a.sub{padding-left:38px;font-size:13px}
+  .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);width:100%;min-height:0;background:none;border:0;text-align:left}.nav button:hover{background:var(--raised);color:var(--text)}
+  .ic{width:15px;height:15px;border-radius:4px;border:1.5px solid currentColor;opacity:.7;flex:0 0 15px}.side .foot{margin-top:auto;padding:0 10px}
+  .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;border-top:1px solid var(--border)}.who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--muted);flex:0 0 27px}.who small{margin:0;color:var(--subtle);font-size:11px}
+  .topbar{display:flex;align-items:center;gap:12px;padding:0 26px;min-height:44px;border-bottom:1px solid var(--border);color:var(--muted)}.topbar a{display:flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none}.topbar a:hover{color:var(--text)}.topbar [aria-current]{color:var(--text)}
+  main{max-width:1240px;width:100%;padding:26px}header{display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:34px;margin:0 0 8px}h2{font-size:19px;margin:0}
   p{line-height:1.6}.muted{color:var(--muted)}.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-top:24px}
   .summary{max-width:560px;padding:24px}.summary h2{text-transform:uppercase;letter-spacing:1px;font-size:12px;color:var(--muted)}#monthly-total{font-size:38px;margin:12px 0;font-variant-numeric:tabular-nums}
   .panel-head{padding:20px;flex-wrap:wrap}.views{display:flex;gap:6px}.views [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
-  .columns,.bill{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.8fr) 140px;gap:16px;padding:18px 20px;align-items:center}
+  .columns,.bill{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.8fr) 94px;gap:16px;padding:18px 20px;align-items:center}
   .columns{font-size:12px;color:var(--muted);border-top:1px solid var(--border)}#bill-list{list-style:none;padding:0;margin:0}.bill{border-top:1px solid var(--border)}.bill>div{min-width:0;overflow-wrap:anywhere}
-  .field-label{display:none}.amount{font-variant-numeric:tabular-nums}.frequency{color:var(--muted)}.actions{display:flex;gap:6px}.actions button{padding:8px 12px}.delete{color:var(--accent)}
+  .field-label{display:none}.amount{font-variant-numeric:tabular-nums}.frequency{color:var(--muted)}.actions{display:flex;gap:6px}
+  .icon-button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--muted);flex-shrink:0}.icon-button svg{width:20px;height:20px}.icon-button:hover:not(:disabled){color:var(--text)}.delete:hover:not(:disabled),.delete:focus-visible{color:#ef4444}
   .date-note{display:block;color:var(--accent);font-size:12px;margin-top:6px}.state{padding:20px;margin:0}.error{color:var(--accent)}.notice{color:#97cfb3}
   dialog{width:min(600px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:24px;border:1px solid var(--border);border-radius:12px;background:var(--canvas);color:var(--text);overflow:auto}
   dialog::backdrop{background:#000b}body:has(dialog[open]){overflow:hidden}.fields{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}.wide{grid-column:1/-1}
   label{display:block;font-weight:600;margin-bottom:8px}input,select{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--canvas);color:var(--text);font-size:16px}
+  select{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1aaaf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px 16px;background-position:right 14px center}
   small{display:block;color:var(--muted);line-height:1.6;margin-top:8px}footer{display:flex;justify-content:flex-end;gap:10px;padding-top:16px}
   @media(max-width:760px){main{padding:24px 16px}.columns{display:none}.bill{grid-template-columns:1fr 1fr}.field-label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.actions{grid-column:1/-1}.fields{grid-template-columns:1fr}header{flex-wrap:wrap}.summary{padding:20px}dialog{padding:20px}footer{position:sticky;bottom:-20px;background:var(--canvas);padding:16px 0 20px}}
+  @media(max-width:980px){.side{display:none}}
 </style>
 </head>
 <body>
-<nav aria-label="Main navigation">
-  <a href="<?= htmlspecialchars($overview, ENT_QUOTES, 'UTF-8') ?>">&larr; Overview</a>
-  <strong>slushie</strong>
-  <?php if (!$isDemo): ?><form method="post" action="../api/logout.php"><button>Log out</button></form><?php else: ?><a href="bills.php">Leave demo</a><?php endif; ?>
-</nav>
+<div class="shell">
+<aside class="side">
+  <div class="brand"><span class="cup"></span>slushie</div>
+  <h6>Workspace</h6><div class="ws"><span>Personal</span><span>&#9662;</span></div>
+  <h6>Your money</h6>
+  <nav class="nav" aria-label="Main navigation">
+    <a class="on" href="<?= e($overview) ?>"><span class="ic"></span>Overview</a>
+    <a href="../accounts.php"><span class="ic"></span>Accounts</a>
+    <a href="../transactions.php"><span class="ic"></span>Transactions</a>
+    <a href="../budgets.php"><span class="ic"></span>Budgets</a>
+    <a href="../spending-calendar.php"><span class="ic"></span>Spending Calendar</a>
+    <a href="../spending-analytics.php"><span class="ic"></span>Spending Analytics</a>
+    <a href="../financial-health.php"><span class="ic"></span>Financial Health</a>
+    <a href="../goals.php"><span class="ic"></span>Goals</a>
+    <a class="sub" href="../financial-planning.php">Financial Planning</a>
+    <a href="../subscriptions.php"><span class="ic"></span>Subscriptions</a>
+  </nav>
+  <div class="foot">
+    <nav class="nav" aria-label="Account navigation">
+      <a href="../settings.php"><span class="ic"></span>Settings</a>
+      <a href="../help.php"><span class="ic"></span>Help &amp; support</a>
+    </nav>
+    <div class="who"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></div>
+    <?php if (!$isDemo): ?><form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><span class="ic"></span>Log out</button></form><?php endif; ?>
+  </div>
+</aside>
+<div class="main">
+<nav class="topbar" aria-label="Breadcrumb"><a href="<?= e($overview) ?>">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav>
 <main>
   <header><div><h1>Bills</h1><p class="muted">Every bill, and when it's next due.</p></div><button class="primary" id="add-bill" <?= $isDemo ? 'disabled' : '' ?>>＋ Add Bill</button></header>
-  <?php if ($isDemo): ?><p class="muted">Demo view. Sample data; adding, editing, and deleting are disabled.</p><?php endif; ?>
+  <?php if ($isDemo): ?><p class="muted">Demo view. Sample data; adding, editing, and deleting are disabled. <a href="bills.php">Leave demo</a></p><?php endif; ?>
   <noscript><p>Enable JavaScript to view and manage bills.</p></noscript>
   <p class="notice" id="notice" role="status" hidden></p>
   <div id="page-error" hidden><p class="error" role="alert"></p><button id="retry">Retry</button> <a href="login.php">Log in</a></div>
@@ -64,8 +110,10 @@ unset($bill);
     <p class="state muted" id="list-state" role="status">Loading bills&hellip;</p><ul id="bill-list" aria-busy="true"></ul>
   </section>
 </main>
+</div>
+</div>
 <dialog id="editor" aria-labelledby="editor-title">
-  <header><h2 id="editor-title">Add Bill</h2><button type="button" data-close aria-label="Close bill editor">×</button></header>
+  <header><h2 id="editor-title">Add Bill</h2><button class="icon-button" type="button" data-close aria-label="Close bill editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
   <form id="bill-form" method="dialog">
     <p class="error" id="form-error" role="alert" hidden></p>
     <div class="fields">
@@ -117,7 +165,7 @@ function render() {
   for (const bill of sort(displayed)) {
     const row = document.createElement('li');
     row.className = 'bill';
-    row.innerHTML = '<div><span class="field-label">Bill</span><strong data-name></strong></div><div><span class="field-label">Amount</span><span class="amount"></span></div><div><span class="field-label">Due date</span><time></time><span class="date-note"></span></div><div><span class="field-label">Frequency</span><span class="frequency"></span></div><div class="actions"><button data-edit>Edit</button><button class="delete" data-delete>Delete</button></div>';
+    row.innerHTML = '<div><span class="field-label">Bill</span><strong data-name></strong></div><div><span class="field-label">Amount</span><span class="amount"></span></div><div><span class="field-label">Due date</span><time></time><span class="date-note"></span></div><div><span class="field-label">Frequency</span><span class="frequency"></span></div><div class="actions"><button class="icon-button" data-edit title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 3 5 5M3 21l5-1L21 7a2.8 2.8 0 0 0-4-4L4 16z"/></svg></button><button class="icon-button delete" data-delete title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>';
     row.querySelector('[data-name]').textContent = bill.name;
     row.querySelector('.amount').textContent = money.format(Number(bill.amount));
     row.querySelector('time').textContent = formatDate(bill.dueDate);

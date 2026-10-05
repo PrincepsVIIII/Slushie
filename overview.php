@@ -208,7 +208,7 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
   /* ---------------- main ---------------- */
   .main{flex:1;min-width:0;display:flex;flex-direction:column}
   .topbar{display:flex;align-items:center;justify-content:space-between;
-          padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
+          padding:0 26px;min-height:44px;border-bottom:1px solid var(--border);color:var(--muted)}
   .wrap{padding:26px;max-width:1240px;width:100%}
   .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}
   .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
@@ -284,7 +284,6 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
   .bill-row .amt{flex-shrink:0;font-variant-numeric:tabular-nums}
   #bills-retry{margin:0 19px 17px;min-height:44px}
   #bills-retry[hidden]{display:none}
-  .topbar>a{display:flex;align-items:center;min-height:44px}
   .bills-widget a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}}
 </style>
@@ -302,7 +301,6 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
     <h6>Your money</h6>
     <nav class="nav">
       <a class="on" href="overview.php"><span class="ic"></span>Overview</a>
-      <a href="<?= e($billsPage) ?>"><span class="ic"></span>Bills</a>
       <a href="accounts.php"><span class="ic"></span>Accounts</a>
       <a href="transactions.php"><span class="ic"></span>Transactions</a>
       <a href="budgets.php"><span class="ic"></span>Budgets</a>
@@ -334,7 +332,7 @@ $billsPage = 'frontend/bills.php' . ($isDemo ? '?demo=' . rawurlencode($demoMode
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><span>Overview</span><a href="<?= e($billsPage) ?>">Bills &rarr;</a></div>
+    <div class="topbar"><span>Overview</span><span>&#9788;</span></div>
 
     <div class="wrap">
 
