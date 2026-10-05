@@ -276,14 +276,27 @@ $monthLbl = strtoupper(date('F Y'));
   .stub{color:var(--subtle);font-size:12px;line-height:1.6}
   .soon{display:inline-block;font-size:10px;letter-spacing:.5px;text-transform:uppercase;
         color:var(--subtle);border:1px solid var(--border);border-radius:4px;padding:1px 6px}
-  @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}}
+  .menu-btn{display:none;align-items:center;gap:6px;background:var(--raised);
+            border:1px solid var(--border);border-radius:7px;color:var(--text);
+            padding:6px 10px;font-size:13px;cursor:pointer}
+  .menu-btn:hover{background:var(--surface);border-color:var(--accent)}
+  .menu-btn svg{width:18px;height:18px}
+  .sidebar-backdrop{display:none}
+  @media (max-width:980px){
+    .grid{grid-template-columns:1fr}
+    .menu-btn{display:inline-flex}
+    .side{display:none;position:fixed;top:0;left:0;bottom:0;width:250px;
+          z-index:1000;background:var(--sidebar);box-shadow:4px 0 24px rgba(0,0,0,0.6)}
+    .side.open{display:flex !important}
+    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:999}
+  }
 </style>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
-  <aside class="side">
+  <aside class="side" id="sidebar">
     <div class="brand"><span class="cup"></span>slushie</div>
 
     <h6>Workspace</h6>
@@ -321,9 +334,20 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </aside>
 
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><span>Overview</span><span>&#9788;</span></div>
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button type="button" class="menu-btn" id="menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span>Menu</span>
+        </button>
+        <span>Overview</span>
+      </div>
+      <span>&#9788;</span>
+    </div>
 
     <div class="wrap">
 
@@ -533,5 +557,36 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </div>
 </div>
+<script>
+  (function () {
+    var menuToggle = document.getElementById('menu-toggle');
+    var sidebar = document.getElementById('sidebar');
+    var backdrop = document.getElementById('sidebar-backdrop');
+
+    if (!menuToggle || !sidebar || !backdrop) return;
+
+    function openNav() {
+      sidebar.classList.add('open');
+      backdrop.classList.add('active');
+      menuToggle.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeNav() {
+      sidebar.classList.remove('open');
+      backdrop.classList.remove('active');
+      menuToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    menuToggle.addEventListener('click', function () {
+      if (sidebar.classList.contains('open')) {
+        closeNav();
+      } else {
+        openNav();
+      }
+    });
+
+    backdrop.addEventListener('click', closeNav);
+  })();
+</script>
 </body>
 </html>
