@@ -98,3 +98,29 @@ ON DUPLICATE KEY UPDATE category = VALUES(category);
 UPDATE transactions t
 LEFT JOIN category_map m ON m.bank_category = t.bank_category
 SET t.category = COALESCE(m.category, 'Other');
+
+-- ---------------------------------------------------------------------------
+-- 6. Goals (card #194)
+--    A goal's saved amount is the SUM of its goal_contributions rows, so
+--    "Saved This Month" is the same rows filtered to the current month.
+--    term is 'short' or 'long'. completed_on is set once the goal is reached.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS goals (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT            NOT NULL,
+    name          VARCHAR(255)   NOT NULL,
+    term          ENUM('short', 'long') NOT NULL DEFAULT 'short',
+    target_amount DECIMAL(10, 2) NOT NULL,
+    completed_on  DATE           NULL,
+    KEY idx_goals_user (user_id, id),
+    CONSTRAINT fk_goals_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS goal_contributions (
+    id             INT AUTO_INCREMENT PRIMARY KEY,
+    goal_id        INT            NOT NULL,
+    amount         DECIMAL(10, 2) NOT NULL,
+    contributed_on DATE           NOT NULL,
+    KEY idx_contrib_goal_date (goal_id, contributed_on),
+    CONSTRAINT fk_contrib_goal FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
