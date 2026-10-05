@@ -1,0 +1,1041 @@
+{
+  "info": {
+    "_postman_id": "d276b4ce-31e3-4f32-96c7-d76b18500900",
+    "name": "Task 194",
+    "description": "Goals API checks. Run in order against a server where db/seed-goals.sql has been applied (accounts goalterm1 and goalterm1u, password tester). Set base_url to the server's cse-442q URL with no /api and no trailing slash. The collection changes Japan Trip's term and changes it back, so it ends where it started. Turn off Automatically follow redirects for login and logout if you run the requests by hand.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Anonymous list is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 - Anonymous term change is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "1"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"long\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Login as goalterm1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goalterm1"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "03 - List goals",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const goals = pm.response.json();",
+              "pm.test('Returns the five seeded goals', () => pm.expect(goals).to.be.an('array').with.lengthOf(5));",
+              "pm.test('Every goal has the documented fields', () => goals.forEach(g => {",
+              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
+              "  pm.expect(g.term).to.be.oneOf(['short', 'long']);",
+              "  pm.expect(g.savedAmount).to.match(/^\\d+\\.\\d{2}$/);",
+              "  pm.expect(g.targetAmount).to.match(/^\\d+\\.\\d{2}$/);",
+              "}));",
+              "const japan = pm.response.json().find(g => g.name === 'Japan Trip');",
+              "pm.test('Japan Trip is listed with the seeded amounts', () => {",
+              "  pm.expect(japan).to.be.an('object');",
+              "  pm.expect(japan.savedAmount).to.equal('1200.00');",
+              "  pm.expect(japan.targetAmount).to.equal('2000.00');",
+              "});",
+              "pm.collectionVariables.set('japan_id', String(japan.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Change Japan Trip to long term",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const goal = pm.response.json();",
+              "pm.test('Term is long and nothing else changed', () => {",
+              "  pm.expect(goal.term).to.equal('long');",
+              "  pm.expect(String(goal.id)).to.equal(pm.collectionVariables.get('japan_id'));",
+              "  pm.expect(goal.name).to.equal('Japan Trip');",
+              "  pm.expect(goal.savedAmount).to.equal('1200.00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"long\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Term change is saved",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const japan = pm.response.json().find(g => String(g.id) === pm.collectionVariables.get('japan_id'));",
+              "pm.test('Japan Trip is still long term on a fresh read', () => pm.expect(japan.term).to.equal('long'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Change Japan Trip back to short term",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Term is short again', () => pm.expect(pm.response.json().term).to.equal('short'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"short\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Invalid term is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"medium\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Empty body is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Other fields are rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Hacked\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Non-numeric id is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=abc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "abc"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"long\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Unknown id returns not found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=999999",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "999999"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"long\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Non-JSON body is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 415', () => pm.response.to.have.status(415));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "term=long",
+          "options": {
+            "raw": {
+              "language": "text"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 - POST is not allowed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
+              "pm.test('Allow header lists GET and PATCH', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, PATCH'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 - DELETE is not allowed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 405', () => pm.response.to.have.status(405));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Logout goalterm1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "16 - Login as goalterm1u",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goalterm1u"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "17 - goalterm1u sees only their own goals",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const goals = pm.response.json();",
+              "pm.test('Returns the five seeded goals', () => pm.expect(goals).to.be.an('array').with.lengthOf(5));",
+              "pm.test('Every goal has the documented fields', () => goals.forEach(g => {",
+              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
+              "  pm.expect(g.term).to.be.oneOf(['short', 'long']);",
+              "  pm.expect(g.savedAmount).to.match(/^\\d+\\.\\d{2}$/);",
+              "  pm.expect(g.targetAmount).to.match(/^\\d+\\.\\d{2}$/);",
+              "}));",
+              "pm.test('Their goal ids differ from goalterm1', () =>",
+              "  pm.response.json().forEach(g => pm.expect(String(g.id)).to.not.equal(pm.collectionVariables.get('japan_id'))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "18 - Changing another user's goal returns not found",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"long\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "19 - Logout goalterm1u",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "20 - Login as goalterm1 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goalterm1"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "21 - Other user's attempt changed nothing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const japan = pm.response.json().find(g => String(g.id) === pm.collectionVariables.get('japan_id'));",
+              "pm.test('Japan Trip is still short term', () => pm.expect(japan.term).to.equal('short'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "22 - Logout goalterm1 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "23 - List is rejected after logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "goals_password",
+      "value": "tester"
+    },
+    {
+      "key": "japan_id",
+      "value": ""
+    }
+  ]
+}
