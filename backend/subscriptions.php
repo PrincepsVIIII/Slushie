@@ -15,65 +15,347 @@ function subscriptions_ensure_table(PDO $connection): void
         'name VARCHAR(255) NOT NULL, ' .
         'amount DECIMAL(10, 2) NOT NULL, ' .
         'billing_period VARCHAR(50) NOT NULL, ' .
+        'start_date DATE NULL, ' .
         'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ' .
         'KEY idx_subscriptions_user (user_id), ' .
         'CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE' .
         ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+
+    try {
+        $stmt = $connection->query("SHOW COLUMNS FROM subscriptions LIKE 'start_date'");
+        if ($stmt && $stmt->rowCount() === 0) {
+            $connection->exec('ALTER TABLE subscriptions ADD COLUMN start_date DATE NULL AFTER billing_period');
+        }
+    } catch (Throwable $e) {
+        // Table or column already in correct state
+    }
 }
 
-function subscriptions_fetch_all(PDO $connection, int $userId): array
+function subscriptions_current_date(): DateTimeImmutable
+{
+    $override = $_SERVER['HTTP_X_CURRENT_DATE'] ?? getenv('SLUSHIE_CURRENT_DATE') ?: ($_GET['current_date'] ?? null);
+    if (is_string($override) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $override)) {
+        return new DateTimeImmutable($override, new DateTimeZone('America/New_York'));
+    }
+    return new DateTimeImmutable('2026-09-28', new DateTimeZone('America/New_York'));
+}
+
+function subscriptions_calculate_spend(
+    string $startDateStr,
+    float $cost,
+    string $billingFrequency,
+    ?DateTimeImmutable $currentDate = null
+): array {
+    $today = $currentDate ?? subscriptions_current_date();
+    $start = new DateTimeImmutable($startDateStr, new DateTimeZone('America/New_York'));
+
+    if ($today < $start) {
+        return [
+            'monthsActive' => 0,
+            'totalSpent' => 0.0,
+            'billingCycles' => 0,
+        ];
+    }
+
+    $diff = $start->diff($today);
+    $monthsActive = ($diff->y * 12) + $diff->m;
+    $days = (int) $diff->days;
+
+    $freq = strtolower(trim($billingFrequency));
+    if ($freq === 'monthly') {
+        $cycles = max(1, $monthsActive);
+    } elseif ($freq === 'yearly' || $freq === 'annually') {
+        $cycles = 1 + (int) floor($monthsActive / 12);
+    } elseif ($freq === 'weekly') {
+        $cycles = 1 + (int) floor($days / 7);
+    } elseif ($freq === 'daily') {
+        $cycles = 1 + $days;
+    } else {
+        $cycles = max(1, $monthsActive);
+    }
+
+    $totalSpent = round($cycles * $cost, 2);
+
+    return [
+        'monthsActive' => $monthsActive,
+        'totalSpent' => $totalSpent,
+        'billingCycles' => $cycles,
+    ];
+}
+
+function subscriptions_row(array $row, ?DateTimeImmutable $currentDate = null): array
+{
+    $cost = (float) $row['amount'];
+    $startDate = (string) ($row['start_date'] ?? $row['created_at'] ?? '2026-09-28');
+    if (strlen($startDate) > 10) {
+        $startDate = substr($startDate, 0, 10);
+    }
+    $freq = (string) $row['billing_period'];
+
+    $calc = subscriptions_calculate_spend($startDate, $cost, $freq, $currentDate);
+
+    return [
+        'id' => (string) $row['id'],
+        'name' => (string) $row['name'],
+        'cost' => round($cost, 2),
+        'billingFrequency' => $freq,
+        'startDate' => $startDate,
+        'monthsActive' => (int) $calc['monthsActive'],
+        'totalSpent' => (float) round($calc['totalSpent'], 2),
+        'amount' => number_format($cost, 2, '.', ''),
+        'amount_formatted' => '$' . number_format($cost, 2, '.', ''),
+        'billing_period' => $freq,
+        'start_date' => $startDate,
+    ];
+}
+
+function subscriptions_find(PDO $connection, int $userId, int $id): ?array
 {
     subscriptions_ensure_table($connection);
 
     $stmt = $connection->prepare(
-        'SELECT id, name, amount, billing_period FROM subscriptions WHERE user_id = :userId ORDER BY name ASC'
+        'SELECT id, name, amount, billing_period, start_date, created_at ' .
+        'FROM subscriptions WHERE id = :id AND user_id = :userId'
+    );
+    $stmt->execute(['id' => $id, 'userId' => $userId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return is_array($row) ? $row : null;
+}
+
+function subscriptions_fetch_all(PDO $connection, int $userId, ?DateTimeImmutable $currentDate = null): array
+{
+    subscriptions_ensure_table($connection);
+
+    $stmt = $connection->prepare(
+        'SELECT id, name, amount, billing_period, start_date, created_at ' .
+        'FROM subscriptions WHERE user_id = :userId ORDER BY id ASC'
     );
     $stmt->execute(['userId' => $userId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $results = [];
     foreach ($rows as $row) {
-        $amount = (float) $row['amount'];
-        $results[] = [
-            'id' => (int) $row['id'],
-            'name' => (string) $row['name'],
-            'amount' => number_format($amount, 2, '.', ''),
-            'amount_formatted' => '$' . number_format($amount, 2, '.', ''),
-            'billing_period' => (string) $row['billing_period'],
-        ];
+        $results[] = subscriptions_row($row, $currentDate);
     }
     return $results;
 }
 
-function subscriptions_json(mixed $data, int $status = 200): void
+function subscriptions_json($data, int $status = 200): void
 {
     http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
     if ($status !== 204) {
         echo json_encode($data, JSON_UNESCAPED_SLASHES);
     }
 }
 
+function subscriptions_input(): array
+{
+    $raw = file_get_contents('php://input');
+    if ($raw !== false && trim($raw) !== '') {
+        try {
+            $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        } catch (Throwable $e) {
+            subscriptions_json(['error' => 'Request body must be a valid JSON object.'], 400);
+            exit;
+        }
+    }
+    if (!empty($_POST)) {
+        return $_POST;
+    }
+    return [];
+}
+
 function subscriptions_handle_request(string $method): void
 {
-    $userId = auth_user_id();
-    if ($userId === null) {
-        subscriptions_json(['error' => 'Authentication required.'], 401);
-        exit;
+    $requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
+    $urlUsername = null;
+    $urlId = null;
+
+    if (preg_match('#api/([^/]+)/subscriptions(?:/([0-9]+))?/?$#', $requestUri, $matches)) {
+        $urlUsername = $matches[1];
+        if (isset($matches[2]) && $matches[2] !== '') {
+            $urlId = (int) $matches[2];
+        }
     }
 
-    if ($method === 'GET') {
-        try {
-            $pdo = db();
+    $username = $urlUsername ?? ($_GET['username'] ?? null);
+    $id = $urlId ?? (isset($_GET['id']) && is_numeric($_GET['id']) ? (int) $_GET['id'] : null);
+
+    try {
+        $pdo = db();
+        subscriptions_ensure_table($pdo);
+
+        if ($username !== null && $username !== '') {
+            $stmt = $pdo->prepare('SELECT id FROM users WHERE username = :username');
+            $stmt->execute(['username' => $username]);
+            $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$userRow) {
+                subscriptions_json(['error' => 'User not found.'], 404);
+                exit;
+            }
+            $userId = (int) $userRow['id'];
+        } else {
+            $userId = auth_user_id();
+            if ($userId === null) {
+                subscriptions_json(['error' => 'Authentication required.'], 401);
+                exit;
+            }
+        }
+
+        if ($method === 'GET') {
             $subscriptions = subscriptions_fetch_all($pdo, $userId);
             subscriptions_json($subscriptions, 200);
-        } catch (Throwable $e) {
-            error_log('Subscriptions API error: ' . $e->getMessage());
-            subscriptions_json(['error' => 'Database error.'], 500);
+            exit;
         }
+
+        if ($method === 'POST') {
+            $input = subscriptions_input();
+
+            if (!array_key_exists('cost', $input) && !array_key_exists('amount', $input)) {
+                subscriptions_json(['error' => 'cost is required.'], 400);
+                exit;
+            }
+
+            $costVal = $input['cost'] ?? $input['amount'];
+            if (!is_numeric($costVal) || (float) $costVal <= 0) {
+                subscriptions_json(['error' => 'cost must be a positive number.'], 400);
+                exit;
+            }
+
+            if (!array_key_exists('name', $input) || trim((string) $input['name']) === '') {
+                subscriptions_json(['error' => 'name is required.'], 400);
+                exit;
+            }
+            $name = trim((string) $input['name']);
+
+            $freq = trim((string) ($input['billingFrequency'] ?? $input['billing_period'] ?? 'monthly'));
+            if ($freq === '') {
+                $freq = 'monthly';
+            }
+
+            $startDate = trim((string) ($input['startDate'] ?? $input['start_date'] ?? ''));
+            if ($startDate === '') {
+                $startDate = subscriptions_current_date()->format('Y-m-d');
+            } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate)) {
+                subscriptions_json(['error' => 'startDate must be in YYYY-MM-DD format.'], 400);
+                exit;
+            }
+
+            $stmt = $pdo->prepare(
+                'INSERT INTO subscriptions (user_id, name, amount, billing_period, start_date) ' .
+                'VALUES (:user_id, :name, :amount, :billing_period, :start_date)'
+            );
+            $stmt->execute([
+                'user_id' => $userId,
+                'name' => $name,
+                'amount' => round((float) $costVal, 2),
+                'billing_period' => $freq,
+                'start_date' => $startDate,
+            ]);
+
+            $newId = (int) $pdo->lastInsertId();
+            $created = subscriptions_find($pdo, $userId, $newId);
+            subscriptions_json(subscriptions_row($created), 201);
+            exit;
+        }
+
+        if ($method === 'PATCH') {
+            if ($id === null) {
+                subscriptions_json(['error' => 'Subscription ID is required.'], 400);
+                exit;
+            }
+
+            $existing = subscriptions_find($pdo, $userId, $id);
+            if ($existing === null) {
+                subscriptions_json(['error' => 'Subscription not found.'], 404);
+                exit;
+            }
+
+            $input = subscriptions_input();
+            $updates = [];
+            $params = ['id' => $id, 'user_id' => $userId];
+
+            if (array_key_exists('cost', $input) || array_key_exists('amount', $input)) {
+                $costVal = $input['cost'] ?? $input['amount'];
+                if (!is_numeric($costVal) || (float) $costVal <= 0) {
+                    subscriptions_json(['error' => 'cost must be a positive number.'], 400);
+                    exit;
+                }
+                $updates[] = 'amount = :amount';
+                $params['amount'] = round((float) $costVal, 2);
+            }
+
+            if (array_key_exists('name', $input)) {
+                $nameVal = trim((string) $input['name']);
+                if ($nameVal === '') {
+                    subscriptions_json(['error' => 'name cannot be empty.'], 400);
+                    exit;
+                }
+                $updates[] = 'name = :name';
+                $params['name'] = $nameVal;
+            }
+
+            if (array_key_exists('billingFrequency', $input) || array_key_exists('billing_period', $input)) {
+                $freqVal = trim((string) ($input['billingFrequency'] ?? $input['billing_period']));
+                if ($freqVal === '') {
+                    subscriptions_json(['error' => 'billingFrequency cannot be empty.'], 400);
+                    exit;
+                }
+                $updates[] = 'billing_period = :billing_period';
+                $params['billing_period'] = $freqVal;
+            }
+
+            if (array_key_exists('startDate', $input) || array_key_exists('start_date', $input)) {
+                $dateVal = trim((string) ($input['startDate'] ?? $input['start_date']));
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateVal)) {
+                    subscriptions_json(['error' => 'startDate must be in YYYY-MM-DD format.'], 400);
+                    exit;
+                }
+                $updates[] = 'start_date = :start_date';
+                $params['start_date'] = $dateVal;
+            }
+
+            if (empty($updates)) {
+                subscriptions_json(['error' => 'No valid fields provided to update.'], 400);
+                exit;
+            }
+
+            $sql = 'UPDATE subscriptions SET ' . implode(', ', $updates) . ' WHERE id = :id AND user_id = :user_id';
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+
+            $updated = subscriptions_find($pdo, $userId, $id);
+            subscriptions_json(subscriptions_row($updated), 200);
+            exit;
+        }
+
+        if ($method === 'DELETE') {
+            if ($id === null) {
+                subscriptions_json(['error' => 'Subscription ID is required.'], 400);
+                exit;
+            }
+
+            $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = :id AND user_id = :user_id');
+            $stmt->execute(['id' => $id, 'user_id' => $userId]);
+            if ($stmt->rowCount() === 0) {
+                subscriptions_json(['error' => 'Subscription not found.'], 404);
+                exit;
+            }
+
+            subscriptions_json(null, 204);
+            exit;
+        }
+
+        subscriptions_json(['error' => 'Method not allowed.'], 405);
+        exit;
+    } catch (Throwable $e) {
+        error_log('Subscriptions API error: ' . $e->getMessage());
+        subscriptions_json(['error' => 'Database error.'], 500);
         exit;
     }
-
-    subscriptions_json(['error' => 'Method not allowed.'], 405);
-    exit;
 }

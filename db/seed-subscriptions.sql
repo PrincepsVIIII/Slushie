@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     name           VARCHAR(255)   NOT NULL,
     amount         DECIMAL(10, 2) NOT NULL,
     billing_period VARCHAR(50)    NOT NULL,
+    start_date     DATE           NULL,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_subscriptions_user (user_id),
     CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
