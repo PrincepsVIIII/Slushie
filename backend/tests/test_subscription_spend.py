@@ -16,7 +16,15 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 
-REPO_DIR = Path(__file__).resolve().parent
+def _find_repo_root():
+    curr = Path(__file__).resolve().parent
+    while curr != curr.parent:
+        if (curr / "backend").is_dir() and (curr / "db").is_dir():
+            return curr
+        curr = curr.parent
+    return Path(__file__).resolve().parent
+
+REPO_DIR = _find_repo_root()
 TEST_DB_DIR = Path("/tmp/slushie_sub_test_db_dir")
 TEST_SOCKET = "/tmp/slushie_sub_test_db.sock"
 TEST_PORT = 3307
@@ -126,8 +134,8 @@ define('DB_PASS', 'testpass');
     CONFIG_FILE.write_text(config_content)
     print("Wrote temporary config.php.")
 
-    # Seed bob and subscription test fixtures using db/seed-bob.php
-    seed_cmd = ["php", str(REPO_DIR / "db" / "seed-bob.php")]
+    # Seed bob and subscription test fixtures using db/seed-all.php
+    seed_cmd = ["php", str(REPO_DIR / "db" / "seed-all.php")]
     subprocess.run(seed_cmd, check=True, cwd=str(REPO_DIR))
     print("Seeded bob and subscription test fixtures.")
 

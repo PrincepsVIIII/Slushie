@@ -44,14 +44,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -96,14 +101,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -148,14 +158,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -197,15 +212,23 @@
           "raw": "{\n  \"cost\": 12.99\n}"
         },
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions/2",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob&id=2",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions",
-            "2"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "id",
+              "value": "2"
+            }
           ]
         }
       },
@@ -247,14 +270,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -296,14 +324,19 @@
           "raw": "{\n  \"name\": \"Test\",\n  \"cost\": 20.00,\n  \"billingFrequency\": \"monthly\",\n  \"startDate\": \"2026-09-28\"\n}"
         },
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -348,14 +381,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -397,15 +435,23 @@
           "raw": "{\n  \"cost\": 15.00\n}"
         },
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions/999",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob&id=999",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions",
-            "999"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "id",
+              "value": "999"
+            }
           ]
         }
       },
@@ -447,14 +493,19 @@
           "raw": "{\n  \"name\": \"TestMissingCost\",\n  \"billingFrequency\": \"monthly\",\n  \"startDate\": \"2026-09-28\"\n}"
         },
         "url": {
-          "raw": "{{base_url}}/api/bob/subscriptions",
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "bob",
-            "subscriptions"
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
           ]
         }
       },
@@ -462,4 +513,3 @@
     }
   ]
 }
-

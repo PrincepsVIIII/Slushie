@@ -14,7 +14,15 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-REPO_DIR = Path(__file__).resolve().parent
+def _find_repo_root():
+    curr = Path(__file__).resolve().parent
+    while curr != curr.parent:
+        if (curr / "backend").is_dir() and (curr / "db").is_dir():
+            return curr
+        curr = curr.parent
+    return Path(__file__).resolve().parent
+
+REPO_DIR = _find_repo_root()
 TEST_DB_DIR = Path("/tmp/slushie_test_db_dir")
 TEST_SOCKET = "/tmp/slushie_test_db.sock"
 TEST_PORT = 3307
@@ -89,9 +97,9 @@ define('DB_PASS', 'testpass');
     CONFIG_FILE.write_text(config_content)
     print("Wrote temporary config.php.")
 
-    # Import seed-bob-subscriptions.sql
-    seed_sql_path = REPO_DIR / "db" / "seed-bob-subscriptions.sql"
-    run_cmd(f"/opt/lampp/bin/mysql -u slushie_test -ptestpass --socket={TEST_SOCKET} slushie_test_db < '{seed_sql_path}'", host=True)
+    # Run seed-all.php to provision test accounts and subscriptions
+    seed_all_path = REPO_DIR / "db" / "seed-all.php"
+    run_cmd(f"php '{seed_all_path}'", host=True)
     print("Seeded test account bob and subscriptions successfully.")
 
 def teardown_test_db(php_proc):
@@ -173,8 +181,8 @@ def execute_all_tests():
                 page.fill("#password", "secretpassword")
                 page.click('button[type="submit"]')
                 page.wait_for_url("**/overview.php*")
-                # Navigate via sidebar
-                page.click('#sidebar a[href="subscriptions.php"]')
+                # Navigate via visible subscriptions link
+                page.click('a[href="subscriptions.php"]:visible')
                 page.wait_for_url("**/subscriptions.php*")
 
             # Helper for mobile login and nav
@@ -186,10 +194,11 @@ def execute_all_tests():
                 page.fill("#password", "secretpassword")
                 page.click('button[type="submit"]')
                 page.wait_for_url("**/overview.php*")
-                # Open hamburger menu (menu-toggle) and click Subscriptions
+                # Open hamburger menu (menu-toggle) and click visible Subscriptions link
+                page.wait_for_selector("#menu-toggle")
                 page.click("#menu-toggle")
-                page.wait_for_selector("#sidebar.open")
-                page.click('#sidebar a[href="subscriptions.php"]')
+                page.wait_for_timeout(400)
+                page.click('a[href="subscriptions.php"]:visible')
                 page.wait_for_url("**/subscriptions.php*")
 
             print("\n================== EXECUTING TEST 1 ==================")
