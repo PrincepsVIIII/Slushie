@@ -14,7 +14,15 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-REPO_DIR = Path(__file__).resolve().parent
+def _find_repo_root():
+    curr = Path(__file__).resolve().parent
+    while curr != curr.parent:
+        if (curr / "backend").is_dir() and (curr / "db").is_dir():
+            return curr
+        curr = curr.parent
+    return Path(__file__).resolve().parent
+
+REPO_DIR = _find_repo_root()
 TEST_DB_DIR = Path("/tmp/slushie_test_db_dir")
 TEST_SOCKET = "/tmp/slushie_test_db.sock"
 TEST_PORT = 3307
