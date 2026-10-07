@@ -6,6 +6,13 @@
 -- Account 2: other5@slushie.com | Password: OtherTeamSlushie!
 -- Account 3: empty5@slushie.com | Password: EmptyTeamSlushie!
 
+CREATE TABLE IF NOT EXISTS users (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    username   VARCHAR(255)   NOT NULL UNIQUE,
+    password   VARCHAR(255)   NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS subscriptions (
     id             INT AUTO_INCREMENT PRIMARY KEY,
     user_id        INT            NOT NULL,
@@ -27,26 +34,27 @@ INSERT INTO users (username, password) VALUES
 
 -- User 1: test5@slushie.com
 -- Amazon Prime ($139.00, Yearly), Netflix ($15.49, Monthly), Spotify ($11.99, Monthly)
-INSERT INTO subscriptions (user_id, name, amount, billing_period)
-SELECT u.id, s.name, s.amount, s.billing_period
+INSERT INTO subscriptions (user_id, name, amount, billing_period, start_date)
+SELECT u.id, s.name, s.amount, s.billing_period, s.start_date
 FROM users u
 JOIN (
-  SELECT 'Amazon Prime' AS name, 139.00 AS amount, 'Yearly'  AS billing_period
-  UNION ALL SELECT 'Netflix',      15.49,           'Monthly'
-  UNION ALL SELECT 'Spotify',      11.99,           'Monthly'
+  SELECT 'Amazon Prime' AS name, 139.00 AS amount, 'Yearly'  AS billing_period, '2025-10-12' AS start_date
+  UNION ALL SELECT 'Netflix',      15.49,           'Monthly',                  '2026-06-12'
+  UNION ALL SELECT 'Spotify',      11.99,           'Monthly',                  '2026-01-12'
 ) s
 WHERE u.username = 'test5@slushie.com';
 
 -- User 2: other5@slushie.com
 -- Hulu ($7.99, Monthly)
-INSERT INTO subscriptions (user_id, name, amount, billing_period)
-SELECT u.id, s.name, s.amount, s.billing_period
+INSERT INTO subscriptions (user_id, name, amount, billing_period, start_date)
+SELECT u.id, s.name, s.amount, s.billing_period, s.start_date
 FROM users u
 JOIN (
-  SELECT 'Hulu' AS name, 7.99 AS amount, 'Monthly' AS billing_period
+  SELECT 'Hulu' AS name, 7.99 AS amount, 'Monthly' AS billing_period, '2026-05-12' AS start_date
 ) s
 WHERE u.username = 'other5@slushie.com';
 
 -- User 3: empty5@slushie.com
 -- [None]
+
 

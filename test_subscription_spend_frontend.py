@@ -89,9 +89,9 @@ define('DB_PASS', 'testpass');
     CONFIG_FILE.write_text(config_content)
     print("Wrote temporary config.php.")
 
-    # Import seed-bob-subscriptions.sql
-    seed_sql_path = REPO_DIR / "db" / "seed-bob-subscriptions.sql"
-    run_cmd(f"/opt/lampp/bin/mysql -u slushie_test -ptestpass --socket={TEST_SOCKET} slushie_test_db < '{seed_sql_path}'", host=True)
+    # Run seed-all.php to provision test accounts and subscriptions
+    seed_all_path = REPO_DIR / "db" / "seed-all.php"
+    run_cmd(f"php '{seed_all_path}'", host=True)
     print("Seeded test account bob and subscriptions successfully.")
 
 def teardown_test_db(php_proc):
