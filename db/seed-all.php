@@ -25,46 +25,110 @@ function run_sql_file(PDO $pdo, string $filePath): void
     $pdo->exec($sql);
 }
 
-function seed_bob_inline(PDO $pdo): void
+function seed_remove_subscriptions(PDO $pdo): void
 {
     subscriptions_ensure_table($pdo);
 
-    // Create or update user bob with password 'secretpassword'
+    // Ensure users table exists
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS users (' .
+        'id INT AUTO_INCREMENT PRIMARY KEY, ' .
+        'username VARCHAR(255) NOT NULL UNIQUE, ' .
+        'password VARCHAR(255) NOT NULL, ' .
+        'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP' .
+        ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+
+    // 1. Ensure user other5@slushie.com exists with password 'OtherTeamSlushie!'
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['other5@slushie.com']);
+    $otherId = $stmt->fetchColumn();
+
+    $otherHash = password_hash('OtherTeamSlushie!', PASSWORD_BCRYPT);
+    if (!$otherId) {
+        $stmt = $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)');
+        $stmt->execute(['other5@slushie.com', $otherHash]);
+        $otherId = (int) $pdo->lastInsertId();
+    } else {
+        $otherId = (int) $otherId;
+        $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id = ?');
+        $stmt->execute([$otherHash, $otherId]);
+    }
+
+    // Clean existing subscriptions for other5
+    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
+    $stmt->execute([$otherId]);
+
+    // 2. Ensure user bob exists with password 'secretpassword'
     $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
     $stmt->execute(['bob']);
     $bobId = $stmt->fetchColumn();
 
-    $hash = password_hash('secretpassword', PASSWORD_BCRYPT);
+    $bobHash = password_hash('secretpassword', PASSWORD_BCRYPT);
     if (!$bobId) {
         $stmt = $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)');
-        $stmt->execute(['bob', $hash]);
+        $stmt->execute(['bob', $bobHash]);
         $bobId = (int) $pdo->lastInsertId();
     } else {
         $bobId = (int) $bobId;
         $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id = ?');
-        $stmt->execute([$hash, $bobId]);
+        $stmt->execute([$bobHash, $bobId]);
     }
 
     // Clean existing subscriptions for bob
     $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
     $stmt->execute([$bobId]);
 
-    // Insert subscriptions with IDs 1 to 4
-    $subs = [
-        [1, 'Netflix', 15.99, 'monthly', '2026-06-12'],
+    // Delete any conflicting subscriptions with IDs 1 to 5
+    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id IN (1, 2, 3, 4, 5)');
+    $stmt->execute();
+
+    // Insert User 2 (other5@slushie.com) subscription: Hulu (id: 1)
+    $stmt = $pdo->prepare(
+        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
+        'VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    $stmt->execute([1, $otherId, 'Hulu', 7.99, 'Monthly', '2026-05-12']);
+
+    // Insert User 1 (bob) subscriptions: Gym (id: 4), Spotify (id: 2), Amazon Prime (id: 3), Netflix (id: 5)
+    $bobSubs = [
+        [4, 'Gym', 25.00, 'weekly', '2026-09-01'],
         [2, 'Spotify', 9.99, 'monthly', '2026-01-12'],
         [3, 'Amazon Prime', 139.00, 'yearly', '2025-10-12'],
-        [4, 'Gym', 25.00, 'weekly', '2026-09-01'],
+        [5, 'Netflix', 15.99, 'monthly', '2026-06-12'],
     ];
 
-    foreach ($subs as [$id, $name, $cost, $freq, $start]) {
-        $stmt = $pdo->prepare(
-            'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
-            'VALUES (?, ?, ?, ?, ?, ?) ' .
-            'ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), name=VALUES(name), amount=VALUES(amount), billing_period=VALUES(billing_period), start_date=VALUES(start_date)'
-        );
+    foreach ($bobSubs as [$id, $name, $cost, $freq, $start]) {
         $stmt->execute([$id, $bobId, $name, $cost, $freq, $start]);
     }
+
+    // 3. Ensure test5@slushie.com subscriptions remain intact with IDs 11, 12, 13
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['test5@slushie.com']);
+    $test5Id = $stmt->fetchColumn();
+    if ($test5Id) {
+        $test5Id = (int) $test5Id;
+        $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
+        $stmt->execute([$test5Id]);
+
+        $test5Subs = [
+            [11, 'Amazon Prime', 139.00, 'Yearly', '2025-10-12'],
+            [12, 'Netflix', 15.49, 'Monthly', '2026-06-12'],
+            [13, 'Spotify', 11.99, 'Monthly', '2026-01-12'],
+        ];
+        foreach ($test5Subs as [$id, $name, $cost, $freq, $start]) {
+            $stmt = $pdo->prepare(
+                'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
+                'VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
+        }
+    }
+}
+
+function seed_bob_inline(PDO $pdo): void
+{
+    seed_remove_subscriptions($pdo);
 }
 
 header('Content-Type: text/plain; charset=utf-8');
@@ -89,25 +153,13 @@ try {
     run_sql_file($pdo, __DIR__ . '/seed-subscriptions.sql');
     echo "   -> Subscriptions fixtures seeded (with start_date).\n\n";
 
-    echo "5. Seeding bob account (bob / secretpassword)...\n";
-    seed_bob_inline($pdo);
-    echo "   -> Bob fixtures seeded successfully.\n\n";
+    echo "5. Seeding bob and subscriptions fixtures...\n";
+    seed_remove_subscriptions($pdo);
+    echo "   -> Subscriptions fixtures seeded successfully.\n\n";
 
     echo "====================================================\n";
     echo "ALL SEEDS COMPLETED SUCCESSFULLY!\n";
-    echo "====================================================\n\n";
-    echo "Available Accounts & Passwords:\n";
-    echo "- bob               : secretpassword\n";
-    echo "- test5@slushie.com : TeamSlushie!\n";
-    echo "- other5@slushie.com: OtherTeamSlushie!\n";
-    echo "- empty5@slushie.com: EmptyTeamSlushie!\n";
-    echo "- overviewdev       : Slushie2026!\n";
-    echo "- edgesdev          : Slushie2026!\n";
-    echo "- emptydev          : Slushie2026!\n";
-    echo "- budgetdev         : Slushie2026!\n";
-    echo "- budgetdev2        : Slushie2026!\n";
-    echo "- goalterm1         : tester\n";
-    echo "- goalterm1u        : tester\n";
+    echo "====================================================\n";
 
 } catch (Throwable $e) {
     http_response_code(500);

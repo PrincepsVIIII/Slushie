@@ -4,7 +4,7 @@ declare(strict_types=1);
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 // Route /api/{username}/subscriptions and /api/{username}/subscriptions/{id}
-if (preg_match('#^/api/([^/]+)/subscriptions(?:/([0-9]+))?/?$#', $uri, $matches)) {
+if (preg_match('#^/api/([^/]+)/subscriptions(?:/([^/]+))?/?$#', $uri, $matches)) {
     $_GET['username'] = $matches[1];
     if (isset($matches[2]) && $matches[2] !== '') {
         $_GET['id'] = $matches[2];
