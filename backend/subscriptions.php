@@ -190,6 +190,12 @@ function subscriptions_handle_request(string $method): void
         $pdo = db();
         subscriptions_ensure_table($pdo);
 
+        $sessionUserId = auth_user_id();
+        if ($sessionUserId === null) {
+            subscriptions_json(['error' => 'Authentication required.'], 401);
+            exit;
+        }
+
         if ($username !== null && $username !== '') {
             $stmt = $pdo->prepare('SELECT id FROM users WHERE username = :username');
             $stmt->execute(['username' => $username]);
@@ -199,12 +205,12 @@ function subscriptions_handle_request(string $method): void
                 exit;
             }
             $userId = (int) $userRow['id'];
-        } else {
-            $userId = auth_user_id();
-            if ($userId === null) {
-                subscriptions_json(['error' => 'Authentication required.'], 401);
+            if ($userId !== $sessionUserId) {
+                subscriptions_json(['error' => 'Forbidden.'], 403);
                 exit;
             }
+        } else {
+            $userId = $sessionUserId;
         }
 
         if ($method === 'GET') {

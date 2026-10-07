@@ -51,6 +51,31 @@ def wait_for_port(port, timeout=15):
             time.sleep(0.3)
     return False
 
+import http.cookiejar
+import urllib.parse
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+cookie_jar = http.cookiejar.CookieJar()
+opener = urllib.request.build_opener(NoRedirectHandler(), urllib.request.HTTPCookieProcessor(cookie_jar))
+
+def login_as(username, password):
+    url = f"{BASE_URL}/api/login.php"
+    payload = urllib.parse.urlencode({"username": username, "password": password}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST"
+    )
+    try:
+        with opener.open(req) as resp:
+            return resp.status, resp.read().decode("utf-8")
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode("utf-8")
+
 def http_request(method, path, body=None, headers=None):
     url = f"{BASE_URL}{path}"
     req_headers = {
@@ -70,7 +95,7 @@ def http_request(method, path, body=None, headers=None):
 
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
     try:
-        with urllib.request.urlopen(req) as resp:
+        with opener.open(req) as resp:
             status = resp.status
             resp_body = resp.read().decode("utf-8")
             try:
@@ -188,6 +213,12 @@ def main():
         print("PHP web server is ready.")
 
         print("\n================== RUNNING AUTOMATED TEST SUITE ==================")
+
+        # Step 0: Login as bob
+        print("\n--- Step 0: Login as bob ---")
+        login_status, login_res = login_as("bob", "secretpassword")
+        assert login_status in (200, 302, 303), f"Expected 303/200 on login, got {login_status}: {login_res}"
+        print(f"Logged in as bob successfully (status: {login_status})")
 
         # -------------------------------------------------------------
         # Test 1 - Verify monthly subscription total spend calculation
