@@ -6,6 +6,58 @@
   },
   "item": [
     {
+      "name": "00 - Login as bob",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 303 See Other\", () => {",
+              "    pm.response.to.have.status(303);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "password",
+              "value": "{{bob_password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "Test 1 - Verify monthly subscription total spend calculation",
       "event": [
         {
@@ -510,6 +562,13 @@
         }
       },
       "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "bob_password",
+      "value": "secretpassword",
+      "type": "string"
     }
   ]
 }
