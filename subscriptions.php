@@ -1,7 +1,7 @@
 <?php
 /**
  * Slushie - My Subscriptions
- * Subscriptions list table section.
+ * Subscriptions list and details view with Total Spend.
  *
  * Reuses the design system of overview.php, budgets.php, and goals.php:
  * identical CSS variables, sidebar navigation, topbar, and typography.
@@ -105,12 +105,22 @@ try {
           padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
   .topbar-left{display:flex;align-items:center;gap:12px}
   .wrap{padding:26px;max-width:1240px;width:100%;box-sizing:border-box}
-  .head{margin-bottom:22px}
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px;flex-wrap:wrap}
+  .head-info{flex:1;min-width:240px}
   .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
   .head p{color:var(--muted)}
+  .btns{display:flex;gap:9px;align-items:center;flex-shrink:0}
+
+  .btn{display:inline-block;padding:8px 15px;border-radius:7px;
+       border:1px solid var(--border);background:var(--raised);
+       color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.2;text-align:center}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.sm{padding:6px 12px;font-size:12px}
+  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
-        padding:20px;width:100%;box-sizing:border-box}
+        padding:20px;width:100%;box-sizing:border-box;margin-bottom:20px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
   .card .ch h2{font-size:15px;font-weight:600}
 
@@ -122,13 +132,39 @@ try {
   .sub-table td{padding:14px 16px;border-bottom:1px solid var(--border);color:var(--text);
                 font-size:14px;vertical-align:middle}
   .sub-table tbody tr:last-child td{border-bottom:none}
+  .sub-table tbody tr.sub-row{cursor:pointer;transition:background .15s}
+  .sub-table tbody tr.sub-row:hover{background:var(--raised)}
   .sub-table td.sub-name{font-weight:600}
+  .sub-table td.sub-name a{display:block;color:inherit}
   .sub-table td.sub-amount{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
   .sub-table td.sub-period{color:var(--muted);white-space:nowrap}
 
   .empty{color:var(--muted);padding:24px 8px;text-align:center;font-size:14px}
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
+
+
+  /* ---------------- modal forms ---------------- */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+         align-items:center;justify-content:center;padding:20px;z-index:1050}
+  .modal[hidden]{display:none}
+  .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+             padding:22px 24px;width:100%;max-width:440px;box-sizing:border-box}
+  .modal-box h2{font-size:18px;font-weight:600;margin-bottom:4px}
+  .modal-box .modal-sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px;background:var(--accent-tint);
+               border:1px solid var(--accent);padding:8px 12px;border-radius:6px}
+  .modal-error[hidden]{display:none}
+  .field-group{display:flex;flex-direction:column;gap:5px;margin-bottom:15px}
+  .field-group label{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+  .field-group input,.field-group select{
+    background:var(--raised);border:1px solid var(--border);border-radius:7px;
+    color:var(--text);padding:9px 12px;font:inherit;font-size:14px;width:100%;box-sizing:border-box
+  }
+  .field-group input:focus,.field-group select:focus{outline:none;border-color:var(--accent)}
+  .field-group select{cursor:pointer}
+  .field-group .help{color:var(--subtle);font-size:11px;margin-top:3px}
+  .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
 
   /* ---------------- mobile navigation button & drawer ---------------- */
   .menu-btn{display:none;align-items:center;gap:6px;background:var(--raised);
@@ -158,7 +194,20 @@ try {
     .head h1{font-size:22px}
     .sub-table th{padding:10px 8px;font-size:10px}
     .sub-table td{padding:12px 8px;font-size:13px}
+    .details-row{flex-direction:column;gap:4px;padding:12px 10px}
+    .details-label{width:auto}
   }
+
+  /* ---------------- details list view ---------------- */
+  .sub-details-card{margin-top:20px}
+  .details-list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+  .details-row{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--surface)}
+  .details-row:last-child{border-bottom:none}
+  .details-label{width:160px;flex-shrink:0;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+  .details-content{flex:1;min-width:0;color:var(--text);font-size:14px;word-break:break-word}
+  .details-content .spend-val{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+  .details-content .months-val{color:var(--muted);font-size:12px;margin-top:4px}
+  .details-actions{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
 </style>
 </head>
 <body>
@@ -220,15 +269,24 @@ try {
 
     <div class="wrap">
       <div class="head">
-        <h1 id="page-title">My Subscriptions</h1>
-        <p>Manage and track your recurring subscriptions.</p>
+        <div class="head-info">
+          <h1 id="page-title">My Subscriptions</h1>
+          <p>Manage and track your recurring subscriptions.</p>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn primary" id="btn-add-subscription">Add Subscription</button>
+        </div>
       </div>
 
       <?php if ($error): ?>
         <div class="err" role="alert"><?= e($error) ?></div>
       <?php endif; ?>
 
-      <section class="card" aria-label="Subscriptions Table Section">
+      <!-- ---------------- Subscriptions Table Card ---------------- -->
+      <section class="card" id="subscriptions-list-section" aria-label="Subscriptions Table Section">
+        <div class="ch">
+          <h2>All Subscriptions</h2>
+        </div>
         <?php if (count($subscriptions) === 0): ?>
           <div class="empty" id="empty-state">You have no subscriptions yet.</div>
         <?php else: ?>
@@ -241,10 +299,10 @@ try {
                   <th scope="col">Billing Period</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody id="subscriptions-tbody">
                 <?php foreach ($subscriptions as $s): ?>
-                  <tr>
-                    <td class="sub-name"><?= e($s['name']) ?></td>
+                  <tr class="sub-row" data-sub-id="<?= e((string) $s['id']) ?>" tabindex="0" role="button" aria-label="View <?= e($s['name']) ?> details">
+                    <td class="sub-name"><a href="#sub-details" class="sub-link"><?= e($s['name']) ?></a></td>
                     <td class="sub-amount"><?= e($s['amount_formatted']) ?></td>
                     <td class="sub-period"><?= e($s['billing_period']) ?></td>
                   </tr>
@@ -254,31 +312,188 @@ try {
           </div>
         <?php endif; ?>
       </section>
+
+      <!-- ---------------- Subscription Details View Card ---------------- -->
+      <section class="card sub-details-card" id="subscription-details-card" aria-label="Subscription Details" hidden>
+        <div class="ch">
+          <h2 id="details-sub-title">Subscription Details</h2>
+          <button type="button" class="btn sm" id="btn-close-details" aria-label="Back to Subscriptions List">Back to List</button>
+        </div>
+        <div class="details-list" id="details-list" role="region" aria-label="Subscription Details Content">
+          <!-- Row 1: Subscription Name -->
+          <div class="details-row" id="details-row-name">
+            <div class="details-label">Name</div>
+            <div class="details-content" id="details-name-value">-</div>
+          </div>
+          <!-- Row 2: Cost / Billing Frequency -->
+          <div class="details-row" id="details-row-cost">
+            <div class="details-label">Cost</div>
+            <div class="details-content" id="details-cost-value">-</div>
+          </div>
+          <!-- Row 3: Total Spent -->
+          <div class="details-row" id="details-row-total-spent">
+            <div class="details-label">Total Spent</div>
+            <div class="details-content">
+              <div class="spend-val" id="details-total-spent-value">$0.00</div>
+              <div class="months-val" id="details-months-active-value">Active for 0 months</div>
+            </div>
+          </div>
+          <!-- Next payment / Start Date -->
+          <div class="details-row" id="details-row-next-date">
+            <div class="details-label">Next Payment</div>
+            <div class="details-content" id="details-date-value">-</div>
+          </div>
+        </div>
+        <div class="details-actions">
+          <button type="button" class="btn primary sm" id="btn-modify-subscription">Modify</button>
+        </div>
+      </section>
     </div>
   </div>
 
 </div>
 
+<!-- ==================== ADD SUBSCRIPTION MODAL ==================== -->
+<div class="modal" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title" hidden>
+  <div class="modal-box">
+    <h2 id="add-modal-title">Add Subscription</h2>
+    <p class="modal-sub">Enter your subscription details to start tracking spend.</p>
+    <div class="modal-error" id="add-error" role="alert" hidden></div>
+    <form id="add-form" novalidate>
+      <div class="field-group">
+        <label for="add-name">Name</label>
+        <input type="text" id="add-name" name="name" required placeholder="e.g. Disney+">
+      </div>
+      <div class="field-group">
+        <label for="add-cost">Cost</label>
+        <input type="number" id="add-cost" name="cost" step="0.01" min="0.01" required placeholder="e.g. 14.99">
+      </div>
+      <div class="field-group">
+        <label for="add-frequency">Billing Frequency</label>
+        <select id="add-frequency" name="billingFrequency">
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="add-start-date">Next Payment Date</label>
+        <input type="date" id="add-start-date" name="startDate" value="2026-09-28">
+        <div class="help">Billing anchor date (YYYY-MM-DD)</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-cancel-add">Cancel</button>
+        <button type="submit" class="btn primary" id="btn-save-add">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MODIFY SUBSCRIPTION MODAL ==================== -->
+<div class="modal" id="modify-modal" role="dialog" aria-modal="true" aria-labelledby="modify-modal-title" hidden>
+  <div class="modal-box">
+    <h2 id="modify-modal-title">Modify Subscription</h2>
+    <p class="modal-sub">Update cost, billing frequency, or next payment date.</p>
+    <div class="modal-error" id="modify-error" role="alert" hidden></div>
+    <form id="modify-form" novalidate>
+      <input type="hidden" id="modify-id" name="id">
+      <div class="field-group">
+        <label for="modify-name">Name</label>
+        <input type="text" id="modify-name" name="name" required>
+      </div>
+      <div class="field-group">
+        <label for="modify-cost">Cost</label>
+        <input type="number" id="modify-cost" name="cost" step="0.01" min="0.01" required>
+      </div>
+      <div class="field-group">
+        <label for="modify-frequency">Billing Frequency</label>
+        <select id="modify-frequency" name="billingFrequency">
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="modify-start-date">Next Payment Date</label>
+        <input type="date" id="modify-start-date" name="startDate">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-cancel-modify">Cancel</button>
+        <button type="submit" class="btn primary" id="btn-save-modify">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Raw Initial Data Embed -->
+<script id="initial-subscriptions-data" type="application/json">
+<?= json_encode($subscriptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>
+</script>
+
 <script>
-  (function () {
-    var menuToggle = document.getElementById('menu-toggle');
-    var sidebar = document.getElementById('sidebar');
-    var backdrop = document.getElementById('sidebar-backdrop');
+(function () {
+  'use strict';
 
-    if (!menuToggle || !sidebar || !backdrop) return;
+  // State
+  var subscriptionsList = [];
+  var currentSelectedSub = null;
 
+  try {
+    var rawData = document.getElementById('initial-subscriptions-data');
+    if (rawData && rawData.textContent) {
+      subscriptionsList = JSON.parse(rawData.textContent);
+    }
+  } catch (err) {
+    subscriptionsList = [];
+  }
+
+  // DOM Elements
+  var listSection = document.getElementById('subscriptions-list-section');
+  var tbody = document.getElementById('subscriptions-tbody');
+  var detailsCard = document.getElementById('subscription-details-card');
+  var detailsTitle = document.getElementById('details-sub-title');
+  var detailsName = document.getElementById('details-name-value');
+  var detailsCost = document.getElementById('details-cost-value');
+  var detailsTotalSpent = document.getElementById('details-total-spent-value');
+  var detailsMonthsActive = document.getElementById('details-months-active-value');
+  var detailsDate = document.getElementById('details-date-value');
+  var btnCloseDetails = document.getElementById('btn-close-details');
+  var btnModify = document.getElementById('btn-modify-subscription');
+  var btnAddSub = document.getElementById('btn-add-subscription');
+
+  // Add Modal
+  var addModal = document.getElementById('add-modal');
+  var addForm = document.getElementById('add-form');
+  var addError = document.getElementById('add-error');
+  var btnCancelAdd = document.getElementById('btn-cancel-add');
+
+  // Modify Modal
+  var modifyModal = document.getElementById('modify-modal');
+  var modifyForm = document.getElementById('modify-form');
+  var modifyId = document.getElementById('modify-id');
+  var modifyName = document.getElementById('modify-name');
+  var modifyCost = document.getElementById('modify-cost');
+  var modifyFreq = document.getElementById('modify-frequency');
+  var modifyDate = document.getElementById('modify-start-date');
+  var modifyError = document.getElementById('modify-error');
+  var btnCancelModify = document.getElementById('btn-cancel-modify');
+
+  // Navigation menu toggle for mobile
+  var menuToggle = document.getElementById('menu-toggle');
+  var sidebar = document.getElementById('sidebar');
+  var backdrop = document.getElementById('sidebar-backdrop');
+
+  if (menuToggle && sidebar && backdrop) {
     function openNav() {
       sidebar.classList.add('open');
       backdrop.classList.add('active');
       menuToggle.setAttribute('aria-expanded', 'true');
     }
-
     function closeNav() {
       sidebar.classList.remove('open');
       backdrop.classList.remove('active');
       menuToggle.setAttribute('aria-expanded', 'false');
     }
-
     menuToggle.addEventListener('click', function () {
       if (sidebar.classList.contains('open')) {
         closeNav();
@@ -286,9 +501,315 @@ try {
         openNav();
       }
     });
-
     backdrop.addEventListener('click', closeNav);
-  })();
+  }
+
+  function formatMoney(amount) {
+    var num = parseFloat(amount);
+    if (isNaN(num)) num = 0;
+    return '$' + num.toFixed(2);
+  }
+
+  function renderTable() {
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    subscriptionsList.forEach(function (s) {
+      var tr = document.createElement('tr');
+      tr.className = 'sub-row';
+      tr.setAttribute('data-sub-id', String(s.id));
+      tr.setAttribute('tabindex', '0');
+      tr.setAttribute('role', 'button');
+      tr.setAttribute('aria-label', 'View ' + (s.name || '') + ' details');
+
+      var tdName = document.createElement('td');
+      tdName.className = 'sub-name';
+      var a = document.createElement('a');
+      a.href = '#sub-details';
+      a.className = 'sub-link';
+      a.textContent = s.name;
+      tdName.appendChild(a);
+
+      var tdAmount = document.createElement('td');
+      tdAmount.className = 'sub-amount';
+      tdAmount.textContent = s.amount_formatted || formatMoney(s.cost || s.amount);
+
+      var tdPeriod = document.createElement('td');
+      tdPeriod.className = 'sub-period';
+      tdPeriod.textContent = s.billing_period || s.billingFrequency;
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdAmount);
+      tr.appendChild(tdPeriod);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function showDetails(sub) {
+    currentSelectedSub = sub;
+    if (!detailsCard) return;
+
+    detailsTitle.textContent = (sub.name || 'Subscription') + ' Details';
+    detailsName.textContent = sub.name || '-';
+    var formattedCost = sub.amount_formatted || formatMoney(sub.cost || sub.amount);
+    var freq = sub.billing_period || sub.billingFrequency || 'monthly';
+    detailsCost.textContent = formattedCost + ' / ' + freq;
+
+    var spent = typeof sub.totalSpent !== 'undefined' ? sub.totalSpent : 0;
+    detailsTotalSpent.textContent = formatMoney(spent);
+
+    var months = typeof sub.monthsActive !== 'undefined' ? sub.monthsActive : 0;
+    detailsMonthsActive.textContent = months === 1 ? 'Active for 1 month' : 'Active for ' + months + ' months';
+
+    var dateVal = sub.startDate || sub.start_date || 'Not specified';
+    detailsDate.textContent = dateVal;
+
+    detailsCard.hidden = false;
+    detailsCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function hideDetails() {
+    if (detailsCard) {
+      detailsCard.hidden = true;
+    }
+  }
+
+  // Row selection handler
+  if (tbody) {
+    tbody.addEventListener('click', function (e) {
+      var row = e.target.closest('.sub-row');
+      if (!row) return;
+      var subId = row.getAttribute('data-sub-id');
+      var sub = subscriptionsList.find(function (item) {
+        return String(item.id) === String(subId);
+      });
+      if (sub) {
+        showDetails(sub);
+      }
+    });
+
+    tbody.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        var row = e.target.closest('.sub-row');
+        if (!row) return;
+        e.preventDefault();
+        var subId = row.getAttribute('data-sub-id');
+        var sub = subscriptionsList.find(function (item) {
+          return String(item.id) === String(subId);
+        });
+        if (sub) {
+          showDetails(sub);
+        }
+      }
+    });
+  }
+
+  if (btnCloseDetails) {
+    btnCloseDetails.addEventListener('click', hideDetails);
+  }
+
+  // Fetch updated list from backend
+  function refreshSubscriptions(selectedIdToOpen) {
+    return fetch('api/subscriptions.php', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('Failed to refresh subscriptions');
+        return res.json();
+      })
+      .then(function (data) {
+        if (Array.isArray(data)) {
+          subscriptionsList = data;
+          renderTable();
+          if (selectedIdToOpen) {
+            var updatedSub = subscriptionsList.find(function (item) {
+              return String(item.id) === String(selectedIdToOpen);
+            });
+            if (updatedSub) {
+              showDetails(updatedSub);
+            }
+          }
+        }
+      });
+  }
+
+  // Add Subscription Handlers
+  if (btnAddSub) {
+    btnAddSub.addEventListener('click', function () {
+      addError.hidden = true;
+      addForm.reset();
+      addModal.hidden = false;
+      document.getElementById('add-name').focus();
+    });
+  }
+
+  if (btnCancelAdd) {
+    btnCancelAdd.addEventListener('click', function () {
+      addModal.hidden = true;
+    });
+  }
+
+  if (addForm) {
+    addForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      addError.hidden = true;
+
+      var nameVal = document.getElementById('add-name').value.trim();
+      var costVal = parseFloat(document.getElementById('add-cost').value);
+      var freqVal = document.getElementById('add-frequency').value;
+      var dateVal = document.getElementById('add-start-date').value;
+
+      if (!nameVal) {
+        addError.textContent = 'Please enter a subscription name.';
+        addError.hidden = false;
+        return;
+      }
+      if (isNaN(costVal) || costVal <= 0) {
+        addError.textContent = 'Please enter a valid cost greater than 0.';
+        addError.hidden = false;
+        return;
+      }
+
+      var payload = {
+        name: nameVal,
+        cost: costVal,
+        billingFrequency: freqVal,
+        startDate: dateVal || '2026-09-28'
+      };
+
+      var saveBtn = document.getElementById('btn-save-add');
+      saveBtn.disabled = true;
+
+      fetch('api/subscriptions.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) {
+          if (!res.ok) {
+            return res.json().then(function (err) {
+              throw new Error(err.error || 'Failed to add subscription');
+            });
+          }
+          return res.json();
+        })
+        .then(function (created) {
+          addModal.hidden = true;
+          return refreshSubscriptions(created.id).then(function () {
+            // Close details to ensure we are returned to the subscription list view
+            hideDetails();
+          });
+        })
+        .catch(function (err) {
+          addError.textContent = err.message || 'Error creating subscription.';
+          addError.hidden = false;
+        })
+        .then(function () {
+          saveBtn.disabled = false;
+        });
+    });
+  }
+
+  // Modify Subscription Handlers
+  if (btnModify) {
+    btnModify.addEventListener('click', function () {
+      if (!currentSelectedSub) return;
+      modifyError.hidden = true;
+      modifyId.value = currentSelectedSub.id;
+      modifyName.value = currentSelectedSub.name;
+      modifyCost.value = currentSelectedSub.cost || currentSelectedSub.amount;
+      modifyFreq.value = (currentSelectedSub.billingFrequency || currentSelectedSub.billing_period || 'monthly').toLowerCase();
+      modifyDate.value = currentSelectedSub.startDate || currentSelectedSub.start_date || '';
+      modifyModal.hidden = false;
+      modifyCost.focus();
+    });
+  }
+
+  if (btnCancelModify) {
+    btnCancelModify.addEventListener('click', function () {
+      modifyModal.hidden = true;
+    });
+  }
+
+  if (modifyForm) {
+    modifyForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      modifyError.hidden = true;
+
+      var idVal = modifyId.value;
+      var nameVal = modifyName.value.trim();
+      var costVal = parseFloat(modifyCost.value);
+      var freqVal = modifyFreq.value;
+      var dateVal = modifyDate.value;
+
+      if (isNaN(costVal) || costVal <= 0) {
+        modifyError.textContent = 'Please enter a valid cost greater than 0.';
+        modifyError.hidden = false;
+        return;
+      }
+
+      var payload = {
+        name: nameVal,
+        cost: costVal,
+        billingFrequency: freqVal
+      };
+      if (dateVal) {
+        payload.startDate = dateVal;
+      }
+
+      var saveBtn = document.getElementById('btn-save-modify');
+      saveBtn.disabled = true;
+
+      fetch('api/subscriptions.php?id=' + encodeURIComponent(idVal), {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) {
+          if (!res.ok) {
+            return res.json().then(function (err) {
+              throw new Error(err.error || 'Failed to update subscription');
+            });
+          }
+          return res.json();
+        })
+        .then(function (updated) {
+          modifyModal.hidden = true;
+          return refreshSubscriptions(updated.id);
+        })
+        .catch(function (err) {
+          modifyError.textContent = err.message || 'Error updating subscription.';
+          modifyError.hidden = false;
+        })
+        .then(function () {
+          saveBtn.disabled = false;
+        });
+    });
+  }
+
+  // Dismiss modals on outside click or Escape
+  window.addEventListener('click', function (e) {
+    if (e.target === addModal) addModal.hidden = true;
+    if (e.target === modifyModal) modifyModal.hidden = true;
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!addModal.hidden) addModal.hidden = true;
+      if (!modifyModal.hidden) modifyModal.hidden = true;
+    }
+  });
+
+})();
 </script>
 </body>
 </html>

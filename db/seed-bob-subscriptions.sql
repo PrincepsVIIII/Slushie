@@ -21,8 +21,8 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 
 -- Provision user bob if not exists
 INSERT INTO users (username, password)
-VALUES ('bob', '$2y$12$Nv9LZQq.TnQR/XJ.QipdO.RZTTHto3RWQwB8TZIfxrlYkYmf7F9HK')
-ON DUPLICATE KEY UPDATE id = id;
+VALUES ('bob', '$2y$10$Y1HVq249eqx5rWpJNeUXHO8OhzHX19rclUdzRVWaROFeCU4BtLPka')
+ON DUPLICATE KEY UPDATE password = VALUES(password);
 
 -- Clean existing subscriptions for bob
 DELETE FROM subscriptions WHERE user_id = (SELECT id FROM users WHERE username = 'bob');

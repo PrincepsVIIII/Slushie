@@ -16,10 +16,12 @@ function seed_bob_subscriptions(?PDO $pdo = null): void
 
     if (!$bobId) {
         $stmt = $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)');
-        $stmt->execute(['bob', password_hash('password123', PASSWORD_BCRYPT)]);
+        $stmt->execute(['bob', password_hash('secretpassword', PASSWORD_BCRYPT)]);
         $bobId = (int) $pdo->lastInsertId();
     } else {
         $bobId = (int) $bobId;
+        $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id = ?');
+        $stmt->execute([password_hash('secretpassword', PASSWORD_BCRYPT), $bobId]);
     }
 
     // Delete existing subscriptions for bob
