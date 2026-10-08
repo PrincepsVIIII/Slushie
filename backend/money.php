@@ -128,6 +128,39 @@ function money_parse_amount(mixed $value, string $currency, bool $allowZero = fa
     return ($parts[1] === '-' && !$zero ? '-' : '') . $whole . '.' . $fraction;
 }
 
+/** Optional form snapshot; callers map this exception to JSON or a form error. */
+function money_check_input_currency(array $input, string $currency): void
+{
+    if (array_key_exists('inputCurrency', $input) && $input['inputCurrency'] !== $currency) {
+        throw new InvalidArgumentException('Currency changed. Reload the form and try again.', 409);
+    }
+}
+
+/** Omitted/unchanged edit amounts preserve the original amount and currency. */
+function money_amount_fields(PDO $connection, array $input, string $currency, ?array $existing = null): array
+{
+    money_check_input_currency($input, $currency);
+    if (!array_key_exists('amount', $input)) {
+        return [];
+    }
+    $amount = money_parse_amount($input['amount'], $currency, $existing !== null);
+    if ($amount === null) {
+        throw new InvalidArgumentException('amount must be positive, within 99,999,999.99, with '
+            . money_currency($currency)['precision'] . ' decimal places at most.', 400);
+    }
+    if ($existing !== null) {
+        $prefill = money_round(money_convert($connection, (string) $existing['amount'],
+            $existing['currency'], $currency), money_currency($currency)['precision']);
+        if ($amount === money_parse_amount($prefill, $currency, true)) {
+            return [];
+        }
+    }
+    if ($amount === '0.00') {
+        throw new InvalidArgumentException('amount must be greater than zero.', 400);
+    }
+    return ['amount' => $amount, 'currency' => $currency];
+}
+
 /** String rounding works for large aggregates and negatives without float drift. */
 function money_round(string $amount, int $precision): string
 {
@@ -202,28 +235,29 @@ function money_sql_rate(string $currencyColumn, string $field): string
 }
 
 /** Convert a column for SELECT/aggregation. Unknown stored currencies propagate NULL. */
-function money_sql_convert(string $amountColumn, string $currencyColumn, string $targetCurrency): string
+function money_sql_convert(string $amountColumn, string $currencyColumn, string $targetCurrency, bool $targetIsColumn = false): string
 {
     $amount = money_sql_column($amountColumn);
     $source = money_sql_column($currencyColumn);
-    $target = money_currency($targetCurrency);
+    $target = $targetIsColumn ? null : money_currency($targetCurrency);
+    $targetCode = $targetIsColumn ? money_sql_column($targetCurrency) : "'{$targetCurrency}'";
     $sourceNumerator = money_sql_rate($currencyColumn, 'rateNumerator');
     $sourceDenominator = money_sql_rate($currencyColumn, 'rateDenominator');
-    $targetNumerator = money_sql_decimal($target['rateNumerator']);
-    $targetDenominator = money_sql_decimal($target['rateDenominator']);
+    $targetNumerator = $targetIsColumn ? money_sql_rate($targetCurrency, 'rateNumerator') : money_sql_decimal($target['rateNumerator']);
+    $targetDenominator = $targetIsColumn ? money_sql_rate($targetCurrency, 'rateDenominator') : money_sql_decimal($target['rateDenominator']);
     // Recast the complete numerator: multiplying integer rates can otherwise reduce
     // division's working scale even when the original amount was cast to DECIMAL.
-    return "CAST(CASE WHEN BINARY {$source} = '{$targetCurrency}' THEN {$amount} ELSE " .
+    return "CAST(CASE WHEN BINARY {$source} = {$targetCode} THEN {$amount} ELSE " .
         "CAST(CAST({$amount} AS DECIMAL(30,12)) * {$targetNumerator} " .
         "* {$sourceDenominator} AS DECIMAL(50,24)) / NULLIF({$sourceNumerator} " .
         "* {$targetDenominator}, 0) END AS DECIMAL(38,12))";
 }
 
 /** Sum after conversion. Do not silently omit records with unsupported currencies. */
-function money_sql_sum(string $amountColumn, string $currencyColumn, string $targetCurrency): string
+function money_sql_sum(string $amountColumn, string $currencyColumn, string $targetCurrency, bool $targetIsColumn = false): string
 {
     $amount = money_sql_column($amountColumn);
-    $converted = money_sql_convert($amountColumn, $currencyColumn, $targetCurrency);
+    $converted = money_sql_convert($amountColumn, $currencyColumn, $targetCurrency, $targetIsColumn);
     return "CASE WHEN COUNT({$amount}) = COUNT({$converted}) " .
         "THEN COALESCE(SUM({$converted}), CAST(0 AS DECIMAL(38,12))) ELSE NULL END";
 }

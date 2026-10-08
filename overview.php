@@ -16,6 +16,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
 
@@ -40,14 +41,22 @@ try {
     $stmt->execute([$userId]);
     $hasRows = ((int) $stmt->fetchColumn()) > 0;
 
+    $currency = money_user_currency($pdo, $userId);
+    $spentUsd = money_sql_sum('t.amount', 't.currency', 'USD');
+    $spentDisplay = money_sql_sum('t.amount', 't.currency', $currency);
+    $budgetUsd = money_sql_convert('b.amount', 'b.currency', 'USD');
+    $budgetDisplay = money_sql_convert('b.amount', 'b.currency', $currency);
     // Spending this month by category, with the budget alongside.
     //   amount is signed, so a refund subtracts on its own
     //   Payment/Credit is excluded: paying the card is not a purchase
     //   LEFT JOIN so a category with no budget still renders
     $sql = "
         SELECT  t.category,
-                SUM(t.amount)            AS spent,
-                COALESCE(b.amount, 0.00) AS budget
+                {$spentUsd} AS spent,
+                COALESCE({$budgetUsd}, 0.00) AS budget,
+                b.amount AS amount, b.currency, '{$currency}' AS displayCurrency,
+                {$spentDisplay} AS displaySpent,
+                COALESCE({$budgetDisplay}, 0.00) AS displayAmount
         FROM    transactions t
         LEFT JOIN budgets b
                ON b.user_id  = t.user_id
@@ -56,29 +65,33 @@ try {
           AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
           AND   MONTH(t.transaction_date) = MONTH(CURDATE())
           AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
-        GROUP BY t.category, b.amount
+        GROUP BY t.category, b.amount, b.currency
         ORDER BY spent DESC
     ";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([':uid' => $userId]);
     $categories = $stmt->fetchAll();
 
-    // Summed in whole cents so the headline can never disagree with the
-    // rows printed beneath it, and no float rounding creeps in.
     if ($hasRows) {
-        $cents = 0;
-        foreach ($categories as $row) {
-            $cents += (int) round(((float) $row['spent']) * 100);
-        }
-        $spentTotal = number_format($cents / 100, 2, '.', '');
+        $totalUsd = money_sql_sum('amount', 'currency', 'USD');
+        $totalDisplay = money_sql_sum('amount', 'currency', $currency);
+        $stmt = $pdo->prepare("SELECT {$totalUsd} AS spent, {$totalDisplay} AS displaySpent
+            FROM transactions WHERE user_id = ?
+            AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')
+            AND MONTH(transaction_date) = MONTH(CURDATE()) AND YEAR(transaction_date) = YEAR(CURDATE())");
+        $stmt->execute([$userId]);
+        $totals = $stmt->fetch();
+        $spentTotal = $totals['spent'];
+        $displaySpentTotal = $totals['displaySpent'];
     }
 
+    $display = money_sql_convert('amount', 'currency', $currency);
     $stmt = $pdo->prepare(
-        'SELECT merchant, category, amount, transaction_date
+        "SELECT merchant, category, amount, currency, '{$currency}' AS displayCurrency, {$display} AS displayAmount, transaction_date
            FROM transactions
           WHERE user_id = ?
        ORDER BY transaction_date DESC, id DESC
-          LIMIT 3'
+          LIMIT 3"
     );
     $stmt->execute([$userId]);
     $recent = $stmt->fetchAll();

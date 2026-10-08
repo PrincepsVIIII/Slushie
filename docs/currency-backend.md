@@ -1,6 +1,6 @@
-# Currency foundation (checkpoint 1)
+# Currency backend (checkpoints 1 and 2)
 
-The currency registry and backend money helpers are available for the next implementation checkpoint. Settings endpoints, monetary endpoint integration, and frontend changes are still separate work.
+The registry, shared helpers, Settings API, and existing monetary backend paths are integrated. Frontend currency controls and rendering belong to checkpoint 3.
 
 ## Schema and migration
 
@@ -59,3 +59,37 @@ In future monetary writes, store the entered amount and the selected currency to
 ## Updating fixed rates
 
 Deliberately edit the single registry, preserving decimal strings and rational cross-rates, and record the new date/source. Do not silently replace historical quotes with live values from the source URLs. Keep EUR at 1 and retain the Slushie USD anchor when changing the USD/EUR quote. Existing original amounts remain unchanged; converted views will use the newly deployed registry. Backend and frontend must share the same registry metadata.
+
+## Settings API
+
+`api/settings.php` loads `backend/settings.php`. Both methods require the session cookie. GET returns:
+
+```json
+{
+  "currency": "USD",
+  "currencies": [{"code":"USD","name":"US dollar","symbol":"$","precision":2,"rateNumerator":"1.1186","rateDenominator":"1","source":"ECB"}],
+  "ratesDate": "2026-10-08",
+  "baseCurrency": "EUR",
+  "sources": {},
+  "slushieUsdPrice": "2.25",
+  "csrfToken": "session-specific token"
+}
+```
+
+The example abbreviates `currencies` and `sources`; the response includes all 34 choices and the registry's full source metadata. Send PATCH with `Content-Type: application/json`, the session cookie, `X-CSRF-Token` from GET, and `{"currency":"EUR"}`. Success returns `{"currency":"EUR"}`. Only `users.currency` changes; original monetary records remain untouched. Preference reads are cached from the database once per request, with no session currency copy.
+
+Errors: `401` anonymous, `403` missing/invalid settings CSRF token, `400` malformed JSON, unsupported currency or extra/missing fields, `415` non-JSON PATCH, `405` unsupported method, `503` database failure. Responses use `Cache-Control: no-store`.
+
+## Monetary fields and writes
+
+Bills and subscriptions retain original `amount` and add `currency`, `displayCurrency`, and decimal-string `displayAmount`. Bills' upcoming view uses the same fields. Subscriptions retain `cost`, `totalSpent`, `billingFrequency`, `billing_period`, `startDate`, and `start_date` aliases in original units; `displayTotalSpent` converts the full cycle total, and `amount_formatted` uses `money_format(displayAmount, displayCurrency)`.
+
+Goals retain `targetAmount` and add `currency`, `displayCurrency`, `displayTargetAmount`, and `displaySavedAmount`. `savedAmount` sums contributions after conversion to the goal's original currency. Each contribution keeps its own amount/currency. `isCompleted`, `completedOn`, and `progressPercent` use unrounded USD SQL totals, independently of display preference. The new goal target and any starting contribution receive the selected currency together. PATCH still edits only `term`.
+
+Transaction POST accepts the existing form fields as form data or JSON. JSON success is `201` with `id`, original `amount`/`currency`, `displayCurrency`, and `displayAmount`; form success keeps the existing redirect. Overview queries include converted category totals and recent transactions; budget queries include original amount/currency, `displayAmount`, and `displaySpent`. Spending excludes Payment/Credit and keeps signed refunds. Budget warning decisions compare unrounded USD values in SQL. Existing page rendering is completed in checkpoint 3.
+
+All creation/edit paths accept optional `inputCurrency`. A mismatch returns `409` for JSON or a form redirect with a clear currency-change message. Omission uses the current database preference. Invalid precision and values exceeding `DECIMAL(10,2)` return `400` or the existing form error; no write silently rounds input. Whole-unit currencies reject nonzero fractional units.
+
+`money_amount_fields(connection, input, selectedCurrency, existingRow = null)` returns the amount/currency fields to write. Nonmonetary edits omit those fields. An amount numerically equal to the current rounded converted edit prefill also omits both fields, including a prefill that rounds to zero. An intentional monetary edit stores the entered amount and selected currency together. Bills, subscriptions (including `cost` aliases), and budget modification use this rule. Goal term edits preserve their target and all contributions.
+
+`money_sql_convert` and `money_sql_sum` accept an optional fourth argument `true` when the target is a trusted currency-column identifier, as used to aggregate contributions into each goal's currency. Otherwise the target is a validated registry code. Converted values must never be converted again in a client or written back merely because they were displayed.

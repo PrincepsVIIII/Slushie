@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/money.php';
 
 function bills_json(mixed $data, int $status = 200): void
 {
@@ -52,9 +53,9 @@ function bills_input(): array
     return get_object_vars($input);
 }
 
-function bills_fields(array $input, bool $creating): array
+function bills_fields(array $input, bool $creating, PDO $connection, string $currency, ?array $existing = null): array
 {
-    $allowed = ['name', 'amount', 'dueDate', 'recurrence', 'customIntervalDays'];
+    $allowed = ['name', 'amount', 'dueDate', 'recurrence', 'customIntervalDays', 'inputCurrency'];
     if (!$input || array_diff(array_keys($input), $allowed)) {
         bills_error(400, 'Unknown or missing bill fields.');
     }
@@ -64,30 +65,13 @@ function bills_fields(array $input, bool $creating): array
         bills_error(400, 'name, amount, and dueDate are required.');
     }
 
-    $fields = [];
+    $fields = money_amount_fields($connection, $input, $currency, $existing);
     if (array_key_exists('name', $input)) {
         $name = $input['name'];
         if (!is_string($name) || trim($name) === '' || mb_strlen(trim($name), 'UTF-8') > 255) {
             bills_error(400, 'name must be 1 to 255 characters.');
         }
         $fields['name'] = trim($name);
-    }
-
-    if (array_key_exists('amount', $input)) {
-        $amount = $input['amount'];
-        if (!is_string($amount) && !is_int($amount) && !is_float($amount)) {
-            bills_error(400, 'amount must be a positive value with at most two decimal places.');
-        }
-        $amount = (string) $amount;
-        if (!preg_match('/^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?$/', $amount)) {
-            bills_error(400, 'amount must be a positive value with at most two decimal places.');
-        }
-        [$whole, $cents] = array_pad(explode('.', $amount, 2), 2, '');
-        $amount = $whole . '.' . str_pad($cents, 2, '0');
-        if ($amount === '0.00') {
-            bills_error(400, 'amount must be greater than zero.');
-        }
-        $fields['amount'] = $amount;
     }
 
     if (array_key_exists('dueDate', $input)) {
@@ -155,6 +139,9 @@ function bills_row(array $row, ?string $nextDueDate = null): array
         'id' => (int) $row['id'],
         'name' => $row['name'],
         'amount' => $row['amount'],
+        'currency' => $row['currency'],
+        'displayCurrency' => $row['displayCurrency'],
+        'displayAmount' => $row['displayAmount'],
         'dueDate' => $nextDueDate ?? $row['due_date'],
         'startDate' => $row['due_date'],
         'recurrence' => $row['recurrence'],
@@ -165,8 +152,10 @@ function bills_row(array $row, ?string $nextDueDate = null): array
 
 function bills_find(PDO $connection, int $userId, int $id): ?array
 {
+    $currency = money_user_currency($connection, $userId);
+    $display = money_sql_convert('amount', 'currency', $currency);
     $query = $connection->prepare(
-        'SELECT id, name, amount, due_date, recurrence, custom_interval_days '
+        "SELECT id, name, amount, currency, '{$currency}' AS displayCurrency, {$display} AS displayAmount, due_date, recurrence, custom_interval_days "
         . 'FROM bills WHERE id = :id AND user_id = :user_id'
     );
     $query->execute(['id' => $id, 'user_id' => $userId]);
@@ -254,16 +243,16 @@ function bills_handle_request(string $method): void
         $id = in_array($method, ['PATCH', 'DELETE'], true)
             ? bills_positive_int($_GET['id'] ?? null, 'id')
             : null;
-        $fields = in_array($method, ['POST', 'PATCH'], true)
-            ? bills_fields(bills_input(), $method === 'POST')
-            : [];
+        $input = in_array($method, ['POST', 'PATCH'], true) ? bills_input() : [];
     }
 
     try {
         $connection = db();
+        $currency = money_user_currency($connection, $userId);
         if ($method === 'GET') {
+            $display = money_sql_convert('amount', 'currency', $currency);
             $query = $connection->prepare(
-                'SELECT id, name, amount, due_date, recurrence, custom_interval_days '
+                "SELECT id, name, amount, currency, '{$currency}' AS displayCurrency, {$display} AS displayAmount, due_date, recurrence, custom_interval_days "
                 . 'FROM bills WHERE user_id = :user_id ORDER BY due_date ASC, id ASC'
             );
             $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
@@ -289,10 +278,10 @@ function bills_handle_request(string $method): void
         }
 
         if ($method === 'POST') {
-            $fields = bills_schedule_fields($fields);
+            $fields = bills_schedule_fields(bills_fields($input, true, $connection, $currency));
             $query = $connection->prepare(
-                'INSERT INTO bills (user_id, name, amount, due_date, recurrence, custom_interval_days) '
-                . 'VALUES (:user_id, :name, :amount, :due_date, :recurrence, :custom_interval_days)'
+                'INSERT INTO bills (user_id, name, amount, currency, due_date, recurrence, custom_interval_days) '
+                . 'VALUES (:user_id, :name, :amount, :currency, :due_date, :recurrence, :custom_interval_days)'
             );
             $query->execute(['user_id' => $userId] + $fields);
             $bill = bills_find($connection, $userId, (int) $connection->lastInsertId());
@@ -308,7 +297,7 @@ function bills_handle_request(string $method): void
             if ($existing === null) {
                 bills_error(404, 'Bill not found.');
             }
-            $fields = bills_schedule_fields($fields, $existing);
+            $fields = bills_schedule_fields(bills_fields($input, false, $connection, $currency, $existing), $existing);
             $assignments = [];
             foreach (array_keys($fields) as $field) {
                 $assignments[] = "$field = :$field";
@@ -331,6 +320,8 @@ function bills_handle_request(string $method): void
             bills_error(404, 'Bill not found.');
         }
         bills_json(null, 204);
+    } catch (InvalidArgumentException $error) {
+        bills_error($error->getCode() === 409 ? 409 : 400, $error->getMessage());
     } catch (Throwable $error) {
         error_log('Slushie bills database error: ' . $error->getMessage());
         bills_error(503, 'Bills are temporarily unavailable.');

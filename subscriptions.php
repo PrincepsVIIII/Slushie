@@ -31,7 +31,8 @@ function e(?string $v): string
 
 $subscriptions = [];
 $username      = 'there';
-$error         = null;
+$error         = $_SESSION['subscriptions_error'] ?? null;
+unset($_SESSION['subscriptions_error']);
 
 try {
     $pdo = db();

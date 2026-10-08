@@ -12,6 +12,7 @@ $messages = [
     'merchant'    => 'Please enter where the money went.',
     'amount'      => 'Please enter an amount greater than 0, like 12.50.',
     'description' => 'Description must be 255 characters or fewer.',
+    'currency'    => 'Currency changed. Reload the form and try again.',
     'server'      => 'Something went wrong saving your transaction. Please try again.',
 ];
 $error   = $messages[$_GET['error'] ?? ''] ?? '';

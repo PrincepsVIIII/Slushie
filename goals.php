@@ -60,8 +60,9 @@ try {
             'id'           => $g['id'],
             'name'         => $g['name'],
             'term'         => $g['term'],
-            'saved'        => goals_cents($g['savedAmount']),
-            'target'       => goals_cents($g['targetAmount']),
+            'progressPercent' => $g['progressPercent'],
+            'saved'        => goals_cents(money_convert($pdo, $g['savedAmount'], $g['currency'], 'USD')),
+            'target'       => goals_cents(money_convert($pdo, $g['targetAmount'], $g['currency'], 'USD')),
             'completed_on' => $g['completedOn'],
         ];
     }
@@ -338,7 +339,7 @@ function pct(int $saved, int $target): int
         <?php endif; ?>
         <ul class="goal-list">
           <?php foreach ($goals as $g):
-                $p    = pct($g['saved'], $g['target']);
+                $p    = $g['progressPercent'];
                 $term = $g['term'] === 'long' ? 'long' : 'short';
           ?>
             <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>">
