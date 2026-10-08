@@ -183,3 +183,25 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
 INSERT INTO budgets (user_id, category, amount) VALUES
   ((SELECT id FROM users WHERE username = 'calm60'), 'Groceries', 200.00),
   ((SELECT id FROM users WHERE username = 'calm60'), 'Dining',    100.00);
+
+-- ===========================================================================
+-- Card #203 (transaction search, backend) test data for user 'bob'.
+-- bob is owned by the team seeder (db/seed-data.php), which gives him the
+-- password 'secretpassword' and his subscriptions. seed.sql runs BEFORE that
+-- seeder, so we only make sure the row exists (INSERT IGNORE; the seeder sets
+-- the real password right after) and seed three transactions to search over.
+-- We touch bob's TRANSACTIONS only -- never his user row's password or his
+-- subscriptions. The bcrypt hash below (of 'secretpassword', made with PHP
+-- password_hash) is just a stand-in used if bob does not exist yet.
+-- Amounts are positive because purchases are positive in Slushie.
+-- ===========================================================================
+
+INSERT IGNORE INTO users (username, password) VALUES
+  ('bob', '$2y$12$YvYIEbJcepwggQnGRcmJQ.CZC29bz1prW3QutuqVmDqSDNE2Ek2U2');
+
+DELETE FROM transactions WHERE user_id = (SELECT id FROM users WHERE username = 'bob');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'amazon', 'amazon', NULL, 'Shopping',  42.13, 'imported'),
+  ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'nike',   'nike',   NULL, 'Clothing',  50.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'apple',  'apple',  NULL, 'Shopping',  50.00, 'imported');
