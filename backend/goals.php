@@ -10,6 +10,8 @@ declare(strict_types=1);
  * or change another account's goals. Clients never send a user id.
  *
  * POST creates a goal (name, target amount, optional starting amount and date).
+ * DELETE ?id=<id> removes one of the user's goals (its contributions go with it
+ * through the ON DELETE CASCADE foreign key). The request body is ignored.
  * A goal's saved amount is the sum of its goal_contributions rows, so
  * "Saved This Month" is just the same rows filtered to the current month.
  */
@@ -213,7 +215,9 @@ function goals_handle_request(string $method): void
         goals_error(401, 'Authentication required.');
     }
 
-    if ($method === 'PATCH') {
+    if ($method === 'DELETE') {
+        $id = goals_positive_int($_GET['id'] ?? null, 'id');
+    } elseif ($method === 'PATCH') {
         $id = goals_positive_int($_GET['id'] ?? null, 'id');
         $fields = goals_fields(goals_input());
     } elseif ($method === 'POST') {
@@ -260,6 +264,17 @@ function goals_handle_request(string $method): void
                 goals_error(503, 'Goals are temporarily unavailable.');
             }
             goals_json($goal, 201);
+            return;
+        }
+
+        if ($method === 'DELETE') {
+            // Scoped to the session user, so another user's goal id is just "not found".
+            $query = $connection->prepare('DELETE FROM goals WHERE id = :id AND user_id = :user_id');
+            $query->execute(['id' => $id, 'user_id' => $userId]);
+            if ($query->rowCount() === 0) {
+                goals_error(404, 'Goal not found.');
+            }
+            goals_json(['deleted' => true, 'id' => $id]);
             return;
         }
 

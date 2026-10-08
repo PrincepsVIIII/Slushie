@@ -2,7 +2,7 @@
 -- Run AFTER schema.sql (it needs the goals tables). Safe to re-run: it deletes
 -- these two accounts first (their goals go with them), so re-running also
 -- resets every goal back to its starting term.
--- Password for both accounts: tester
+-- Password for all accounts: tester
 --
 -- Usernames are stored lowercase because login lowercases whatever is typed,
 -- so typing "goalterm1U" on the login page signs in as goalterm1u.
@@ -12,11 +12,12 @@
 
 SET @m0 = DATE_FORMAT(CURDATE(), '%Y-%m-01');
 
-DELETE FROM users WHERE username IN ('goalterm1', 'goalterm1u');
+DELETE FROM users WHERE username IN ('goalterm1', 'goalterm1u', 'goalterm2');
 
 INSERT INTO users (username, password) VALUES
   ('goalterm1',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi'),
-  ('goalterm1u', '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi');
+  ('goalterm1u', '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi'),
+  ('goalterm2',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi');
 
 -- Both accounts get the same five goals.
 INSERT INTO goals (user_id, name, term, target_amount, completed_on)
@@ -53,3 +54,18 @@ JOIN (
   UNION ALL SELECT 'Concert Tickets',  80.00,   DATE_SUB(@m0, INTERVAL 1 MONTH)
 ) c ON c.name = g.name
 WHERE u.username IN ('goalterm1', 'goalterm1u');
+
+-- Delete Goal frontend tests. goalterm1 also gets a "Delete Me" goal to delete
+-- (goalterm1u stays at five goals for the Goals API tests). goalterm2 has a
+-- single goal so the empty state can be checked after deleting it.
+INSERT INTO goals (user_id, name, term, target_amount, completed_on)
+SELECT id, 'Delete Me', 'short', 100.00, NULL FROM users WHERE username = 'goalterm1';
+
+INSERT INTO goals (user_id, name, term, target_amount, completed_on)
+SELECT id, 'Only Goal', 'short', 500.00, NULL FROM users WHERE username = 'goalterm2';
+
+INSERT INTO goal_contributions (goal_id, amount, contributed_on)
+SELECT g.id, 25.00, @m0
+FROM goals g JOIN users u ON u.id = g.user_id
+WHERE (u.username = 'goalterm1' AND g.name = 'Delete Me')
+   OR (u.username = 'goalterm2' AND g.name = 'Only Goal');
