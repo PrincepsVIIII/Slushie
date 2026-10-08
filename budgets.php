@@ -473,9 +473,17 @@ $monthLbl = strtoupper(date('F Y'));
   .status.low{color:var(--warn);background:var(--accent-tint);border-color:transparent}
   .exp .act{display:flex;gap:7px;justify-content:flex-end}
 
-  /* Budget alert (card #226, backend). Minimal, readable text that sits with
-     its row and spans the full width; the frontend card styles it properly. */
-  .budget-alert{grid-column:1 / -1;margin-top:8px;font-size:13px;line-height:1.4}
+  /* Budget alert (card #200, frontend). Sits with its own row, spans the row's
+     full width, and wraps rather than clipping. Reuses the :root tokens, so it
+     matches the dark theme. Heads up is soft (neutral tint, amber edge); Warning
+     is stronger (accent tint, thicker brighter edge, bold). */
+  .budget-alert{grid-column:1 / -1;margin-top:10px;padding:10px 13px;
+                border-radius:8px;border-left:3px solid var(--border);
+                background:var(--raised);color:var(--text);
+                font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+  .budget-alert--heads-up{background:var(--raised);border-left-color:var(--warn)}
+  .budget-alert--warning{background:var(--accent-tint);border-left-color:var(--accent);
+                         border-left-width:4px;font-weight:600}
 
   .empty{color:var(--muted);padding:22px 2px;text-align:center}
 
@@ -499,6 +507,11 @@ $monthLbl = strtoupper(date('F Y'));
     .exp-head{display:none}
     .exp,.exp.editing{grid-template-columns:1fr 1fr;row-gap:10px}
     .exp .act{justify-content:flex-start}
+  }
+  /* Phones: one column, so category, amounts, progress, status and the alert
+     stack one under another with nothing cut off or overlapping. */
+  @media (max-width:560px){
+    .exp,.exp.editing{grid-template-columns:1fr}
   }
 </style>
 </head>
