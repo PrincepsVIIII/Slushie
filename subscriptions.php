@@ -37,6 +37,7 @@ unset($_SESSION['subscriptions_error']);
 try {
     $pdo = db();
     subscriptions_ensure_table($pdo);
+    $moneyContext = money_context($pdo, $userId);
 
     $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
@@ -290,10 +291,8 @@ try {
         <div class="ch">
           <h2>All Subscriptions</h2>
         </div>
-        <?php if (count($subscriptions) === 0): ?>
-          <div class="empty" id="empty-state">You have no subscriptions yet.</div>
-        <?php else: ?>
-          <div class="table-wrap">
+          <div class="empty" id="empty-state" <?= count($subscriptions) ? 'hidden' : '' ?>>You have no subscriptions yet.</div>
+          <div class="table-wrap" <?= count($subscriptions) ? '' : 'hidden' ?>>
             <table class="sub-table" id="subscriptions-table" aria-label="My Subscriptions">
               <thead>
                 <tr>
@@ -313,7 +312,6 @@ try {
               </tbody>
             </table>
           </div>
-        <?php endif; ?>
       </section>
 
       <!-- ---------------- Subscription Details View Card ---------------- -->
@@ -337,7 +335,7 @@ try {
           <div class="details-row" id="details-row-total-spent">
             <div class="details-label">Total Spent</div>
             <div class="details-content">
-              <div class="spend-val" id="details-total-spent-value">$0.00</div>
+              <div class="spend-val" id="details-total-spent-value"><?= isset($moneyContext) ? e(money_format('0', $moneyContext['currency'])) : '—' ?></div>
               <div class="months-val" id="details-months-active-value">Active for 0 months</div>
             </div>
           </div>
@@ -366,11 +364,11 @@ try {
     <form id="add-form" novalidate>
       <div class="field-group">
         <label for="add-name">Name</label>
-        <input type="text" id="add-name" name="name" required placeholder="e.g. Disney+">
+        <input type="text" id="add-name" name="name" maxlength="255" required placeholder="e.g. Disney+">
       </div>
       <div class="field-group">
-        <label for="add-cost">Cost</label>
-        <input type="number" id="add-cost" name="cost" step="0.01" min="0.01" required placeholder="e.g. 14.99">
+        <label for="add-cost">Cost (<span data-currency-label></span>)</label>
+        <input type="text" id="add-cost" name="cost" data-money-input required>
       </div>
       <div class="field-group">
         <label for="add-frequency">Billing Frequency</label>
@@ -403,11 +401,11 @@ try {
       <input type="hidden" id="modify-id" name="id">
       <div class="field-group">
         <label for="modify-name">Name</label>
-        <input type="text" id="modify-name" name="name" required>
+        <input type="text" id="modify-name" name="name" maxlength="255" required>
       </div>
       <div class="field-group">
-        <label for="modify-cost">Cost</label>
-        <input type="number" id="modify-cost" name="cost" step="0.01" min="0.01" required>
+        <label for="modify-cost">Cost (<span data-currency-label></span>)</label>
+        <input type="text" id="modify-cost" name="cost" data-money-input required>
       </div>
       <div class="field-group">
         <label for="modify-frequency">Billing Frequency</label>
@@ -447,7 +445,9 @@ try {
 <?= json_encode($subscriptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>
 </script>
 
-<script>
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module">
+import * as Money from './frontend/money.js';
 (function () {
   'use strict';
 
@@ -530,12 +530,6 @@ try {
     backdrop.addEventListener('click', closeNav);
   }
 
-  function formatMoney(amount) {
-    var num = parseFloat(amount);
-    if (isNaN(num)) num = 0;
-    return '$' + num.toFixed(2);
-  }
-
   function renderTable() {
     var emptyState = document.getElementById('empty-state');
     var tableWrap = document.querySelector('.table-wrap');
@@ -578,7 +572,7 @@ try {
 
       var tdAmount = document.createElement('td');
       tdAmount.className = 'sub-amount';
-      tdAmount.textContent = s.amount_formatted || formatMoney(s.cost || s.amount);
+      tdAmount.textContent = Money.format(s.displayAmount, s.displayCurrency);
 
       var tdPeriod = document.createElement('td');
       tdPeriod.className = 'sub-period';
@@ -598,12 +592,11 @@ try {
 
     detailsTitle.textContent = (sub.name || 'Subscription') + ' Details';
     detailsName.textContent = sub.name || '-';
-    var formattedCost = sub.amount_formatted || formatMoney(sub.cost || sub.amount);
+    var formattedCost = Money.format(sub.displayAmount, sub.displayCurrency);
     var freq = sub.billing_period || sub.billingFrequency || 'monthly';
     detailsCost.textContent = formattedCost + ' / ' + freq;
 
-    var spent = typeof sub.totalSpent !== 'undefined' ? sub.totalSpent : 0;
-    detailsTotalSpent.textContent = formatMoney(spent);
+    detailsTotalSpent.textContent = Money.format(sub.displayTotalSpent, sub.displayCurrency);
 
     var months = typeof sub.monthsActive !== 'undefined' ? sub.monthsActive : 0;
     detailsMonthsActive.textContent = months === 1 ? 'Active for 1 month' : 'Active for ' + months + ' months';
@@ -701,20 +694,21 @@ try {
   if (addForm) {
     addForm.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (document.getElementById('btn-save-add').disabled) return;
       addError.hidden = true;
 
       var nameVal = document.getElementById('add-name').value.trim();
-      var costVal = parseFloat(document.getElementById('add-cost').value);
+      var costVal = Money.parse(document.getElementById('add-cost').value);
       var freqVal = document.getElementById('add-frequency').value;
       var dateVal = document.getElementById('add-start-date').value;
 
-      if (!nameVal) {
-        addError.textContent = 'Please enter a subscription name.';
+      if (!nameVal || [...nameVal].length > 255) {
+        addError.textContent = 'Enter a subscription name from 1 to 255 characters.';
         addError.hidden = false;
         return;
       }
-      if (isNaN(costVal) || costVal <= 0) {
-        addError.textContent = 'Please enter a valid cost greater than 0.';
+      if (costVal === null) {
+        addError.textContent = Money.inputError(document.getElementById('add-cost'));
         addError.hidden = false;
         return;
       }
@@ -722,9 +716,11 @@ try {
       var payload = {
         name: nameVal,
         cost: costVal,
+        inputCurrency: Money.currency,
         billingFrequency: freqVal,
         startDate: dateVal || '2026-09-28'
       };
+      if (!addForm.reportValidity()) return;
 
       var saveBtn = document.getElementById('btn-save-add');
       saveBtn.disabled = true;
@@ -770,7 +766,7 @@ try {
       modifyError.hidden = true;
       modifyId.value = currentSelectedSub.id;
       modifyName.value = currentSelectedSub.name;
-      modifyCost.value = currentSelectedSub.cost || currentSelectedSub.amount;
+      Money.prefill(modifyCost, currentSelectedSub.displayAmount);
       modifyFreq.value = (currentSelectedSub.billingFrequency || currentSelectedSub.billing_period || 'monthly').toLowerCase();
       modifyDate.value = currentSelectedSub.startDate || currentSelectedSub.start_date || '';
       modifyModal.hidden = false;
@@ -787,28 +783,36 @@ try {
   if (modifyForm) {
     modifyForm.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (document.getElementById('btn-save-modify').disabled) return;
       modifyError.hidden = true;
 
       var idVal = modifyId.value;
       var nameVal = modifyName.value.trim();
-      var costVal = parseFloat(modifyCost.value);
+      var costVal = Money.unchanged(modifyCost) ? modifyCost.dataset.moneyOriginal : Money.parse(modifyCost.value);
       var freqVal = modifyFreq.value;
       var dateVal = modifyDate.value;
 
-      if (isNaN(costVal) || costVal <= 0) {
-        modifyError.textContent = 'Please enter a valid cost greater than 0.';
+      if (!nameVal || [...nameVal].length > 255) {
+        modifyError.textContent = 'Enter a subscription name from 1 to 255 characters.';
+        modifyError.hidden = false;
+        return;
+      }
+      if (costVal === null) {
+        modifyError.textContent = Money.inputError(modifyCost);
         modifyError.hidden = false;
         return;
       }
 
       var payload = {
         name: nameVal,
-        cost: costVal,
+        inputCurrency: Money.currency,
         billingFrequency: freqVal
       };
+      if (!Money.unchanged(modifyCost)) payload.cost = costVal;
       if (dateVal) {
         payload.startDate = dateVal;
       }
+      if (!modifyForm.reportValidity()) return;
 
       var saveBtn = document.getElementById('btn-save-modify');
       saveBtn.disabled = true;

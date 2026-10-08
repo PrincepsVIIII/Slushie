@@ -19,7 +19,7 @@
  * (Post/Redirect/Get) so a browser refresh never re-submits a change.
  *
  * Currency conversion and warning decisions use shared MySQL DECIMAL helpers.
- * The existing page renderer uses cents until frontend currency integration.
+ * Monetary displays retain converted decimals until shared formatting.
  */
 
 declare(strict_types=1);
@@ -64,24 +64,6 @@ function e(?string $v): string
 }
 
 /**
- * Format integer cents as money. Whole dollars drop the cents ($260, $1,100);
- * anything with cents keeps two places ($349.55). Thousands are grouped.
- */
-function money(int $cents): string
-{
-    $neg     = $cents < 0;
-    $cents   = abs($cents);
-    $dollars = intdiv($cents, 100);
-    $rem     = $cents % 100;
-
-    $body = '$' . number_format($dollars);
-    if ($rem !== 0) {
-        $body .= '.' . str_pad((string) $rem, 2, '0', STR_PAD_LEFT);
-    }
-    return ($neg ? '-' : '') . $body;
-}
-
-/**
  * Header "% used": floored to one decimal place, with a trailing ".0" dropped.
  * 550 of 1100 -> "50", 550 of 900 -> "61.1".
  */
@@ -118,7 +100,7 @@ function parse_amount_to_cents(string $raw, string $currency): array
     $raw = budgets_amount_input($raw);
     $amount = money_parse_amount($raw, $currency);
     return $amount === null
-        ? [null, 'Enter a positive amount within 99,999,999.99 and the currency precision.']
+        ? [null, 'Enter a positive amount up to ' . money_format(money_currency($currency)['precision'] ? '99999999.99' : '99999999', $currency) . ' with at most ' . money_currency($currency)['precision'] . ' decimal places.']
         : [(int) str_replace('.', '', $amount), null];
 }
 
@@ -153,8 +135,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $category        = trim((string) ($_POST['category'] ?? ''));
             [$cents, $amtErr] = parse_amount_to_cents((string) ($_POST['amount'] ?? ''), $currency);
 
-            if ($category === '') {
-                $err = 'Please enter a category.';
+            if ($category === '' || mb_strlen($category, 'UTF-8') > 50) {
+                $err = 'Enter a category from 1 to 50 characters.';
             } elseif ($amtErr !== null) {
                 $err = $amtErr;
             } else {
@@ -262,7 +244,8 @@ try {
     //   Payment/Credit is excluded (paying the card is not a purchase); NULL kept
     //   matched to the budget by category name
     //   "this month" is the current calendar month
-    $currency = money_user_currency($pdo, $userId);
+    $moneyContext = money_context($pdo, $userId);
+    $currency = $moneyContext['currency'];
     $budgetUsd = money_sql_convert('b.amount', 'b.currency', 'USD');
     $budgetDisplay = money_sql_convert('b.amount', 'b.currency', $currency);
     $spentUsd = money_sql_sum('t.amount', 't.currency', 'USD');
@@ -524,9 +507,9 @@ $monthLbl = strtoupper(date('F Y'));
       <!-- ---------------- SUMMARY ---------------- -->
       <div class="summary">
         <div class="month"><?= e($monthLbl) ?></div>
-        <div class="total"><?= e(money($totalSpentCents)) ?></div>
+        <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
         <div class="meta">
-          of <?= e(money($totalBudgetCents)) ?> monthly budget<?php
+          of <span data-money-sum="<?= e(json_encode(array_column($budgets, 'displayAmount'))) ?>">—</span> monthly budget<?php
             if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
             endif; ?>
         </div>
@@ -545,13 +528,14 @@ $monthLbl = strtoupper(date('F Y'));
           <form class="addform" method="post" action="budgets.php">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="add">
+            <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
             <?php if ($flashError && $flashForm === 'add'): ?>
               <div class="formerr"><?= e($flashError) ?></div>
             <?php endif; ?>
             <div class="fields">
               <div class="field">
                 <label for="add-cat">Category</label>
-                <input id="add-cat" name="category" list="catopts" autocomplete="off"
+                <input id="add-cat" name="category" list="catopts" autocomplete="off" maxlength="50" required
                        value="<?= e($flashForm === 'add' ? $flashCategory : '') ?>">
                 <datalist id="catopts">
                   <option value="Housing and bills"></option>
@@ -562,8 +546,8 @@ $monthLbl = strtoupper(date('F Y'));
                 </datalist>
               </div>
               <div class="field">
-                <label for="add-amt">Amount</label>
-                <input id="add-amt" name="amount" inputmode="decimal"
+                <label for="add-amt">Amount (<span data-currency-label></span>)</label>
+                <input id="add-amt" name="amount" data-money-input required
                        value="<?= e($flashForm === 'add' ? $flashAmount : '') ?>">
               </div>
               <div class="field">
@@ -597,17 +581,19 @@ $monthLbl = strtoupper(date('F Y'));
             <div class="exp<?= $edit ? ' editing' : '' ?>">
               <div class="cat"><?= e($b['category']) ?></div>
               <div class="amt">
-                <?= e(money($sc)) ?>
-                <span class="of">of <?= e(money($bc)) ?></span>
+                <?= e(money_format($b['displaySpent'], $currency)) ?>
+                <span class="of">of <?= e(money_format($b['displayAmount'], $currency)) ?></span>
               </div>
               <div class="prog">
                 <?php if ($edit && $modifyId === (int) $b['id']): ?>
                   <form class="inline" method="post" action="budgets.php">
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                     <input type="hidden" name="action" value="modify">
+                    <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
                     <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                    <input name="amount" inputmode="decimal"
-                           value="<?= e($flashForm === 'modify' ? $flashAmount : cents_to_amount($bc)) ?>">
+                    <input name="amount" data-money-input required aria-label="Budget amount in <?= e($currency) ?>"
+                           data-money-original="<?= e(money_round($b['displayAmount'], money_currency($currency)['precision'])) ?>"
+                           value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['displayAmount'], money_currency($currency)['precision'])) ?>">
                     <button class="btn sm primary" type="submit">Save</button>
                     <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
                   </form>
@@ -643,5 +629,6 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </div>
 </div>
+<?php require __DIR__ . '/partials/money.php'; ?>
 </body>
 </html>

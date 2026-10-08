@@ -154,3 +154,5 @@ goals.php                       Goals page (overview, goals list, edit goal pop-
 
 
 Currency foundation and migration instructions are documented in [docs/currency-backend.md](docs/currency-backend.md). Existing databases need `php db/migrate-currency.php` before currency-aware seeds or endpoints are used.
+
+Checkpoint 3 Settings, shared frontend money helpers, and future Accounts/import integration are documented in [docs/currency-frontend.md](docs/currency-frontend.md).

@@ -41,7 +41,8 @@ try {
     $stmt->execute([$userId]);
     $hasRows = ((int) $stmt->fetchColumn()) > 0;
 
-    $currency = money_user_currency($pdo, $userId);
+    $moneyContext = money_context($pdo, $userId);
+    $currency = $moneyContext['currency'];
     $spentUsd = money_sql_sum('t.amount', 't.currency', 'USD');
     $spentDisplay = money_sql_sum('t.amount', 't.currency', $currency);
     $budgetUsd = money_sql_convert('b.amount', 'b.currency', 'USD');
@@ -105,15 +106,6 @@ try {
 function e(?string $v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-}
-
-function money(?string $v): string
-{
-    if ($v === null) {
-        return '';
-    }
-    $n = (float) $v;
-    return ($n < 0 ? '-$' : '$') . number_format(abs($n), 2);
 }
 
 function pct(string $spent, string $budget): int
@@ -349,9 +341,9 @@ $monthLbl = strtoupper(date('F Y'));
           <div class="lbl">Spent this month</div>
           <div class="big">
             <?php if ($spentTotal !== null): ?>
-              <?= e(money($spentTotal)) ?>
+              <?= e(money_format($displaySpentTotal, $currency)) ?>
             <?php else: ?>
-              $0.00
+              <?= isset($currency) ? e(money_format('0', $currency)) : '—' ?>
             <?php endif; ?>
           </div>
           <div class="sub">
@@ -409,7 +401,7 @@ $monthLbl = strtoupper(date('F Y'));
                 <div class="catrow">
                   <div class="catline">
                     <span><?= e($row['category']) ?></span>
-                    <span class="amt"><?= e(money((string) $row['spent'])) ?><span class="of">of <?= e(money((string) $row['budget'])) ?></span></span>
+                    <span class="amt"><?= e(money_format($row['displaySpent'], $currency)) ?><span class="of">of <?= e(money_format($row['displayAmount'], $currency)) ?></span></span>
                   </div>
                   <div class="bar"><i class="<?= $cls ?>" style="width:<?= min(100, max(0, $p)) ?>%"></i></div>
                 </div>
@@ -433,7 +425,7 @@ $monthLbl = strtoupper(date('F Y'));
                     <small><?= e($t['category']) ?></small>
                   </div>
                   <div class="amt">
-                    <?= e(money((string) $t['amount'])) ?>
+                    <?= e(money_format($t['displayAmount'], $currency)) ?>
                     <small><?= e(date('n/j/Y', strtotime((string) $t['transaction_date']))) ?></small>
                   </div>
                 </div>
@@ -521,7 +513,9 @@ $monthLbl = strtoupper(date('F Y'));
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
-<script>
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module">
+import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
@@ -530,7 +524,6 @@ menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuTo
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
-const billsMoney = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
 const billsDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
 async function loadUpcomingBills() {
   const container = document.getElementById('upcoming-bills');
@@ -544,20 +537,20 @@ async function loadUpcomingBills() {
     if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');
     bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
     const list = document.createElement('ul');
-    let cents = 0;
+    const amounts = [];
     for (const bill of bills.slice(0, 3)) {
       const row = document.createElement('li');
       row.className = 'bill-row';
       row.innerHTML = '<div><strong></strong><small></small></div><span class="amt"></span>';
       row.querySelector('strong').textContent = bill.name;
       row.querySelector('small').textContent = 'Due ' + billsDate.format(new Date(bill.dueDate + 'T00:00:00Z'));
-      row.querySelector('.amt').textContent = billsMoney.format(Number(bill.amount));
-      cents += Math.round(Number(bill.amount) * 100);
+      row.querySelector('.amt').textContent = Money.format(bill.displayAmount, bill.displayCurrency);
+      amounts.push(bill.displayAmount);
       list.append(row);
     }
     container.replaceChildren(list);
     if (!list.children.length) container.textContent = 'No upcoming bills.';
-    document.getElementById('bills-total').textContent = billsMoney.format(cents / 100);
+    document.getElementById('bills-total').textContent = Money.format(Money.add(amounts));
     document.getElementById('bills-caption').textContent = 'Total of ' + list.children.length + ' displayed ' + (list.children.length === 1 ? 'bill' : 'bills');
   } catch (error) {
     container.textContent = error.message;

@@ -4,13 +4,17 @@ declare(strict_types=1);
 require_once __DIR__ . '/../backend/auth/session.php';
 
 // Logged-out visitors are sent to the login page and never see the form
-auth_require_login();
+$userId = auth_require_login();
+require_once __DIR__ . '/../backend/db.php';
+require_once __DIR__ . '/../backend/money.php';
+try { $moneyContext = money_context(db(), $userId); }
+catch (Throwable $error) { $moneyContext = null; }
 
 // Message to show after the backend sends the user back here
 $messages = [
     'date'        => 'Please enter a valid date.',
     'merchant'    => 'Please enter where the money went.',
-    'amount'      => 'Please enter an amount greater than 0, like 12.50.',
+    'amount'      => 'Enter a positive amount within the selected currency precision and amount limit.',
     'description' => 'Description must be 255 characters or fewer.',
     'currency'    => 'Currency changed. Reload the form and try again.',
     'server'      => 'Something went wrong saving your transaction. Please try again.',
@@ -51,10 +55,6 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
     .help{color:var(--muted);font-size:12px;margin-top:6px}
     .short{max-width:220px}
 
-    /* Amount box with a $ in front, like the Figma */
-    .money{position:relative}
-    .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px}
-    .money input{padding-left:24px}
 
     .actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
     .btn{border-radius:8px;font-size:14px;font-weight:600;padding:11px 18px;cursor:pointer;text-decoration:none}
@@ -84,6 +84,8 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
     <?php endif; ?>
 
     <form method="POST" action="../api/transactions.php">
+      <input type="hidden" name="inputCurrency" value="<?= htmlspecialchars($moneyContext['currency'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+      <?php if ($moneyContext === null): ?><p class="error" role="alert">Could not load your currency settings. Reload and try again.</p><?php endif; ?>
       <div class="field">
         <label for="merchant">Merchant</label>
         <input type="text" id="merchant" name="merchant" maxlength="255" placeholder="e.g. Netflix" required>
@@ -91,10 +93,9 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
       </div>
 
       <div class="field">
-        <label for="amount">Amount</label>
+        <label for="amount">Amount (<span data-currency-label></span>)</label>
         <div class="money short">
-          <span>$</span>
-          <input type="number" id="amount" name="amount" min="0.01" step="0.01" placeholder="0.00" required>
+          <input type="text" id="amount" name="amount" data-money-input required>
         </div>
       </div>
 
@@ -115,5 +116,6 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
       </div>
     </form>
   </main>
+<?php require __DIR__ . '/../partials/money.php'; ?>
 </body>
 </html>

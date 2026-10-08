@@ -1,6 +1,6 @@
 # Currency backend (checkpoints 1 and 2)
 
-The registry, shared helpers, Settings API, and existing monetary backend paths are integrated. Frontend currency controls and rendering belong to checkpoint 3.
+The registry, shared helpers, Settings API, and existing monetary backend paths are integrated. Checkpoint 3 frontend integration and the future-page contract are documented in [currency-frontend.md](currency-frontend.md).
 
 ## Schema and migration
 

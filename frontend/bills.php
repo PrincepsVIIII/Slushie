@@ -4,9 +4,12 @@ require_once __DIR__ . '/../backend/auth/session.php';
 require_once __DIR__ . '/../partials/icons.php';
 $userId = auth_require_login();
 require_once __DIR__ . '/../backend/db.php';
+require_once __DIR__ . '/../backend/money.php';
 $username = 'Account';
 try {
-    $query = db()->prepare('SELECT username FROM users WHERE id = ?');
+    $pdo = db();
+    $moneyContext = money_context($pdo, $userId);
+    $query = $pdo->prepare('SELECT username FROM users WHERE id = ?');
     $query->execute([$userId]);
     $username = (string) ($query->fetchColumn() ?: 'Account');
 } catch (Throwable $error) { /* Keep navigation usable if the database is unavailable. */ }
@@ -114,8 +117,8 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   <form id="bill-form" method="dialog">
     <p class="error" id="form-error" role="alert" hidden></p>
     <div class="fields">
-      <div class="wide"><label for="name">Bill name</label><input id="name" name="name" required autofocus></div>
-      <div><label for="amount">Amount (USD)</label><input id="amount" name="amount" inputmode="decimal" required pattern="(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?" aria-describedby="amount-hint"><small id="amount-hint">Greater than zero, with up to two decimal places.</small></div>
+      <div class="wide"><label for="name">Bill name</label><input id="name" name="name" maxlength="255" required autofocus></div>
+      <div><label for="amount">Amount (<span data-currency-label></span>)</label><input id="amount" name="amount" data-money-input required aria-describedby="amount-hint"><small id="amount-hint">Use the selected currency and its input precision.</small></div>
       <div><label for="dueDate" id="date-label">First due date</label><input id="dueDate" name="dueDate" type="date" min="1000-01-01" max="9999-12-31" required></div>
       <div><label for="recurrence">Frequency</label><select id="recurrence" name="recurrence"><option value="none">One-time</option><option value="biweekly">Every two weeks</option><option value="monthly" selected>Monthly</option><option value="annual">Annual</option><option value="custom">Custom interval</option></select></div>
       <div id="interval-field" hidden><label for="customIntervalDays">Repeat every (days)</label><input id="customIntervalDays" name="customIntervalDays" type="number" min="1" max="3650" step="1" required disabled></div>
@@ -124,7 +127,9 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
     <footer><button type="button" data-close>Cancel</button><button class="primary" id="save-bill">Add bill</button></footer>
   </form>
 </dialog>
-<script>
+<?php require __DIR__ . '/../partials/money.php'; ?>
+<script type="module">
+import * as Money from './money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
@@ -133,7 +138,6 @@ menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuTo
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
-const money = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
 const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const $ = id => document.getElementById(id);
 const form = $('bill-form'), editor = $('editor');
@@ -170,7 +174,7 @@ function render() {
     row.className = 'bill';
     row.innerHTML = '<div><span class="field-label">Bill</span><strong data-name></strong></div><div><span class="field-label">Amount</span><span class="amount"></span></div><div><span class="field-label">Due date</span><time></time><span class="date-note"></span></div><div><span class="field-label">Frequency</span><span class="frequency"></span></div><div class="actions"><button class="icon-button" data-edit title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 3 5 5M3 21l5-1L21 7a2.8 2.8 0 0 0-4-4L4 16z"/></svg></button><button class="icon-button delete" data-delete title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>';
     row.querySelector('[data-name]').textContent = bill.name;
-    row.querySelector('.amount').textContent = money.format(Number(bill.amount));
+    row.querySelector('.amount').textContent = Money.format(bill.displayAmount, bill.displayCurrency);
     row.querySelector('time').textContent = formatDate(bill.dueDate);
     row.querySelector('time').dateTime = bill.dueDate;
     row.querySelector('.frequency').textContent = bill.recurrence === 'custom' ? 'Every ' + bill.customIntervalDays + ' days' : ({none:'One-time',biweekly:'Biweekly',monthly:'Monthly',annual:'Annual'}[bill.recurrence] || '—');
@@ -190,13 +194,15 @@ function render() {
     };
     $('bill-list').append(row);
   }
-  let cents = 0, count = 0;
+  const amounts = []; let count = 0;
   for (const bill of all || []) {
     const interval = bill.recurrence === 'biweekly' ? 14 : bill.customIntervalDays;
-    const multiplier = bill.recurrence === 'monthly' ? 1 : bill.recurrence === 'annual' ? 1/12 : ['biweekly','custom'].includes(bill.recurrence) ? 365/(interval*12) : 0;
-    if (multiplier) { cents += Math.round(Number(bill.amount)*100*multiplier); count++; }
+    if (bill.recurrence === 'none') continue;
+    const numerator = ['biweekly','custom'].includes(bill.recurrence) ? 365 : 1;
+    const denominator = bill.recurrence === 'monthly' ? 1 : bill.recurrence === 'annual' ? 12 : interval * 12;
+    amounts.push(Money.ratio(bill.displayAmount, numerator, denominator)); count++;
   }
-  $('monthly-total').textContent = all === null ? '—' : money.format(cents/100);
+  $('monthly-total').textContent = all === null ? '—' : Money.format(Money.add(amounts));
   $('recurring-count').textContent = all === null ? 'Monthly estimate unavailable' : 'Across ' + count + ' recurring ' + (count === 1 ? 'bill' : 'bills');
 }
 
@@ -221,7 +227,11 @@ function openEditor(bill) {
   if (busy) return;
   editing = bill || null; form.reset(); $('form-error').hidden = true;
   for (const input of form.querySelectorAll('input')) input.setCustomValidity('');
-  if (bill) for (const key of ['name','amount','recurrence','customIntervalDays']) $(key).value = bill[key] ?? '';
+  delete $('amount').dataset.moneyOriginal; $('amount').maxLength = 11;
+  if (bill) {
+    for (const key of ['name','recurrence','customIntervalDays']) $(key).value = bill[key] ?? '';
+    Money.prefill($('amount'), bill.displayAmount);
+  }
   $('dueDate').value = bill ? bill.startDate || bill.dueDate : '';
   $('editor-title').textContent = bill ? 'Edit Bill' : 'Add Bill'; $('save-bill').textContent = bill ? 'Save changes' : 'Add bill';
   scheduleFields(); baseline = draft(); editor.showModal(); $('name').focus();
@@ -232,16 +242,18 @@ function closeEditor() {
 form.onsubmit = async event => {
   event.preventDefault(); if (busy) return;
   $('name').setCustomValidity(!$('name').value.trim() || [...$('name').value.trim()].length > 255 ? 'Enter a name from 1 to 255 characters.' : '');
-  $('amount').setCustomValidity(Number($('amount').value) > 0 ? '' : 'Amount must be greater than zero.');
+  $('amount').setCustomValidity(Money.inputError($('amount')));
   if (!form.reportValidity()) return;
   const fields = Object.fromEntries(new FormData(form));
-  fields.name = fields.name.trim(); fields.amount = Number(fields.amount).toFixed(2);
+  fields.name = fields.name.trim();
+  if (fields.amount !== undefined) fields.amount = Money.unchanged($('amount')) ? $('amount').dataset.moneyOriginal : Money.parse(fields.amount);
   if (fields.customIntervalDays) fields.customIntervalDays = Number(fields.customIntervalDays);
   if (editing) for (const key of Object.keys(fields)) {
-    const original = key === 'dueDate' ? editing.startDate || editing.dueDate : key === 'amount' ? Number(editing.amount).toFixed(2) : editing[key];
+    const original = key === 'dueDate' ? editing.startDate || editing.dueDate : key === 'amount' ? $('amount').dataset.moneyOriginal : editing[key];
     if (fields[key] === original) delete fields[key];
   }
   if (!Object.keys(fields).length) { editor.close(); return; }
+  fields.inputCurrency = Money.currency;
   busy = true; editor.querySelectorAll('button,input,select').forEach(control => control.disabled = true);
   try {
     await request(editing ? '?id=' + editing.id : '',editing ? 'PATCH' : 'POST',fields);
@@ -249,7 +261,7 @@ form.onsubmit = async event => {
   } catch (error) { $('form-error').textContent = error.message; $('form-error').hidden = false; }
   finally { busy = false; editor.querySelectorAll('button,input,select').forEach(control => control.disabled = false); scheduleFields(); }
 };
-for (const id of ['name','amount']) $(id).oninput = () => $(id).setCustomValidity('');
+$('name').oninput = () => $('name').setCustomValidity('');
 $('recurrence').onchange = scheduleFields;
 $('add-bill').onclick = () => openEditor(); $('retry').onclick = load;
 document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => { view = button.dataset.view; document.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed',item === button)); render(); });

@@ -14,7 +14,7 @@
  * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
  * the page so the overview totals and list stay correct.
  *
- * All money is handled in integer cents so no float rounding creeps in.
+ * Converted decimals use shared formatters; recommendations use scaled BigInt.
  */
 
 declare(strict_types=1);
@@ -37,14 +37,8 @@ function e(?string $v): string
     return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 }
 
-/** Integer cents to "$1,234.56". */
-function money(int $cents): string
-{
-    return ($cents < 0 ? '-$' : '$') . number_format(abs($cents) / 100, 2);
-}
-
 $goals          = [];
-$savedThisMonth = 0;
+$savedThisMonth = '0';
 $username       = 'there';
 $error          = null;
 
@@ -55,6 +49,8 @@ try {
     $stmt->execute([$userId]);
     $username = (string) ($stmt->fetchColumn() ?: 'there');
 
+    $moneyContext = money_context($pdo, $userId);
+    $currency = $moneyContext['currency'];
     foreach (goals_fetch_all($pdo, $userId) as $g) {
         $goals[] = [
             'id'           => $g['id'],
@@ -64,9 +60,16 @@ try {
             'saved'        => goals_cents(money_convert($pdo, $g['savedAmount'], $g['currency'], 'USD')),
             'target'       => goals_cents(money_convert($pdo, $g['targetAmount'], $g['currency'], 'USD')),
             'completed_on' => $g['completedOn'],
+            'displaySavedAmount' => $g['displaySavedAmount'],
+            'displayTargetAmount' => $g['displayTargetAmount'],
         ];
     }
-    $savedThisMonth = goals_saved_this_month($pdo, $userId);
+    $month = new DateTimeImmutable('first day of this month', new DateTimeZone('America/New_York'));
+    $sum = money_sql_sum('c.amount', 'c.currency', $currency);
+    $stmt = $pdo->prepare("SELECT {$sum} FROM goal_contributions c JOIN goals g ON g.id = c.goal_id
+        WHERE g.user_id = ? AND c.contributed_on >= ? AND c.contributed_on < ?");
+    $stmt->execute([$userId, $month->format('Y-m-d'), $month->modify('+1 month')->format('Y-m-d')]);
+    $savedThisMonth = (string) $stmt->fetchColumn();
 } catch (Throwable $err) {
     // Never echo the driver message: it carries the database name and user.
     $error = 'Could not load your goals right now.';
@@ -304,15 +307,15 @@ function pct(int $saved, int $target): int
           <div class="tile" id="total-saved">
             <div class="lbl">Total Saved Towards Goals</div>
             <div class="big">
-              <span id="total-saved-amount"><?= e(money($totalSaved)) ?></span>
-              <span class="of">of <span id="total-target-amount"><?= e(money($totalTarget)) ?></span></span>
+              <span id="total-saved-amount" data-money-sum="<?= e(json_encode(array_column($goals, 'displaySavedAmount'))) ?>">—</span>
+              <span class="of">of <span id="total-target-amount" data-money-sum="<?= e(json_encode(array_column($goals, 'displayTargetAmount'))) ?>">—</span></span>
             </div>
             <div class="sub"><?= pct($totalSaved, $totalTarget) ?>% of all goal targets</div>
           </div>
 
           <div class="tile" id="saved-this-month">
             <div class="lbl">Saved This Month</div>
-            <div class="big"><?= e(money($savedThisMonth)) ?></div>
+            <div class="big"><?= isset($currency) ? e(money_format($savedThisMonth, $currency)) : '—' ?></div>
             <div class="sub"><?= e(strtoupper(date('F Y'))) ?></div>
           </div>
 
@@ -346,7 +349,7 @@ function pct(int $saved, int $target): int
               <div class="goal-main">
                 <div class="goal-line">
                   <span class="goal-name"><?= e($g['name']) ?></span>
-                  <span class="goal-amt"><?= e(money($g['saved'])) ?> <span class="of">of <?= e(money($g['target'])) ?></span></span>
+                  <span class="goal-amt"><?= e(money_format($g['displaySavedAmount'], $currency)) ?> <span class="of">of <?= e(money_format($g['displayTargetAmount'], $currency)) ?></span></span>
                 </div>
                 <div class="bar" role="progressbar" aria-label="<?= e($g['name']) ?> progress"
                      aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $p ?>">
@@ -384,12 +387,12 @@ function pct(int $saved, int $target): int
           <p class="hint">Letters, numbers and spaces only.</p>
         </div>
         <div class="field">
-          <label for="goal-amount">Goal amount</label>
-          <input type="text" id="goal-amount" inputmode="decimal" placeholder="$ 0.00" autocomplete="off">
+          <label for="goal-amount">Goal amount (<span data-currency-label></span>)</label>
+          <input type="text" id="goal-amount" data-money-input required autocomplete="off">
         </div>
         <div class="field">
-          <label for="goal-start">Starting amount <small>Optional</small></label>
-          <input type="text" id="goal-start" inputmode="decimal" placeholder="$ 0.00" autocomplete="off">
+          <label for="goal-start">Starting amount (<span data-currency-label></span>) <small>Optional</small></label>
+          <input type="text" id="goal-start" data-money-input data-money-zero="true" autocomplete="off">
           <p class="hint">Already saved toward this goal.</p>
         </div>
         <div class="field">
@@ -398,8 +401,8 @@ function pct(int $saved, int $target): int
           <p class="hint">A date over a year away makes it a long term goal.</p>
         </div>
         <div class="field">
-          <label for="goal-monthly">Monthly contribution <small>Optional</small></label>
-          <input type="text" id="goal-monthly" inputmode="decimal" placeholder="Use recommended amount" autocomplete="off">
+          <label for="goal-monthly">Monthly contribution (<span data-currency-label></span>) <small>Optional</small></label>
+          <input type="text" id="goal-monthly" data-money-input autocomplete="off">
           <p class="hint">Only used for the plan preview.</p>
         </div>
       </div>
@@ -433,7 +436,9 @@ function pct(int $saved, int $target): int
   </div>
 </div>
 
-<script>
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module">
+import * as Money from './frontend/money.js';
 // Edit Goal pop-up. Each goal's overflow (three dots) button opens the pop-up
 // for that goal. "Change Term" flips Short Term / Long Term inside the pop-up.
 // "Okay" saves it with PATCH api/goals.php and, once that succeeds, updates the
@@ -543,55 +548,47 @@ function pct(int $saved, int $target): int
   var planText  = document.getElementById('plan-text');
   var inputs = [nameIn, amtIn, startIn, dateIn, monthIn];
 
-  // "$1,200.50" or "1200.5" to a plain "1200.50" string, or null if not a valid amount.
-  function cleanMoney(v) {
-    v = v.replace(/[$,\s]/g, '');
-    if (!/^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(v)) { return null; }
-    return v;
-  }
-  function dollars(n) {
-    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
   function todayStr() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   function renderPlan() {
-    var target = cleanMoney(amtIn.value);
-    var start = startIn.value.trim() === '' ? '0' : cleanMoney(startIn.value);
-    if (target === null || start === null || parseFloat(target) <= 0) {
+    var target = Money.parse(amtIn.value);
+    var start = startIn.value.trim() === '' ? '0' : Money.parse(startIn.value, true);
+    if (target === null || start === null || Money.units(target) <= 0n) {
       planTitle.textContent = "Let's make a plan";
       planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
       return;
     }
-    var remaining = parseFloat(target) - parseFloat(start);
-    if (remaining <= 0) {
+    var remaining = Money.units(target) - Money.units(start);
+    if (remaining <= 0n) {
       planTitle.textContent = 'Already there';
       planText.textContent = 'Your starting amount covers this goal, so it will be marked completed.';
       return;
     }
-    var monthly = cleanMoney(monthIn.value);
-    if (monthly !== null && parseFloat(monthly) > 0) {
-      var months = Math.ceil(remaining / parseFloat(monthly));
+    var monthly = Money.parse(monthIn.value);
+    if (monthly !== null) {
+      var contribution = Money.units(monthly);
+      var months = Number((remaining + contribution - 1n) / contribution);
       planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
-      planText.textContent = 'Saving ' + dollars(parseFloat(monthly)) + ' a month, you would reach ' + dollars(parseFloat(target)) + '.';
+      planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
       return;
     }
     if (dateIn.value && dateIn.value > todayStr()) {
       var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
       var m = Math.max(1, Math.ceil(days / 30.44));
-      planTitle.textContent = dollars(Math.ceil(remaining / m * 100) / 100) + ' a month';
-      planText.textContent = 'Recommended to save ' + dollars(remaining) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+      planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
+      planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
       return;
     }
-    planTitle.textContent = dollars(remaining) + ' left to save';
+    planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
     planText.textContent = 'Add a target date to see a recommended monthly contribution.';
   }
 
   function open() {
     form.reset();
-    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
     errEl.hidden = true;
     dateIn.min = todayStr();
     renderPlan();
@@ -623,6 +620,7 @@ function pct(int $saved, int $target): int
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (submit.disabled) return;
     inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
     errEl.hidden = true;
 
@@ -630,19 +628,21 @@ function pct(int $saved, int $target): int
     if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
       return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
     }
-    var target = cleanMoney(amtIn.value);
-    if (target === null || parseFloat(target) <= 0) {
-      return fail(amtIn, 'Enter a goal amount above $0.');
+    var target = Money.parse(amtIn.value);
+    if (target === null || Money.units(target) <= 0n) {
+      return fail(amtIn, Money.inputError(amtIn));
     }
-    var start = startIn.value.trim() === '' ? '0' : cleanMoney(startIn.value);
-    if (start === null || parseFloat(start) > parseFloat(target)) {
-      return fail(startIn, 'Starting amount cannot be more than the goal amount.');
+    var start = startIn.value.trim() === '' ? '0' : Money.parse(startIn.value, true);
+    if (start === null || Money.units(start) > Money.units(target)) {
+      return fail(startIn, start === null ? Money.inputError(startIn) : 'Starting amount cannot be more than the goal amount.');
     }
     if (dateIn.value && dateIn.value <= todayStr()) {
       return fail(dateIn, 'Pick a date in the future.');
     }
 
-    var body = { name: name, targetAmount: target, startingAmount: start };
+    if (monthIn.value.trim() && Money.parse(monthIn.value) === null) return fail(monthIn, Money.inputError(monthIn));
+    if (!form.reportValidity()) return;
+    var body = { name: name, targetAmount: target, startingAmount: start, inputCurrency: Money.currency };
     if (dateIn.value) { body.targetDate = dateIn.value; }
 
     submit.disabled = true;
@@ -659,7 +659,9 @@ function pct(int $saved, int $target): int
       .catch(function (status) {
         errEl.textContent = status === 401
           ? 'Your session expired. Please log in again.'
-          : status === 400
+          : status === 409
+            ? 'Currency changed. Reload the form and try again.'
+            : status === 400
             ? 'Some of those details are not valid. Please check them and try again.'
             : 'Could not create the goal. Please try again.';
         errEl.hidden = false;
