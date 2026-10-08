@@ -1,14 +1,10 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Slushie Seed Runner (db/seed-all.php)
- * Self-contained seed script that sets up schema and seeds all accounts and fixtures:
- * - overviewdev, edgesdev, emptydev, budgetdev, budgetdev2 (db/seed.sql)
- * - goalterm1, goalterm1u (db/seed-goals.sql)
- * - test5@slushie.com, other5@slushie.com, empty5@slushie.com (db/seed-subscriptions.sql)
- * - bob (condensed inline bob fixtures)
- */
+if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
+    http_response_code(403);
+    exit('Access denied.');
+}
 
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
@@ -25,8 +21,26 @@ function run_sql_file(PDO $pdo, string $filePath): void
     $pdo->exec($sql);
 }
 
-function seed_remove_subscriptions(PDO $pdo): void
+function seed_database_pool(PDO $pdo): void
 {
+    // 1. Overview and Budget test fixtures (overviewdev, edgesdev, emptydev, budgetdev, budgetdev2)
+    run_sql_file($pdo, __DIR__ . '/seed.sql');
+
+    // 2. Goals test fixtures (goalterm1, goalterm1u)
+    run_sql_file($pdo, __DIR__ . '/seed-goals.sql');
+
+    // 3. Bills test fixtures (securedev)
+    // Ensure securedev exists before running seed-bills.sql
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['securedev']);
+    $secureId = $stmt->fetchColumn();
+    if (!$secureId) {
+        $hash = password_hash('Slushie2026!', PASSWORD_BCRYPT);
+        $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)')->execute(['securedev', $hash]);
+    }
+    run_sql_file($pdo, __DIR__ . '/seed-bills.sql');
+
+    // 4. Subscriptions fixtures & bob/other5 fixtures
     subscriptions_ensure_table($pdo);
 
     // Ensure users table exists
@@ -39,7 +53,10 @@ function seed_remove_subscriptions(PDO $pdo): void
         ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
 
-    // 1. Ensure user other5@slushie.com exists with password 'OtherTeamSlushie!'
+    // 4a. test5@slushie.com, other5@slushie.com, empty5@slushie.com
+    run_sql_file($pdo, __DIR__ . '/seed-subscriptions.sql');
+
+    // 4b. Ensure user other5@slushie.com exists with password 'OtherTeamSlushie!' and Hulu subscription
     $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
     $stmt->execute(['other5@slushie.com']);
     $otherId = $stmt->fetchColumn();
@@ -55,11 +72,19 @@ function seed_remove_subscriptions(PDO $pdo): void
         $stmt->execute([$otherHash, $otherId]);
     }
 
-    // Clean existing subscriptions for other5
     $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
     $stmt->execute([$otherId]);
 
-    // 2. Ensure user bob exists with password 'secretpassword'
+    // Insert User 2 (other5@slushie.com) subscription: Hulu (id: 1)
+    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = 1');
+    $stmt->execute();
+    $stmt = $pdo->prepare(
+        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
+        'VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    $stmt->execute([1, $otherId, 'Hulu', 7.99, 'Monthly', '2026-05-12']);
+
+    // 4c. Ensure user bob exists with password 'secretpassword' and subscriptions
     $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
     $stmt->execute(['bob']);
     $bobId = $stmt->fetchColumn();
@@ -75,34 +100,28 @@ function seed_remove_subscriptions(PDO $pdo): void
         $stmt->execute([$bobHash, $bobId]);
     }
 
-    // Clean existing subscriptions for bob
+    // Clean existing subscriptions for bob and delete conflicting IDs 2, 3, 4, 5
     $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
     $stmt->execute([$bobId]);
-
-    // Delete any conflicting subscriptions with IDs 1 to 5
-    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id IN (1, 2, 3, 4, 5)');
+    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id IN (2, 3, 4, 5)');
     $stmt->execute();
 
-    // Insert User 2 (other5@slushie.com) subscription: Hulu (id: 1)
-    $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
-        'VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    $stmt->execute([1, $otherId, 'Hulu', 7.99, 'Monthly', '2026-05-12']);
-
-    // Insert User 1 (bob) subscriptions: Gym (id: 4), Spotify (id: 2), Amazon Prime (id: 3), Netflix (id: 5)
+    // Insert bob's subscriptions
     $bobSubs = [
         [4, 'Gym', 25.00, 'weekly', '2026-09-01'],
         [2, 'Spotify', 9.99, 'monthly', '2026-01-12'],
         [3, 'Amazon Prime', 139.00, 'yearly', '2025-10-12'],
         [5, 'Netflix', 15.99, 'monthly', '2026-06-12'],
     ];
-
+    $stmt = $pdo->prepare(
+        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
+        'VALUES (?, ?, ?, ?, ?, ?)'
+    );
     foreach ($bobSubs as [$id, $name, $cost, $freq, $start]) {
         $stmt->execute([$id, $bobId, $name, $cost, $freq, $start]);
     }
 
-    // 3. Ensure test5@slushie.com subscriptions remain intact with IDs 11, 12, 13
+    // 4d. Ensure test5@slushie.com subscriptions remain intact with IDs 11, 12, 13
     $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
     $stmt->execute(['test5@slushie.com']);
     $test5Id = $stmt->fetchColumn();
@@ -124,44 +143,4 @@ function seed_remove_subscriptions(PDO $pdo): void
             $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
         }
     }
-}
-
-function seed_bob_inline(PDO $pdo): void
-{
-    seed_remove_subscriptions($pdo);
-}
-
-header('Content-Type: text/plain; charset=utf-8');
-
-try {
-    $pdo = db();
-    echo "=== SLUSHIE SEED RUNNER ===\n\n";
-
-    echo "1. Applying db/schema.sql...\n";
-    run_sql_file($pdo, __DIR__ . '/schema.sql');
-    echo "   -> Schema updated successfully.\n\n";
-
-    echo "2. Applying db/seed.sql (overviewdev, edgesdev, emptydev, budgetdev)...\n";
-    run_sql_file($pdo, __DIR__ . '/seed.sql');
-    echo "   -> Overview and Budget fixtures seeded.\n\n";
-
-    echo "3. Applying db/seed-goals.sql (goalterm1, goalterm1u)...\n";
-    run_sql_file($pdo, __DIR__ . '/seed-goals.sql');
-    echo "   -> Goals fixtures seeded.\n\n";
-
-    echo "4. Applying db/seed-subscriptions.sql (test5, other5, empty5)...\n";
-    run_sql_file($pdo, __DIR__ . '/seed-subscriptions.sql');
-    echo "   -> Subscriptions fixtures seeded (with start_date).\n\n";
-
-    echo "5. Seeding bob and subscriptions fixtures...\n";
-    seed_remove_subscriptions($pdo);
-    echo "   -> Subscriptions fixtures seeded successfully.\n\n";
-
-    echo "====================================================\n";
-    echo "ALL SEEDS COMPLETED SUCCESSFULLY!\n";
-    echo "====================================================\n";
-
-} catch (Throwable $e) {
-    http_response_code(500);
-    echo "Error running seeds: " . $e->getMessage() . "\n";
 }

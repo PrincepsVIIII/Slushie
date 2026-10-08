@@ -150,7 +150,7 @@ define('DB_PASS', 'testpass');
     seed_database()
 
 def seed_database():
-    seed_cmd = ["php", str(REPO_DIR / "db" / "seed-all.php")]
+    seed_cmd = ["php", str(REPO_DIR / "db" / "db-seed.php")]
     subprocess.run(seed_cmd, check=True, cwd=str(REPO_DIR))
 
 def teardown_test_db(php_proc):
