@@ -151,3 +151,6 @@ db/schema.sql                   Database schema, including bills and goals
 db/seed-goals.sql               Test accounts goalterm1 and goalterm1u (password tester) with sample goals
 goals.php                       Goals page (overview, goals list, edit goal pop-up)
 ~~~
+
+
+Currency foundation and migration instructions are documented in [docs/currency-backend.md](docs/currency-backend.md). Existing databases need `php db/migrate-currency.php` before currency-aware seeds or endpoints are used.

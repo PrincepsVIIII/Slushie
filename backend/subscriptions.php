@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/currency-schema.php';
 
 // Handles subscription backend
 
@@ -14,6 +15,7 @@ function subscriptions_ensure_table(PDO $connection): void
         'user_id INT NOT NULL, ' .
         'name VARCHAR(255) NOT NULL, ' .
         'amount DECIMAL(10, 2) NOT NULL, ' .
+        "currency VARCHAR(8) NOT NULL DEFAULT 'USD', " .
         'billing_period VARCHAR(50) NOT NULL, ' .
         'start_date DATE NULL, ' .
         'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ' .
@@ -21,6 +23,7 @@ function subscriptions_ensure_table(PDO $connection): void
         'CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE' .
         ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+    currency_ensure_column($connection, 'subscriptions');
 
     try {
         $stmt = $connection->query("SHOW COLUMNS FROM subscriptions LIKE 'start_date'");

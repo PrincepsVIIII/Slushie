@@ -14,13 +14,13 @@ SET @m0 = DATE_FORMAT(CURDATE(), '%Y-%m-01');
 
 DELETE FROM users WHERE username IN ('goalterm1', 'goalterm1u');
 
-INSERT INTO users (username, password) VALUES
-  ('goalterm1',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi'),
-  ('goalterm1u', '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi');
+INSERT INTO users (username, password, currency) VALUES
+  ('goalterm1',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi', 'USD'),
+  ('goalterm1u', '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi', 'USD');
 
 -- Both accounts get the same five goals.
-INSERT INTO goals (user_id, name, term, target_amount, completed_on)
-SELECT u.id, g.name, g.term, g.target_amount, g.completed_on
+INSERT INTO goals (user_id, name, term, target_amount, completed_on, currency)
+SELECT u.id, g.name, g.term, g.target_amount, g.completed_on, 'USD'
 FROM users u
 JOIN (
   SELECT 'Japan Trip'       AS name, 'short' AS term, 2000.00 AS target_amount, NULL AS completed_on
@@ -33,8 +33,8 @@ WHERE u.username IN ('goalterm1', 'goalterm1u');
 
 -- Saved so far: Japan Trip 1,200 / Emergency Fund 3,400 / New Laptop 450 /
 -- Car Down Payment 2,500 / Concert Tickets 180. Saved this month: 350.
-INSERT INTO goal_contributions (goal_id, amount, contributed_on)
-SELECT g.id, c.amount, c.contributed_on
+INSERT INTO goal_contributions (goal_id, amount, contributed_on, currency)
+SELECT g.id, c.amount, c.contributed_on, 'USD'
 FROM goals g
 JOIN users u ON u.id = g.user_id
 JOIN (

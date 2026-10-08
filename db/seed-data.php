@@ -8,6 +8,7 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
+require_once __DIR__ . '/../backend/auth/schema.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
 {
@@ -36,22 +37,15 @@ function seed_database_pool(PDO $pdo): void
     $secureId = $stmt->fetchColumn();
     if (!$secureId) {
         $hash = password_hash('Slushie2026!', PASSWORD_BCRYPT);
-        $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)')->execute(['securedev', $hash]);
+        $pdo->prepare('INSERT INTO users (username, password, currency) VALUES (?, ?, \'USD\')')->execute(['securedev', $hash]);
     }
     run_sql_file($pdo, __DIR__ . '/seed-bills.sql');
 
     // 4. Subscriptions fixtures & bob/other5 fixtures
     subscriptions_ensure_table($pdo);
 
-    // Ensure users table exists
-    $pdo->exec(
-        'CREATE TABLE IF NOT EXISTS users (' .
-        'id INT AUTO_INCREMENT PRIMARY KEY, ' .
-        'username VARCHAR(255) NOT NULL UNIQUE, ' .
-        'password VARCHAR(255) NOT NULL, ' .
-        'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP' .
-        ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-    );
+    // Reuse the authoritative users definition.
+    auth_ensure_users_table($pdo);
 
     // 4a. test5@slushie.com, other5@slushie.com, empty5@slushie.com
     run_sql_file($pdo, __DIR__ . '/seed-subscriptions.sql');
@@ -63,12 +57,12 @@ function seed_database_pool(PDO $pdo): void
 
     $otherHash = password_hash('OtherTeamSlushie!', PASSWORD_BCRYPT);
     if (!$otherId) {
-        $stmt = $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)');
+        $stmt = $pdo->prepare('INSERT INTO users (username, password, currency) VALUES (?, ?, \'USD\')');
         $stmt->execute(['other5@slushie.com', $otherHash]);
         $otherId = (int) $pdo->lastInsertId();
     } else {
         $otherId = (int) $otherId;
-        $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id = ?');
+        $stmt = $pdo->prepare('UPDATE users SET password = ?, currency = \'USD\' WHERE id = ?');
         $stmt->execute([$otherHash, $otherId]);
     }
 
@@ -79,8 +73,8 @@ function seed_database_pool(PDO $pdo): void
     $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = 1');
     $stmt->execute();
     $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
-        'VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+        "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
     );
     $stmt->execute([1, $otherId, 'Hulu', 7.99, 'Monthly', '2026-05-12']);
 
@@ -91,12 +85,12 @@ function seed_database_pool(PDO $pdo): void
 
     $bobHash = password_hash('secretpassword', PASSWORD_BCRYPT);
     if (!$bobId) {
-        $stmt = $pdo->prepare('INSERT INTO users (username, password) VALUES (?, ?)');
+        $stmt = $pdo->prepare('INSERT INTO users (username, password, currency) VALUES (?, ?, \'USD\')');
         $stmt->execute(['bob', $bobHash]);
         $bobId = (int) $pdo->lastInsertId();
     } else {
         $bobId = (int) $bobId;
-        $stmt = $pdo->prepare('UPDATE users SET password = ? WHERE id = ?');
+        $stmt = $pdo->prepare('UPDATE users SET password = ?, currency = \'USD\' WHERE id = ?');
         $stmt->execute([$bobHash, $bobId]);
     }
 
@@ -114,8 +108,8 @@ function seed_database_pool(PDO $pdo): void
         [5, 'Netflix', 15.99, 'monthly', '2026-06-12'],
     ];
     $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
-        'VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+        "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
     );
     foreach ($bobSubs as [$id, $name, $cost, $freq, $start]) {
         $stmt->execute([$id, $bobId, $name, $cost, $freq, $start]);
@@ -137,8 +131,8 @@ function seed_database_pool(PDO $pdo): void
         ];
         foreach ($test5Subs as [$id, $name, $cost, $freq, $start]) {
             $stmt = $pdo->prepare(
-                'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date) ' .
-                'VALUES (?, ?, ?, ?, ?, ?)'
+                'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+                "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
             );
             $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
         }
