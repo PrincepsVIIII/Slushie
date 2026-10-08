@@ -116,6 +116,8 @@ try {
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.2;text-align:center}
   .btn:hover{filter:brightness(1.12)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.danger{color:var(--accent);border-color:var(--border)}
+  .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
@@ -346,6 +348,7 @@ try {
         </div>
         <div class="details-actions">
           <button type="button" class="btn primary sm" id="btn-modify-subscription">Modify</button>
+          <button type="button" class="btn sm danger" id="btn-delete-subscription" aria-label="Remove subscription">Remove</button>
         </div>
       </section>
     </div>
@@ -425,6 +428,19 @@ try {
   </div>
 </div>
 
+<!-- ==================== REMOVE SUBSCRIPTION CONFIRMATION MODAL ==================== -->
+<div class="modal" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
+  <div class="modal-box">
+    <h2 id="delete-modal-title">Remove Subscription</h2>
+    <p class="modal-sub" id="delete-modal-message">Are you sure you want to remove this subscription?</p>
+    <div class="modal-error" id="delete-error" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="btn-cancel-delete">Cancel</button>
+      <button type="button" class="btn danger" id="btn-confirm-delete">Confirm</button>
+    </div>
+  </div>
+</div>
+
 <!-- Raw Initial Data Embed -->
 <script id="initial-subscriptions-data" type="application/json">
 <?= json_encode($subscriptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>
@@ -437,6 +453,7 @@ try {
   // State
   var subscriptionsList = [];
   var currentSelectedSub = null;
+  var currentUsername = <?= json_encode($username) ?>;
 
   try {
     var rawData = document.getElementById('initial-subscriptions-data');
@@ -478,6 +495,14 @@ try {
   var modifyError = document.getElementById('modify-error');
   var btnCancelModify = document.getElementById('btn-cancel-modify');
 
+  // Delete Modal
+  var deleteModal = document.getElementById('delete-modal');
+  var deleteModalMessage = document.getElementById('delete-modal-message');
+  var deleteError = document.getElementById('delete-error');
+  var btnDelete = document.getElementById('btn-delete-subscription');
+  var btnCancelDelete = document.getElementById('btn-cancel-delete');
+  var btnConfirmDelete = document.getElementById('btn-confirm-delete');
+
   // Navigation menu toggle for mobile
   var menuToggle = document.getElementById('menu-toggle');
   var sidebar = document.getElementById('sidebar');
@@ -511,6 +536,27 @@ try {
   }
 
   function renderTable() {
+    var emptyState = document.getElementById('empty-state');
+    var tableWrap = document.querySelector('.table-wrap');
+
+    if (subscriptionsList.length === 0) {
+      if (tableWrap) tableWrap.hidden = true;
+      if (emptyState) {
+        emptyState.hidden = false;
+      } else if (listSection) {
+        emptyState = document.createElement('div');
+        emptyState.className = 'empty';
+        emptyState.id = 'empty-state';
+        emptyState.textContent = 'You have no subscriptions yet.';
+        listSection.appendChild(emptyState);
+      }
+      if (tbody) tbody.innerHTML = '';
+      return;
+    }
+
+    if (tableWrap) tableWrap.hidden = false;
+    if (emptyState) emptyState.hidden = true;
+
     if (!tbody) return;
     tbody.innerHTML = '';
     subscriptionsList.forEach(function (s) {
@@ -797,15 +843,81 @@ try {
     });
   }
 
+  // Remove Subscription Handlers
+  if (btnDelete) {
+    btnDelete.addEventListener('click', function () {
+      if (!currentSelectedSub) return;
+      if (deleteError) deleteError.hidden = true;
+      if (deleteModalMessage) {
+        deleteModalMessage.textContent = 'Are you sure you want to remove "' + (currentSelectedSub.name || 'this subscription') + '"?';
+      }
+      if (deleteModal) {
+        deleteModal.hidden = false;
+        if (btnConfirmDelete) btnConfirmDelete.focus();
+      }
+    });
+  }
+
+  if (btnCancelDelete) {
+    btnCancelDelete.addEventListener('click', function () {
+      if (deleteModal) deleteModal.hidden = true;
+    });
+  }
+
+  if (btnConfirmDelete) {
+    btnConfirmDelete.addEventListener('click', function () {
+      if (!currentSelectedSub) return;
+      if (deleteError) deleteError.hidden = true;
+      btnConfirmDelete.disabled = true;
+
+      var subId = currentSelectedSub.id;
+      var cleanUser = currentUsername ? currentUsername.trim() : '';
+      var url = cleanUser ? ('api/' + cleanUser + '/subscriptions/' + encodeURIComponent(subId)) : ('api/subscriptions.php?id=' + encodeURIComponent(subId));
+
+      fetch(url, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'Accept': 'application/json'
+        }
+      })
+        .then(function (res) {
+          if (!res.ok) {
+            return res.json().then(function (err) {
+              throw new Error(err.error || 'Failed to remove subscription');
+            });
+          }
+          return res.json();
+        })
+        .then(function () {
+          if (deleteModal) deleteModal.hidden = true;
+          currentSelectedSub = null;
+          hideDetails();
+          return refreshSubscriptions();
+        })
+        .catch(function (err) {
+          if (deleteError) {
+            deleteError.textContent = err.message || 'Error removing subscription.';
+            deleteError.hidden = false;
+          }
+        })
+        .then(function () {
+          btnConfirmDelete.disabled = false;
+        });
+    });
+  }
+
   // Dismiss modals on outside click or Escape
   window.addEventListener('click', function (e) {
     if (e.target === addModal) addModal.hidden = true;
     if (e.target === modifyModal) modifyModal.hidden = true;
+    if (deleteModal && e.target === deleteModal) deleteModal.hidden = true;
   });
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
       if (!addModal.hidden) addModal.hidden = true;
       if (!modifyModal.hidden) modifyModal.hidden = true;
+      if (deleteModal && !deleteModal.hidden) deleteModal.hidden = true;
     }
   });
 
