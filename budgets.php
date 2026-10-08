@@ -27,6 +27,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/budget_alerts.php';
 
 // A budget is "low on funds" once spending reaches this percent of it. Kept in
 // one place because both the status label and (implicitly) the bar colour read
@@ -472,6 +473,10 @@ $monthLbl = strtoupper(date('F Y'));
   .status.low{color:var(--warn);background:var(--accent-tint);border-color:transparent}
   .exp .act{display:flex;gap:7px;justify-content:flex-end}
 
+  /* Budget alert (card #226, backend). Minimal, readable text that sits with
+     its row and spans the full width; the frontend card styles it properly. */
+  .budget-alert{grid-column:1 / -1;margin-top:8px;font-size:13px;line-height:1.4}
+
   .empty{color:var(--muted);padding:22px 2px;text-align:center}
 
   /* ---------------- forms ---------------- */
@@ -668,6 +673,13 @@ $monthLbl = strtoupper(date('F Y'));
               <div>
                 <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
               </div>
+              <?php if (!$edit):
+                    $alert = budget_alert((string) $b['category'], $sc, $bc);
+                    if ($alert !== null):
+                      $alertMod = $alert['level'] === 'warning' ? 'warning' : 'heads-up';
+              ?>
+                <div class="budget-alert budget-alert--<?= $alertMod ?>" role="status" data-level="<?= e($alert['level']) ?>"><?= e($alert['message']) ?></div>
+              <?php endif; endif; ?>
               <?php if ($edit): ?>
                 <div class="act">
                   <?php if ($modifyId !== (int) $b['id']): ?>
