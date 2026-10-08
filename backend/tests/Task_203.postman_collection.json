@@ -1,0 +1,235 @@
+{
+  "info": {
+    "_postman_id": "b2f3c1a7-2d44-4e8b-9a0c-203203203203",
+    "name": "Task 203",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "a - Login as bob",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"login redirects (session established)\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([302, 303]);",
+              "});",
+              "pm.test(\"redirect goes to overview, not login\", function () {",
+              "    var loc = pm.response.headers.get(\"Location\") || \"\";",
+              "    pm.expect(loc).to.include(\"overview.php\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "username", "value": "bob" },
+            { "key": "password", "value": "secretpassword" }
+          ]
+        },
+        "url": {
+          "raw": "{{base}}/api/login.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "login.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "b - search=amazon (one item)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "var data = pm.response.json();",
+              "pm.test(\"exactly one result\", function () {",
+              "    pm.expect(data).to.be.an(\"array\").with.lengthOf(1);",
+              "});",
+              "pm.test(\"it is amazon for 42.13\", function () {",
+              "    pm.expect(data[0].merchant).to.eql(\"amazon\");",
+              "    pm.expect(data[0].amount).to.eql(\"42.13\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/transaction_search.php?search=amazon",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "transaction_search.php" ],
+          "query": [ { "key": "search", "value": "amazon" } ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "c - search=banana (empty)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"empty array\", function () {",
+              "    pm.expect(pm.response.json()).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/transaction_search.php?search=banana",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "transaction_search.php" ],
+          "query": [ { "key": "search", "value": "banana" } ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "d - search=50 (nike and apple, not amazon)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "var data = pm.response.json();",
+              "var merchants = data.map(function (r) { return r.merchant; });",
+              "pm.test(\"exactly two results\", function () {",
+              "    pm.expect(data).to.have.lengthOf(2);",
+              "});",
+              "pm.test(\"nike and apple present, amazon absent\", function () {",
+              "    pm.expect(merchants).to.include(\"nike\");",
+              "    pm.expect(merchants).to.include(\"apple\");",
+              "    pm.expect(merchants).to.not.include(\"amazon\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/transaction_search.php?search=50",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "transaction_search.php" ],
+          "query": [ { "key": "search", "value": "50" } ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "e - search=42 (one item amazon)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "var data = pm.response.json();",
+              "pm.test(\"exactly one result, amazon\", function () {",
+              "    pm.expect(data).to.have.lengthOf(1);",
+              "    pm.expect(data[0].merchant).to.eql(\"amazon\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/transaction_search.php?search=42",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "transaction_search.php" ],
+          "query": [ { "key": "search", "value": "42" } ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "f - Not logged in (401)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Drop bob's session so this request is anonymous.",
+              "var jar = pm.cookies.jar();",
+              "jar.clear(\"https://aptitude.cse.buffalo.edu\", function () {});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"error is Not logged in.\", function () {",
+              "    pm.expect(pm.response.json().error).to.eql(\"Not logged in.\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/transaction_search.php?search=amazon",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "transaction_search.php" ],
+          "query": [ { "key": "search", "value": "amazon" } ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q"
+    }
+  ]
+}
