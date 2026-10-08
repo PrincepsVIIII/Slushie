@@ -14,6 +14,10 @@
  * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
  * the page so the overview totals and list stay correct.
  *
+ * The Edit Goal pop-up also has a Delete button. It opens a confirmation prompt;
+ * Confirm sends DELETE api/goals.php?id=<goal id> and, once that succeeds,
+ * removes the goal from the list without a page reload.
+ *
  * All money is handled in integer cents so no float rounding creeps in.
  */
 
@@ -188,6 +192,7 @@ function pct(int $saved, int $target): int
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .empty{color:var(--muted);font-size:13px}
+  .empty[hidden]{display:none}
 
   /* Edit Goal pop-up */
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
@@ -204,6 +209,11 @@ function pct(int $saved, int $target): int
   .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
   .modal-error[hidden]{display:none}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
+  .modal-actions .spacer{margin-right:auto}
+  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
+  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn:disabled{opacity:.6;cursor:default}
+  .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
@@ -306,7 +316,7 @@ function pct(int $saved, int $target): int
               <span id="total-saved-amount"><?= e(money($totalSaved)) ?></span>
               <span class="of">of <span id="total-target-amount"><?= e(money($totalTarget)) ?></span></span>
             </div>
-            <div class="sub"><?= pct($totalSaved, $totalTarget) ?>% of all goal targets</div>
+            <div class="sub"><span id="total-saved-pct"><?= pct($totalSaved, $totalTarget) ?></span>% of all goal targets</div>
           </div>
 
           <div class="tile" id="saved-this-month">
@@ -333,15 +343,14 @@ function pct(int $saved, int $target): int
       <!-- ---------------- GOALS LIST ---------------- -->
       <section class="card" id="goals-list" aria-labelledby="goals-list-title">
         <div class="ch"><h2 id="goals-list-title">Your Goals</h2></div>
-        <?php if (!$error && count($goals) === 0): ?>
-          <p class="empty">No goals yet.</p>
-        <?php endif; ?>
+        <p class="empty" id="goals-empty"<?= (!$error && count($goals) === 0) ? '' : ' hidden' ?>>No goals yet.</p>
         <ul class="goal-list">
           <?php foreach ($goals as $g):
                 $p    = pct($g['saved'], $g['target']);
                 $term = $g['term'] === 'long' ? 'long' : 'short';
           ?>
-            <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>">
+            <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>"
+                data-saved="<?= (int) $g['saved'] ?>" data-target="<?= (int) $g['target'] ?>">
               <div class="goal-main">
                 <div class="goal-line">
                   <span class="goal-name"><?= e($g['name']) ?></span>
@@ -427,7 +436,22 @@ function pct(int $saved, int $target): int
     </div>
     <p class="modal-error" id="edit-goal-error" role="alert" hidden></p>
     <div class="modal-actions">
+      <button type="button" class="btn danger spacer" id="edit-goal-delete">Delete</button>
       <button type="button" class="btn primary" id="edit-goal-okay">Okay</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== DELETE GOAL CONFIRMATION ==================== -->
+<div class="modal" id="delete-goal-popup" role="alertdialog" aria-modal="true"
+     aria-labelledby="delete-goal-heading" aria-describedby="delete-goal-text" hidden>
+  <div class="modal-box">
+    <h2 id="delete-goal-heading">Delete goal?</h2>
+    <p class="confirm-text" id="delete-goal-text"></p>
+    <p class="modal-error" id="delete-goal-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="delete-goal-cancel">Cancel</button>
+      <button type="button" class="btn danger solid" id="delete-goal-confirm">Confirm</button>
     </div>
   </div>
 </div>
@@ -437,7 +461,7 @@ function pct(int $saved, int $target): int
 // for that goal. "Change Term" flips Short Term / Long Term inside the pop-up.
 // "Okay" saves it with PATCH api/goals.php and, once that succeeds, updates the
 // goal's tag and closes the pop-up. Escape or a click outside the box closes it
-// without saving.
+// without saving. "Delete" is handled by the Delete Goal block below.
 (function () {
   'use strict';
 
@@ -458,6 +482,7 @@ function pct(int $saved, int $target): int
 
   function open(li) {
     item = li;
+    popup._goalItem = li;
     pending = li.getAttribute('data-term');
     nameEl.textContent = li.querySelector('.goal-name').textContent;
     render();
@@ -520,6 +545,96 @@ function pct(int $saved, int $target): int
   popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+})();
+
+// Delete Goal. The Delete button in the Edit Goal pop-up opens a confirmation
+// prompt. Cancel closes it and keeps the goal. Confirm sends
+// DELETE api/goals.php?id=<id>; once that succeeds the goal is removed from the
+// list (no reload), the overview totals are updated, and the empty state shows
+// if it was the last goal.
+(function () {
+  'use strict';
+
+  var editPopup = document.getElementById('edit-goal-popup');
+  var popup     = document.getElementById('delete-goal-popup');
+  var textEl    = document.getElementById('delete-goal-text');
+  var errEl     = document.getElementById('delete-goal-error');
+  var cancel    = document.getElementById('delete-goal-cancel');
+  var confirmBtn = document.getElementById('delete-goal-confirm');
+  var openBtn   = document.getElementById('edit-goal-delete');
+  var list      = document.querySelector('#goals-list .goal-list');
+  var emptyEl   = document.getElementById('goals-empty');
+  var item = null;
+
+  function money(cents) {
+    return '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function updateTotals() {
+    var saved = 0, target = 0;
+    Array.prototype.forEach.call(list.querySelectorAll('.goal-item'), function (li) {
+      saved += parseInt(li.getAttribute('data-saved'), 10) || 0;
+      target += parseInt(li.getAttribute('data-target'), 10) || 0;
+    });
+    document.getElementById('total-saved-amount').textContent = money(saved);
+    document.getElementById('total-target-amount').textContent = money(target);
+    document.getElementById('total-saved-pct').textContent =
+      target <= 0 ? 0 : Math.min(100, Math.floor(saved / target * 100));
+  }
+
+  function openConfirm() {
+    var current = document.getElementById('edit-goal-popup')._goalItem;
+    if (!current) { return; }
+    item = current;
+    textEl.textContent = 'Are you sure you want to delete "' +
+      item.querySelector('.goal-name').textContent + '"? This cannot be undone.';
+    errEl.hidden = true;
+    confirmBtn.disabled = false;
+    cancel.disabled = false;
+    editPopup.hidden = true;
+    popup.hidden = false;
+    cancel.focus();
+  }
+
+  function close() {
+    popup.hidden = true;
+    item = null;
+  }
+
+  openBtn.addEventListener('click', openConfirm);
+  cancel.addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup && !confirmBtn.disabled) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden && !confirmBtn.disabled) { close(); }
+  });
+
+  confirmBtn.addEventListener('click', function () {
+    var target = item;
+    if (!target) { return; }
+    confirmBtn.disabled = true;
+    cancel.disabled = true;
+    errEl.hidden = true;
+
+    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+      method: 'DELETE',
+      credentials: 'same-origin'
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        target.parentNode.removeChild(target);
+        updateTotals();
+        if (list.querySelectorAll('.goal-item').length === 0) { emptyEl.hidden = false; }
+        close();
+      })
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : 'Could not delete the goal. Please try again.';
+        errEl.hidden = false;
+        confirmBtn.disabled = false;
+        cancel.disabled = false;
+      });
   });
 })();
 
