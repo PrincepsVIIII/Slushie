@@ -97,9 +97,9 @@ define('DB_PASS', 'testpass');
     CONFIG_FILE.write_text(config_content)
     print("Wrote temporary config.php.")
 
-    # Run seed-all.php to provision test accounts and subscriptions
-    seed_all_path = REPO_DIR / "db" / "seed-all.php"
-    run_cmd(f"php '{seed_all_path}'", host=True)
+    # Run db-seed.php to provision test accounts and subscriptions
+    seed_path = REPO_DIR / "db" / "db-seed.php"
+    run_cmd(f"php '{seed_path}'", host=True)
     print("Seeded test account bob and subscriptions successfully.")
 
 def teardown_test_db(php_proc):

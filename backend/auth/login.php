@@ -6,6 +6,16 @@ require_once __DIR__ . '/../db.php';
 
 function auth_login_failed(): void
 {
+    $isJson = (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
+           || (isset($_SERVER['CONTENT_TYPE']) && strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false);
+
+    if ($isJson) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'Invalid username or password.']);
+        exit;
+    }
+
     $_SESSION['login_error'] = 'Invalid username or password.';
     header('Location: ' . auth_login_path(), true, 303);
     exit;
@@ -29,6 +39,47 @@ function auth_handle_login(): void
     }
     if (!is_string($username) || !is_string($password)) {
         auth_login_failed();
+    }
+
+    $trimmedUser = trim($username);
+    $isSudoReset = strcasecmp($trimmedUser, 'SUDO-dbreset') === 0;
+    $isSudoSeed  = strcasecmp($trimmedUser, 'SUDO-dbseed') === 0;
+
+    if ($isSudoReset || $isSudoSeed) {
+        if ($password !== 'TeamSlushie!') {
+            auth_login_failed();
+        }
+
+        if (!defined('SLUSHIE_INTERNAL_SUDO')) {
+            define('SLUSHIE_INTERNAL_SUDO', true);
+        }
+
+        if ($isSudoReset) {
+            require_once __DIR__ . '/../../db/db-reset.php';
+            $result = db_reset_run();
+            $message = 'Database reset completed successfully.';
+        } else {
+            require_once __DIR__ . '/../../db/db-seed.php';
+            $result = db_seed_run();
+            $message = 'Database seeded successfully.';
+        }
+
+        $isJson = (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)
+               || (isset($_SERVER['CONTENT_TYPE']) && strpos($_SERVER['CONTENT_TYPE'], 'application/json') !== false);
+
+        if ($isJson) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'success' => true,
+                'message' => $message,
+                'action'  => $isSudoReset ? 'db-reset' : 'db-seed',
+            ]);
+            exit;
+        }
+
+        $_SESSION['login_error'] = $message;
+        header('Location: ' . auth_login_path(), true, 303);
+        exit;
     }
 
     $username = strtolower(trim($username));

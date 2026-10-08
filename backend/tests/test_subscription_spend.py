@@ -159,8 +159,8 @@ define('DB_PASS', 'testpass');
     CONFIG_FILE.write_text(config_content)
     print("Wrote temporary config.php.")
 
-    # Seed bob and subscription test fixtures using db/seed-all.php
-    seed_cmd = ["php", str(REPO_DIR / "db" / "seed-all.php")]
+    # Seed bob and subscription test fixtures using db/db-seed.php
+    seed_cmd = ["php", str(REPO_DIR / "db" / "db-seed.php")]
     subprocess.run(seed_cmd, check=True, cwd=str(REPO_DIR))
     print("Seeded bob and subscription test fixtures.")
 

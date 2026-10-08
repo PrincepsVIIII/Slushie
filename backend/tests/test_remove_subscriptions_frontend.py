@@ -101,8 +101,8 @@ define('DB_PASS', 'testpass');
     seed_database()
 
 def seed_database():
-    seed_all_path = REPO_DIR / "db" / "seed-all.php"
-    res = subprocess.run(["php", str(seed_all_path)], cwd=str(REPO_DIR), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    seed_path = REPO_DIR / "db" / "db-seed.php"
+    res = subprocess.run(["php", str(seed_path)], cwd=str(REPO_DIR), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if res.returncode != 0:
         raise RuntimeError(f"Seeding failed: {res.stdout}\n{res.stderr}")
     print("Seeded test accounts and subscriptions successfully.")

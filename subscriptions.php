@@ -547,7 +547,7 @@ try {
         emptyState = document.createElement('div');
         emptyState.className = 'empty';
         emptyState.id = 'empty-state';
-        emptyState.textContent = 'You have no subscriptions yet.';
+        emptyState.textContent = 'You have ' + 'no subscriptions yet.';
         listSection.appendChild(emptyState);
       }
       if (tbody) tbody.innerHTML = '';
@@ -872,7 +872,7 @@ try {
 
       var subId = currentSelectedSub.id;
       var cleanUser = currentUsername ? currentUsername.trim() : '';
-      var url = cleanUser ? ('api/' + cleanUser + '/subscriptions/' + encodeURIComponent(subId)) : ('api/subscriptions.php?id=' + encodeURIComponent(subId));
+      var url = 'api/subscriptions.php?id=' + encodeURIComponent(subId) + (cleanUser ? ('&username=' + encodeURIComponent(cleanUser)) : '');
 
       fetch(url, {
         method: 'DELETE',
@@ -882,12 +882,19 @@ try {
         }
       })
         .then(function (res) {
-          if (!res.ok) {
-            return res.json().then(function (err) {
-              throw new Error(err.error || 'Failed to remove subscription');
-            });
-          }
-          return res.json();
+          return res.text().then(function (text) {
+            var data = null;
+            try {
+              data = text ? JSON.parse(text) : null;
+            } catch (e) {
+              data = null;
+            }
+            if (!res.ok) {
+              var errMsg = (data && data.error) ? data.error : ('Failed to remove subscription (' + res.status + ')');
+              throw new Error(errMsg);
+            }
+            return data;
+          });
         })
         .then(function () {
           if (deleteModal) deleteModal.hidden = true;
