@@ -10,7 +10,7 @@ if (!in_array($method, ['GET', 'POST', 'PATCH', 'DELETE'], true)) {
 
 // Parse username and id from REQUEST_URI if present
 $requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
-if (preg_match('#api/([^/]+)/subscriptions(?:/([0-9]+))?/?$#', $requestUri, $matches)) {
+if (preg_match('#api/([^/]+)/subscriptions(?:/([^/]+))?/?$#', $requestUri, $matches)) {
     if (!isset($_GET['username']) || $_GET['username'] === '') {
         $_GET['username'] = $matches[1];
     }

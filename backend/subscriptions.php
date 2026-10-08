@@ -174,17 +174,77 @@ function subscriptions_handle_request(string $method): void
 {
     $requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
     $urlUsername = null;
-    $urlId = null;
+    $rawId = null;
 
-    if (preg_match('#api/([^/]+)/subscriptions(?:/([0-9]+))?/?$#', $requestUri, $matches)) {
+    if (preg_match('#api/([^/]+)/subscriptions(?:/([^/]+))?/?$#', $requestUri, $matches)) {
         $urlUsername = $matches[1];
         if (isset($matches[2]) && $matches[2] !== '') {
-            $urlId = (int) $matches[2];
+            $rawId = $matches[2];
         }
     }
 
     $username = $urlUsername ?? ($_GET['username'] ?? null);
-    $id = $urlId ?? (isset($_GET['id']) && is_numeric($_GET['id']) ? (int) $_GET['id'] : null);
+    if ($rawId === null && isset($_GET['id']) && $_GET['id'] !== '') {
+        $rawId = (string) $_GET['id'];
+    }
+
+    if ($method === 'DELETE') {
+        $authUserId = auth_user_id();
+        if ($authUserId === null) {
+            subscriptions_json(['error' => 'Authentication required.'], 401);
+            exit;
+        }
+
+        if ($rawId === null) {
+            subscriptions_json(['error' => 'Subscription ID is required.'], 400);
+            exit;
+        }
+
+        if (!ctype_digit((string) $rawId) || (int) $rawId <= 0) {
+            subscriptions_json(['error' => 'Invalid subscription id.'], 400);
+            exit;
+        }
+
+        $id = (int) $rawId;
+
+        try {
+            $pdo = db();
+            subscriptions_ensure_table($pdo);
+
+            if ($username !== null && $username !== '') {
+                $stmt = $pdo->prepare('SELECT id FROM users WHERE LOWER(TRIM(username)) = :username');
+                $stmt->execute(['username' => strtolower(trim($username))]);
+                $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+                if (!$userRow) {
+                    subscriptions_json(['error' => 'User not found.'], 404);
+                    exit;
+                }
+                $targetUserId = (int) $userRow['id'];
+                if ($targetUserId !== $authUserId) {
+                    subscriptions_json(['error' => 'Forbidden.'], 403);
+                    exit;
+                }
+            }
+
+            $existing = subscriptions_find($pdo, $authUserId, $id);
+            if ($existing === null) {
+                subscriptions_json(['error' => 'Subscription not found.'], 404);
+                exit;
+            }
+
+            $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = :id AND user_id = :user_id');
+            $stmt->execute(['id' => $id, 'user_id' => $authUserId]);
+
+            subscriptions_json(['message' => 'Subscription removed successfully.'], 200);
+            exit;
+        } catch (Throwable $e) {
+            error_log('Subscriptions API error: ' . $e->getMessage());
+            subscriptions_json(['error' => 'Database error.'], 500);
+            exit;
+        }
+    }
+
+    $id = ($rawId !== null && ctype_digit((string) $rawId)) ? (int) $rawId : null;
 
     try {
         $pdo = db();
@@ -340,22 +400,6 @@ function subscriptions_handle_request(string $method): void
             exit;
         }
 
-        if ($method === 'DELETE') {
-            if ($id === null) {
-                subscriptions_json(['error' => 'Subscription ID is required.'], 400);
-                exit;
-            }
-
-            $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = :id AND user_id = :user_id');
-            $stmt->execute(['id' => $id, 'user_id' => $userId]);
-            if ($stmt->rowCount() === 0) {
-                subscriptions_json(['error' => 'Subscription not found.'], 404);
-                exit;
-            }
-
-            subscriptions_json(null, 204);
-            exit;
-        }
 
         subscriptions_json(['error' => 'Method not allowed.'], 405);
         exit;

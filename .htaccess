@@ -2,6 +2,6 @@
 RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^api/([^/]+)/subscriptions(?:/([0-9]+))?/?$ api/subscriptions.php?username=$1&id=$2 [QSA,L]
+RewriteRule ^api/([^/]+)/subscriptions(?:/([^/]+))?/?$ api/subscriptions.php?username=$1&id=$2 [QSA,L]
 </IfModule>
 

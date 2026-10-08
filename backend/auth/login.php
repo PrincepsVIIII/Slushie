@@ -18,6 +18,16 @@ function auth_handle_login(): void
     $username = $_POST['username'] ?? null;
     $password = $_POST['password'] ?? null;
     if (!is_string($username) || !is_string($password)) {
+        $rawInput = file_get_contents('php://input');
+        if ($rawInput !== false && trim($rawInput) !== '') {
+            $data = json_decode($rawInput, true);
+            if (is_array($data)) {
+                $username = is_string($data['username'] ?? null) ? $data['username'] : $username;
+                $password = is_string($data['password'] ?? null) ? $data['password'] : $password;
+            }
+        }
+    }
+    if (!is_string($username) || !is_string($password)) {
         auth_login_failed();
     }
 
