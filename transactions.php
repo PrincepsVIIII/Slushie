@@ -170,7 +170,13 @@ try {
   }
 
   /* ---------------- #218: My Transactions list and Modify mode ---------------- */
-  .wrap > .card + .card{margin-top:20px}
+  section.card{margin-top:20px}
+  .list-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .list-head h2{font-size:18px;font-weight:600;margin-bottom:3px}
+  .list-head p{color:var(--muted);font-size:13px}
+  .tx-table td.tx-amount small{display:block;color:var(--subtle);font-size:11px;font-weight:400;margin-top:2px}
+  .tx-table td.tx-desc.none{color:var(--subtle)}
+  .field-group .help{color:var(--subtle);font-size:11px;margin-top:3px}
   .btns{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
   .btn.danger{color:var(--accent)}
   .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
@@ -186,7 +192,7 @@ try {
   .tx-table tbody tr:last-child td{border-bottom:none}
   .tx-table td.tx-merchant{font-weight:600}
   .tx-table td.tx-amount{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .tx-table td.tx-desc,.tx-table td.tx-date{color:var(--muted)}
+  .tx-table td.tx-date{color:var(--muted)}
   .tx-table td.tx-actions{white-space:nowrap;text-align:right}
   .tx-table td.tx-actions .btn + .btn{margin-left:6px}
   .tx-empty{color:var(--muted);padding:20px 2px}
@@ -299,10 +305,6 @@ try {
           <h1>Transactions</h1>
           <p>Personal workspace · <?= e($username) ?></p>
         </div>
-        <div class="btns">
-          <a class="btn" id="btn-add" href="frontend/add_transaction.php" hidden>Add Transaction</a>
-          <button type="button" class="btn primary" id="btn-mode">Modify</button>
-        </div>
       </div>
 
       <div class="card">
@@ -338,13 +340,20 @@ try {
       </section>
 
       <section class="card" aria-labelledby="list-title">
-        <div class="ch">
-          <h2 id="list-title">My Transactions</h2>
+        <div class="list-head">
+          <div>
+            <h2 id="list-title">My Transactions</h2>
+            <p id="list-sub">See your full transaction history provided to Slushie</p>
+          </div>
+          <div class="btns">
+            <a class="btn" id="btn-add" href="frontend/add_transaction.php" hidden>Add Transaction</a>
+            <button type="button" class="btn" id="btn-mode">Modify</button>
+          </div>
         </div>
         <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
         <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
           <thead>
-            <tr><th>Date</th><th>Merchant</th><th>Category</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
+            <tr><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
           </thead>
           <tbody id="tx-body"></tbody>
         </table>
@@ -358,12 +367,13 @@ try {
 <div class="modal" id="modify-modal" role="dialog" aria-modal="true" aria-labelledby="modify-title" hidden>
   <form class="modal-box" id="modify-form" novalidate>
     <h2 id="modify-title">Modify Transaction</h2>
-    <p class="modal-sub">Fix a mistake in this transaction.</p>
+    <p class="modal-sub">Update the details of this transaction.</p>
     <div class="modal-error" id="modify-error" role="alert" hidden></div>
 
     <div class="field-group">
       <label for="modify-merchant">Merchant</label>
       <input type="text" id="modify-merchant" maxlength="255" required>
+      <div class="help">Where the money went, or who paid you.</div>
     </div>
     <div class="field-group">
       <label for="modify-category">Category</label>
@@ -550,7 +560,13 @@ let rows = [];
 let editing = false;
 let current = null;
 
-// Show a stored date like 2026-09-12 as Sep 12, 2026, without time-zone shifts
+// Show a stored date like 2026-09-12 as 9/12/2026, like the Figma and the search results
+function shortDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return m + '/' + d + '/' + y;
+}
+
+// Longer form for screen-reader button labels
 function niceDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -576,11 +592,14 @@ function render() {
   for (const row of rows) {
     const tr = document.createElement('tr');
     tr.dataset.id = row.id;
-    cell(tr, niceDate(row.date), 'tx-date');
+    cell(tr, shortDate(row.date), 'tx-date');
     cell(tr, row.merchant, 'tx-merchant');
-    cell(tr, row.category, 'tx-category');
-    cell(tr, Money.format(row.amount, row.currency), 'tx-amount');
-    cell(tr, row.description ?? 'No Description', 'tx-desc');
+    // Figma shows the amount with the currency code under it
+    const amount = cell(tr, Money.round(row.amount, row.currency).replace(/\B(?=(\d{3})+(?!\d))/g, ','), 'tx-amount');
+    const code = document.createElement('small');
+    code.textContent = Money.label(row.currency);
+    amount.appendChild(code);
+    cell(tr, row.description ?? 'No Description', row.description === null ? 'tx-desc none' : 'tx-desc');
     if (editing) {
       const actions = cell(tr, '', 'tx-actions');
       for (const [label, action] of [['Modify', 'modify'], ['Remove', 'remove']]) {
@@ -618,6 +637,7 @@ async function load() {
 $('btn-mode').addEventListener('click', () => {
   editing = !editing;
   $('list-title').textContent = editing ? 'Edit Transactions' : 'My Transactions';
+  $('list-sub').textContent = editing ? 'Modify your transaction history to fix mistakes' : 'See your full transaction history provided to Slushie';
   $('btn-mode').textContent = editing ? 'Finish Modifying' : 'Modify';
   $('btn-add').hidden = !editing;
   render();
