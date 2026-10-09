@@ -1,14 +1,9 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/backend/auth/session.php';
-if (auth_user_id() === null) {
-    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
-    header('Location: ' . $base . '/frontend/login.php', true, 303);
-    exit;
-}
+require_once __DIR__ . '/../backend/auth/session.php';
 $userId = auth_require_login();
-require_once __DIR__ . '/backend/db.php';
-require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/../backend/db.php';
+require_once __DIR__ . '/../partials/icons.php';
 $username = 'Account';
 try {
     $query = db()->prepare('SELECT username FROM users WHERE id = ?');
@@ -98,22 +93,22 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 
     <h6>Your money</h6>
     <nav class="nav">
-      <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
-      <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
-      <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
-      <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
-      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
-      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
-      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
-      <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
-      <a class="sub" href="financial-planning.php">Financial Planning</a>
-      <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
+      <a href="../overview.php"><?= slushie_icon('overview') ?>Overview</a>
+      <a href="../accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="../transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a href="../budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+      <a href="../spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="../spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a href="../financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+      <a href="../goals.php"><?= slushie_icon('goals') ?>Goals</a>
+      <a class="sub" href="../financial-planning.php">Financial Planning</a>
+      <a href="../subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
     <div class="foot">
       <nav class="nav">
         <a class="on" href="settings.php" aria-current="page"><?= slushie_icon('settings') ?>Settings</a>
-        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
+        <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
       <div class="who">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
@@ -122,7 +117,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
           <small>Personal account</small>
         </div>
       </div>
-      <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
+      <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
     </div>
@@ -158,7 +153,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </div>
 </div>
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
-<?php require __DIR__ . '/partials/money.php'; ?>
-<script type="module" src="frontend/settings.js"></script>
+<?php require __DIR__ . '/../partials/money.php'; ?>
+<script type="module" src="settings.js"></script>
 </body>
 </html>

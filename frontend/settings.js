@@ -88,7 +88,7 @@ async function load() {
   showError('');
   $('retry-settings').hidden = true;
   try {
-    settings = await responseData(await fetch('api/settings.php', {credentials:'same-origin', cache:'no-store'}));
+    settings = await responseData(await fetch('../api/settings.php', {credentials:'same-origin', cache:'no-store'}));
     choices = settings.currencies.slice().sort((a,b) => (a.code === 'SLUSHIE') - (b.code === 'SLUSHIE') || a.name.localeCompare(b.name, 'en'));
     pending = settings.currency;
     trigger.textContent = choiceLabel(choices.find(choice => choice.code === pending));
@@ -108,7 +108,7 @@ $('settings-form').addEventListener('submit', async event => {
   save.disabled = trigger.disabled = true;
   showError('');
   try {
-    await responseData(await fetch('api/settings.php', {
+    await responseData(await fetch('../api/settings.php', {
       method:'PATCH', credentials:'same-origin',
       headers:{'Content-Type':'application/json', 'X-CSRF-Token':settings.csrfToken},
       body:JSON.stringify({currency:pending})

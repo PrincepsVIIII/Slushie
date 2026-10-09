@@ -88,7 +88,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </nav>
   <div class="foot">
     <nav class="nav" aria-label="Account navigation">
-      <a href="../settings.php"><?= slushie_icon('settings') ?>Settings</a>
+      <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
       <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
     <div class="who"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></div>
