@@ -104,3 +104,182 @@ function transactions_handle_create(): void
 
     transactions_back('added=1');
 }
+
+// ---------------------------------------------------------------------------
+// Cards #219 and #97: list and edit the logged-in user's transactions.
+// Reached through api/transactions.php with GET (list) and PATCH (edit).
+// The user always comes from the session. An optional ?username= must match it.
+// ---------------------------------------------------------------------------
+
+function transactions_json(mixed $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Read a JSON body into an array, or stop with 400 if it is not a JSON object
+function transactions_json_input(): array
+{
+    try {
+        $body = json_decode((string) file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
+    } catch (JsonException $error) {
+        transactions_json(['error' => 'Request body must be a JSON object.'], 400);
+    }
+    if (!is_array($body) || array_is_list($body) && $body !== []) {
+        transactions_json(['error' => 'Request body must be a JSON object.'], 400);
+    }
+    return $body;
+}
+
+// Shape one database row for the page and for Postman
+function transactions_row(array $row): array
+{
+    return [
+        'id'          => (string) $row['id'],
+        'date'        => (string) $row['transaction_date'],
+        'merchant'    => (string) $row['merchant'],
+        'amount'      => money_round((string) $row['displayAmount'], 2),
+        'currency'    => (string) $row['displayCurrency'],
+        'category'    => (string) $row['category'],
+        'description' => $row['description'] === null ? null : (string) $row['description'],
+        'source'      => (string) $row['source'],
+    ];
+}
+
+// One query for both the list and a single row, always limited to this user
+function transactions_select(PDO $connection, int $userId, ?int $id = null): array
+{
+    $currency = money_user_currency($connection, $userId);
+    $display = money_sql_convert('amount', 'currency', $currency);
+    $sql = "SELECT id, transaction_date, merchant, description, category, source, amount, currency,
+                   '{$currency}' AS displayCurrency, {$display} AS displayAmount
+              FROM transactions
+             WHERE user_id = ?" . ($id === null ? '' : ' AND id = ?') . '
+             ORDER BY transaction_date DESC, id DESC';
+    $stmt = $connection->prepare($sql);
+    $stmt->execute($id === null ? [$userId] : [$userId, $id]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function transactions_handle_api(string $method): void
+{
+    $userId = auth_user_id();
+    if ($userId === null) {
+        transactions_json(['error' => 'Authentication required.'], 401);
+    }
+
+    try {
+        $connection = db();
+
+        // Optional username (from ?username= or /api/{username}/transactions) must be the logged-in user
+        $username = $_GET['username'] ?? null;
+        if (is_string($username) && trim($username) !== '') {
+            $stmt = $connection->prepare('SELECT id FROM users WHERE LOWER(TRIM(username)) = ?');
+            $stmt->execute([strtolower(trim($username))]);
+            $ownerId = $stmt->fetchColumn();
+            if ($ownerId === false) {
+                transactions_json(['error' => 'User not found.'], 404);
+            }
+            if ((int) $ownerId !== $userId) {
+                transactions_json(['error' => 'Forbidden.'], 403);
+            }
+        }
+
+        if ($method === 'GET') {
+            transactions_json(array_map('transactions_row', transactions_select($connection, $userId)));
+        }
+
+        // PATCH needs a positive whole-number id
+        $rawId = (string) ($_GET['id'] ?? '');
+        if (!ctype_digit($rawId) || (int) $rawId < 1) {
+            transactions_json(['error' => 'A valid transaction id is required.'], 400);
+        }
+        $id = (int) $rawId;
+
+        // Another user's transaction looks exactly like a missing one
+        $existing = transactions_select($connection, $userId, $id)[0] ?? null;
+        if ($existing === null) {
+            transactions_json(['error' => 'Transaction not found.'], 404);
+        }
+
+        if ($method === 'PATCH') {
+            transactions_handle_update($connection, $userId, $id, $existing);
+        }
+    } catch (InvalidArgumentException $error) {
+        transactions_json(['error' => $error->getMessage()], $error->getCode() === 409 ? 409 : 400);
+    } catch (Throwable $error) {
+        error_log('Slushie transactions error: ' . $error->getMessage());
+        transactions_json(['error' => 'Database error.'], 500);
+    }
+}
+
+function transactions_handle_update(PDO $connection, int $userId, int $id, array $existing): never
+{
+    $input = transactions_json_input();
+    $allowed = ['merchant', 'category', 'amount', 'date', 'description', 'inputCurrency'];
+    if ($input === [] || array_diff(array_keys($input), $allowed)) {
+        transactions_json(['error' => 'Send at least one of merchant, category, amount, date, description.'], 400);
+    }
+
+    $updates = [];
+    $params = [];
+
+    // Amount: positive, at most 2 decimals. null, 0 and negatives are rejected with 400
+    if (array_key_exists('amount', $input)) {
+        $money = money_amount_fields($connection, $input, money_user_currency($connection, $userId), $existing);
+        foreach ($money as $column => $value) {
+            $updates[] = "$column = ?";
+            $params[] = $value;
+        }
+    }
+
+    if (array_key_exists('merchant', $input)) {
+        $merchant = is_string($input['merchant']) ? trim($input['merchant']) : '';
+        if ($merchant === '' || mb_strlen($merchant, 'UTF-8') > 255) {
+            transactions_json(['error' => 'merchant must be 1 to 255 characters.'], 400);
+        }
+        $updates[] = 'merchant = ?';
+        $params[] = $merchant;
+    }
+
+    if (array_key_exists('category', $input)) {
+        $category = is_string($input['category']) ? trim($input['category']) : '';
+        if ($category === '' || mb_strlen($category, 'UTF-8') > 50) {
+            transactions_json(['error' => 'category must be 1 to 50 characters.'], 400);
+        }
+        $updates[] = 'category = ?';
+        $params[] = $category;
+    }
+
+    if (array_key_exists('date', $input)) {
+        $date = is_string($input['date']) ? trim($input['date']) : '';
+        $parsed = DateTime::createFromFormat('!Y-m-d', $date);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
+            transactions_json(['error' => 'date must be a real date in YYYY-MM-DD format.'], 400);
+        }
+        $updates[] = 'transaction_date = ?';
+        $params[] = $date;
+    }
+
+    // Description is optional: empty or null clears it to NULL
+    if (array_key_exists('description', $input)) {
+        $description = $input['description'] === null ? '' : (is_string($input['description']) ? trim($input['description']) : null);
+        if ($description === null || mb_strlen($description, 'UTF-8') > 255) {
+            transactions_json(['error' => 'description must be text of 255 characters or fewer.'], 400);
+        }
+        $updates[] = 'description = ?';
+        $params[] = $description === '' ? null : $description;
+    }
+
+    if ($updates) {
+        $params[] = $id;
+        $params[] = $userId;
+        $stmt = $connection->prepare('UPDATE transactions SET ' . implode(', ', $updates) . ' WHERE id = ? AND user_id = ?');
+        $stmt->execute($params);
+    }
+
+    transactions_json(transactions_row(transactions_select($connection, $userId, $id)[0]));
+}
