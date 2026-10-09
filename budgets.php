@@ -28,6 +28,7 @@ require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/budget_alerts.php';
 
 // A budget is "low on funds" once spending reaches this percent of it. Kept in
 // one place because both the status label and (implicitly) the bar colour read
@@ -409,6 +410,18 @@ $monthLbl = strtoupper(date('F Y'));
   .status.low{color:var(--warn);background:var(--accent-tint);border-color:transparent}
   .exp .act{display:flex;gap:7px;justify-content:flex-end}
 
+  /* Budget alert (card #200, frontend). Sits with its own row, spans the row's
+     full width, and wraps rather than clipping. Reuses the :root tokens, so it
+     matches the dark theme. Heads up is soft (neutral tint, amber edge); Warning
+     is stronger (accent tint, thicker brighter edge, bold). */
+  .budget-alert{grid-column:1 / -1;margin-top:10px;padding:10px 13px;
+                border-radius:8px;border-left:3px solid var(--border);
+                background:var(--raised);color:var(--text);
+                font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+  .budget-alert--heads-up{background:var(--raised);border-left-color:var(--warn)}
+  .budget-alert--warning{background:var(--accent-tint);border-left-color:var(--accent);
+                         border-left-width:4px;font-weight:600}
+
   .empty{color:var(--muted);padding:22px 2px;text-align:center}
 
   /* ---------------- forms ---------------- */
@@ -431,6 +444,11 @@ $monthLbl = strtoupper(date('F Y'));
     .exp-head{display:none}
     .exp,.exp.editing{grid-template-columns:1fr 1fr;row-gap:10px}
     .exp .act{justify-content:flex-start}
+  }
+  /* Phones: one column, so category, amounts, progress, status and the alert
+     stack one under another with nothing cut off or overlapping. */
+  @media (max-width:560px){
+    .exp,.exp.editing{grid-template-columns:1fr}
   }
 </style>
 </head>
@@ -608,6 +626,16 @@ $monthLbl = strtoupper(date('F Y'));
               <div>
                 <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
               </div>
+              <?php if (!$edit):
+                    $alert = $b['budget'] > 0 && $b['spent'] >= 0
+                      ? budget_alert_for_percent((string) $b['category'], $p,
+                          money_format($b['displaySpent'], $currency), money_format($b['displayAmount'], $currency))
+                      : null;
+                    if ($alert !== null):
+                      $alertMod = $alert['level'] === 'warning' ? 'warning' : 'heads-up';
+              ?>
+                <div class="budget-alert budget-alert--<?= $alertMod ?>" role="status" data-level="<?= e($alert['level']) ?>"><?= e($alert['message']) ?></div>
+              <?php endif; endif; ?>
               <?php if ($edit): ?>
                 <div class="act">
                   <?php if ($modifyId !== (int) $b['id']): ?>

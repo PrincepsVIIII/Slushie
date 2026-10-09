@@ -8,13 +8,19 @@
  * (backend/auth/session.php), so a logged-out visitor goes to the login page.
  *
  * DATA: goals come from the database through backend/goals.php, scoped to the
- * logged-in user. The Edit Goal pop-up saves a goal's term with
- * PATCH api/goals.php?id=<goal id> and only updates the tag once that succeeds.
+ * logged-in user. The Edit Goal pop-up is prefilled from the goal and saves
+ * with PATCH api/goals.php?id=<goal id>, sending only the fields that changed
+ * (name, targetAmount, savedAmount, targetDate, monthlyContribution, term),
+ * then reloads the page once that succeeds.
  *
  * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
  * the page so the overview totals and list stay correct.
  *
- * Converted decimals use shared formatters; recommendations use scaled BigInt.
+ * The Edit Goal pop-up also has a Delete button. It opens a confirmation prompt;
+ * Confirm sends DELETE api/goals.php?id=<goal id> and, once that succeeds,
+ * removes the goal from the list without a page reload.
+ *
+ * Converted amounts use the shared currency helpers; unchanged edit values retain their original currency.
  */
 
 declare(strict_types=1);
@@ -57,11 +63,13 @@ try {
             'name'         => $g['name'],
             'term'         => $g['term'],
             'progressPercent' => $g['progressPercent'],
-            'saved'        => goals_cents(money_convert($pdo, $g['savedAmount'], $g['currency'], 'USD')),
+            'saved'        => goals_cents(money_convert($pdo, $g['displaySavedAmount'], $currency, 'USD')),
             'target'       => goals_cents(money_convert($pdo, $g['targetAmount'], $g['currency'], 'USD')),
             'completed_on' => $g['completedOn'],
             'displaySavedAmount' => $g['displaySavedAmount'],
             'displayTargetAmount' => $g['displayTargetAmount'],
+            'target_date' => $g['targetDate'],
+            'monthly' => $g['displayMonthlyContribution'],
         ];
     }
     $month = new DateTimeImmutable('first day of this month', new DateTimeZone('America/New_York'));
@@ -192,6 +200,7 @@ function pct(int $saved, int $target): int
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .empty{color:var(--muted);font-size:13px}
+  .empty[hidden]{display:none}
 
   /* Edit Goal pop-up */
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
@@ -208,6 +217,11 @@ function pct(int $saved, int $target): int
   .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
   .modal-error[hidden]{display:none}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
+  .modal-actions .spacer{margin-right:auto}
+  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
+  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn:disabled{opacity:.6;cursor:default}
+  .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
@@ -215,6 +229,7 @@ function pct(int $saved, int $target): int
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
+  .modal-box.wide .term-row{margin-bottom:0}
   .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 
   /* Create Goal pop-up */
@@ -265,7 +280,7 @@ function pct(int $saved, int $target): int
 
     <div class="foot">
       <nav class="nav">
-        <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
       <div class="who">
@@ -310,7 +325,7 @@ function pct(int $saved, int $target): int
               <span id="total-saved-amount" data-money-sum="<?= e(json_encode(array_column($goals, 'displaySavedAmount'))) ?>">—</span>
               <span class="of">of <span id="total-target-amount" data-money-sum="<?= e(json_encode(array_column($goals, 'displayTargetAmount'))) ?>">—</span></span>
             </div>
-            <div class="sub"><?= pct($totalSaved, $totalTarget) ?>% of all goal targets</div>
+            <div class="sub"><span id="total-saved-pct"><?= pct($totalSaved, $totalTarget) ?></span>% of all goal targets</div>
           </div>
 
           <div class="tile" id="saved-this-month">
@@ -337,15 +352,16 @@ function pct(int $saved, int $target): int
       <!-- ---------------- GOALS LIST ---------------- -->
       <section class="card" id="goals-list" aria-labelledby="goals-list-title">
         <div class="ch"><h2 id="goals-list-title">Your Goals</h2></div>
-        <?php if (!$error && count($goals) === 0): ?>
-          <p class="empty">No goals yet.</p>
-        <?php endif; ?>
+        <p class="empty" id="goals-empty"<?= (!$error && count($goals) === 0) ? '' : ' hidden' ?>>No goals yet.</p>
         <ul class="goal-list">
           <?php foreach ($goals as $g):
                 $p    = $g['progressPercent'];
                 $term = $g['term'] === 'long' ? 'long' : 'short';
           ?>
-            <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>">
+            <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>"
+                data-saved="<?= (int) $g['saved'] ?>" data-target="<?= (int) $g['target'] ?>"
+                data-display-saved="<?= e($g['displaySavedAmount']) ?>" data-display-target="<?= e($g['displayTargetAmount']) ?>"
+                data-date="<?= e($g['target_date']) ?>" data-monthly="<?= e($g['monthly']) ?>">
               <div class="goal-main">
                 <div class="goal-line">
                   <span class="goal-name"><?= e($g['name']) ?></span>
@@ -422,16 +438,67 @@ function pct(int $saved, int $target): int
 
 <!-- ==================== EDIT GOAL POP-UP ==================== -->
 <div class="modal" id="edit-goal-popup" role="dialog" aria-modal="true" aria-labelledby="edit-goal-heading" hidden>
-  <div class="modal-box">
+  <form class="modal-box wide" id="edit-goal-form" novalidate>
     <h2 id="edit-goal-heading">Edit Goal</h2>
-    <p class="goal-label" id="edit-goal-name"></p>
-    <div class="term-row">
-      <div><span>Current term</span><br><strong id="edit-goal-term"></strong></div>
-      <button type="button" class="btn" id="edit-goal-change">Change Term</button>
+    <p class="sub-line">Update this goal. Your changes are saved when you click Okay.</p>
+    <div class="create-grid">
+      <div class="fields">
+        <div class="field full">
+          <label for="edit-name">Goal name</label>
+          <input type="text" id="edit-name" maxlength="100" placeholder="e.g. Travel fund" autocomplete="off">
+          <p class="hint">Letters, numbers and spaces only.</p>
+        </div>
+        <div class="field">
+          <label for="edit-amount">Goal amount (<span data-currency-label></span>)</label>
+          <input type="text" id="edit-amount" data-money-input required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="edit-saved">Total so far (<span data-currency-label></span>)</label>
+          <input type="text" id="edit-saved" data-money-input data-money-zero="true" autocomplete="off">
+          <p class="hint">Saved toward this goal so far.</p>
+        </div>
+        <div class="field">
+          <label for="edit-date">Desired completion date <small>Optional</small></label>
+          <input type="date" id="edit-date">
+          <p class="hint">Clear the date to remove it.</p>
+        </div>
+        <div class="field">
+          <label for="edit-monthly">Monthly contribution (<span data-currency-label></span>) <small>Optional</small></label>
+          <input type="text" id="edit-monthly" data-money-input autocomplete="off">
+          <p class="hint">Used for the plan preview.</p>
+        </div>
+        <div class="field full">
+          <div class="term-row">
+            <div><span>Current term</span><br><strong id="edit-goal-term"></strong></div>
+            <button type="button" class="btn" id="edit-goal-change">Change Term</button>
+          </div>
+        </div>
+      </div>
+      <div class="plan" aria-live="polite">
+        <h3>Your savings plan</h3>
+        <div class="plan-big" id="edit-plan-title">Let's make a plan</div>
+        <p id="edit-plan-text">Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.</p>
+      </div>
     </div>
-    <p class="modal-error" id="edit-goal-error" role="alert" hidden></p>
+    <p class="modal-error" id="edit-goal-error" role="alert" hidden style="margin-top:16px"></p>
+    <div class="modal-actions" style="margin-top:20px">
+      <button type="button" class="btn danger spacer" id="edit-goal-delete">Delete</button>
+      <button type="button" class="btn" id="edit-goal-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="edit-goal-okay">Okay</button>
+    </div>
+  </form>
+</div>
+
+<!-- ==================== DELETE GOAL CONFIRMATION ==================== -->
+<div class="modal" id="delete-goal-popup" role="alertdialog" aria-modal="true"
+     aria-labelledby="delete-goal-heading" aria-describedby="delete-goal-text" hidden>
+  <div class="modal-box">
+    <h2 id="delete-goal-heading">Delete goal?</h2>
+    <p class="confirm-text" id="delete-goal-text"></p>
+    <p class="modal-error" id="delete-goal-error" role="alert" hidden></p>
     <div class="modal-actions">
-      <button type="button" class="btn primary" id="edit-goal-okay">Okay</button>
+      <button type="button" class="btn" id="delete-goal-cancel">Cancel</button>
+      <button type="button" class="btn danger solid" id="delete-goal-confirm">Confirm</button>
     </div>
   </div>
 </div>
@@ -439,42 +506,113 @@ function pct(int $saved, int $target): int
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
-// Edit Goal pop-up. Each goal's overflow (three dots) button opens the pop-up
-// for that goal. "Change Term" flips Short Term / Long Term inside the pop-up.
-// "Okay" saves it with PATCH api/goals.php and, once that succeeds, updates the
-// goal's tag and closes the pop-up. Escape or a click outside the box closes it
-// without saving.
+// Edit Goal pop-up. Each goal's overflow (three dots) button opens it, prefilled
+// with that goal's name, goal amount, total so far, desired date and monthly
+// contribution. The savings plan panel works like the Create Goal one.
+// "Change Term" flips Short Term / Long Term. "Okay" validates, sends only the
+// changed fields with PATCH api/goals.php?id=<id> and reloads the page on
+// success. Cancel, Escape or a click outside the box closes it without saving.
+// "Delete" is handled by the Delete Goal block below.
 (function () {
   'use strict';
 
-  var popup  = document.getElementById('edit-goal-popup');
-  var nameEl = document.getElementById('edit-goal-name');
-  var termEl = document.getElementById('edit-goal-term');
-  var change = document.getElementById('edit-goal-change');
-  var okay   = document.getElementById('edit-goal-okay');
-  var errEl  = document.getElementById('edit-goal-error');
-  var item = null;     // the goal <li> being edited
-  var pending = null;  // 'short' or 'long', not applied until Okay
+  var popup   = document.getElementById('edit-goal-popup');
+  var form    = document.getElementById('edit-goal-form');
+  var nameIn  = document.getElementById('edit-name');
+  var amtIn   = document.getElementById('edit-amount');
+  var savedIn = document.getElementById('edit-saved');
+  var dateIn  = document.getElementById('edit-date');
+  var monthIn = document.getElementById('edit-monthly');
+  var termEl  = document.getElementById('edit-goal-term');
+  var change  = document.getElementById('edit-goal-change');
+  var okay    = document.getElementById('edit-goal-okay');
+  var cancel  = document.getElementById('edit-goal-cancel');
+  var errEl   = document.getElementById('edit-goal-error');
+  var planTitle = document.getElementById('edit-plan-title');
+  var planText  = document.getElementById('edit-plan-text');
+  var inputs = [nameIn, amtIn, savedIn, dateIn, monthIn];
+  var item = null;      // the goal <li> being edited
+  var original = null;  // the values the pop-up was opened with
+  var pending = null;   // 'short' or 'long', not applied until Okay
 
   function label(t) { return t === 'long' ? 'Long Term' : 'Short Term'; }
 
-  function render() {
-    termEl.textContent = label(pending);
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function renderPlan() {
+    var target = Money.parse(amtIn.value);
+    var saved = savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
+    if (target === null || saved === null || Money.units(target) <= 0n) {
+      planTitle.textContent = "Let's make a plan";
+      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+      return;
+    }
+    var remaining = Money.units(target) - Money.units(saved);
+    if (remaining <= 0n) {
+      planTitle.textContent = 'Already there';
+      planText.textContent = 'Your total so far covers this goal.';
+      return;
+    }
+    var monthly = Money.parse(monthIn.value);
+    if (monthly !== null) {
+      var contribution = Money.units(monthly);
+      var months = Number((remaining + contribution - 1n) / contribution);
+      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+      planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
+      return;
+    }
+    if (dateIn.value && dateIn.value > todayStr()) {
+      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+      var m = Math.max(1, Math.ceil(days / 30.44));
+      planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
+      planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+      return;
+    }
+    planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
+    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
   }
 
   function open(li) {
     item = li;
-    pending = li.getAttribute('data-term');
-    nameEl.textContent = li.querySelector('.goal-name').textContent;
-    render();
+    popup._goalItem = li; // the Delete Goal block reads this
+    original = {
+      name:    li.querySelector('.goal-name').textContent,
+      target:  li.getAttribute('data-display-target'),
+      saved:   li.getAttribute('data-display-saved'),
+      date:    li.getAttribute('data-date') || '',
+      monthly: li.getAttribute('data-monthly') || '',
+      term:    li.getAttribute('data-term')
+    };
+    nameIn.value  = original.name;
+    Money.prefill(amtIn, original.target);
+    Money.prefill(savedIn, original.saved);
+    dateIn.value  = original.date;
+    delete monthIn.dataset.moneyOriginal;
+    monthIn.value = '';
+    if (original.monthly !== '') Money.prefill(monthIn, original.monthly);
+    pending = original.term;
+    termEl.textContent = label(pending);
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
     errEl.hidden = true;
+    okay.disabled = false;
+    renderPlan();
     popup.hidden = false;
-    change.focus();
+    nameIn.focus();
   }
 
   function close() {
     popup.hidden = true;
     item = null;
+  }
+
+  function fail(input, message) {
+    input.setAttribute('aria-invalid', 'true');
+    errEl.textContent = message;
+    errEl.hidden = false;
+    input.focus();
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.goal-item .dots'), function (btn) {
@@ -483,49 +621,174 @@ import * as Money from './frontend/money.js';
 
   change.addEventListener('click', function () {
     pending = pending === 'long' ? 'short' : 'long';
-    render();
+    termEl.textContent = label(pending);
   });
 
-  okay.addEventListener('click', function () {
-    var target = item;
-    if (!target || pending === target.getAttribute('data-term')) { close(); return; }
+  inputs.forEach(function (i) {
+    i.addEventListener('input', function () {
+      i.removeAttribute('aria-invalid');
+      errEl.hidden = true;
+      renderPlan();
+    });
+  });
 
-    okay.disabled = true;
-    change.disabled = true;
+  cancel.addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!item || okay.disabled) { return; }
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
     errEl.hidden = true;
 
-    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+    var name = nameIn.value.replace(/\s+/g, ' ').trim();
+    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
+    }
+    var target = Money.unchanged(amtIn) ? amtIn.value : Money.parse(amtIn.value, true);
+    if (target === null || (!Money.unchanged(amtIn) && Money.units(target) <= 0n)) {
+      return fail(amtIn, Money.inputError(amtIn) || 'Enter a goal amount above zero.');
+    }
+    var saved = Money.unchanged(savedIn) ? savedIn.value
+      : savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
+    if (saved === null || ((!Money.unchanged(amtIn) || !Money.unchanged(savedIn)) && Money.units(saved) > Money.units(target))) {
+      return fail(savedIn, saved === null ? Money.inputError(savedIn) : 'Total so far cannot be more than the goal amount.');
+    }
+    if (dateIn.value && dateIn.value !== original.date && dateIn.value <= todayStr()) {
+      return fail(dateIn, 'Pick a date in the future.');
+    }
+    var monthly = null;
+    if (monthIn.value.trim() !== '') {
+      monthly = Money.unchanged(monthIn) ? monthIn.value : Money.parse(monthIn.value);
+      if (monthly === null) return fail(monthIn, Money.inputError(monthIn));
+    }
+    if (!form.reportValidity()) return;
+
+    // Omit rounded prefills so editing other fields preserves original amounts.
+    var body = {};
+    if (name !== original.name) { body.name = name; }
+    if (!Money.unchanged(amtIn)) { body.targetAmount = target; }
+    if (!Money.unchanged(savedIn)) { body.savedAmount = saved; }
+    if (dateIn.value !== original.date) { body.targetDate = dateIn.value === '' ? null : dateIn.value; }
+    if (monthly === null && original.monthly !== '') { body.monthlyContribution = null; }
+    else if (monthly !== null && !Money.unchanged(monthIn)) { body.monthlyContribution = monthly; }
+    if (pending !== original.term) { body.term = pending; }
+    if (Object.keys(body).length === 0) { close(); return; }
+    body.inputCurrency = Money.currency;
+
+    okay.disabled = true;
+    fetch('api/goals.php?id=' + encodeURIComponent(item.getAttribute('data-goal-id')), {
       method: 'PATCH',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ term: pending })
+      body: JSON.stringify(body)
     })
       .then(function (res) {
         if (!res.ok) { throw res.status; }
-        return res.json();
+        window.location.reload();
       })
-      .then(function (goal) {
-        var tag = target.querySelector('.term-tag');
-        target.setAttribute('data-term', goal.term);
-        tag.textContent = label(goal.term);
-        tag.className = 'term-tag ' + goal.term;
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : status === 409
+            ? 'Currency changed. Reload the form and try again.'
+          : status === 400
+            ? 'Some of those details are not valid. Please check them and try again.'
+            : 'Could not save the changes. Please try again.';
+        errEl.hidden = false;
+        okay.disabled = false;
+      });
+  });
+})();
+
+// Delete Goal. The Delete button in the Edit Goal pop-up opens a confirmation
+// prompt. Cancel closes it and keeps the goal. Confirm sends
+// DELETE api/goals.php?id=<id>; once that succeeds the goal is removed from the
+// list (no reload), the overview totals are updated, and the empty state shows
+// if it was the last goal.
+(function () {
+  'use strict';
+
+  var editPopup = document.getElementById('edit-goal-popup');
+  var popup     = document.getElementById('delete-goal-popup');
+  var textEl    = document.getElementById('delete-goal-text');
+  var errEl     = document.getElementById('delete-goal-error');
+  var cancel    = document.getElementById('delete-goal-cancel');
+  var confirmBtn = document.getElementById('delete-goal-confirm');
+  var openBtn   = document.getElementById('edit-goal-delete');
+  var list      = document.querySelector('#goals-list .goal-list');
+  var emptyEl   = document.getElementById('goals-empty');
+  var item = null;
+
+  function updateTotals() {
+    var saved = [], target = [], savedUsd = 0n, targetUsd = 0n;
+    Array.prototype.forEach.call(list.querySelectorAll('.goal-item'), function (li) {
+      saved.push(li.getAttribute('data-display-saved'));
+      target.push(li.getAttribute('data-display-target'));
+      savedUsd += BigInt(li.getAttribute('data-saved'));
+      targetUsd += BigInt(li.getAttribute('data-target'));
+    });
+    document.getElementById('total-saved-amount').textContent = Money.format(Money.add(saved));
+    document.getElementById('total-target-amount').textContent = Money.format(Money.add(target));
+    document.getElementById('total-saved-pct').textContent =
+      targetUsd <= 0n ? 0 : Math.min(100, Number(savedUsd * 100n / targetUsd));
+  }
+
+  function openConfirm() {
+    var current = document.getElementById('edit-goal-popup')._goalItem;
+    if (!current) { return; }
+    item = current;
+    textEl.textContent = 'Are you sure you want to delete "' +
+      item.querySelector('.goal-name').textContent + '"? This cannot be undone.';
+    errEl.hidden = true;
+    confirmBtn.disabled = false;
+    cancel.disabled = false;
+    editPopup.hidden = true;
+    popup.hidden = false;
+    cancel.focus();
+  }
+
+  function close() {
+    popup.hidden = true;
+    item = null;
+  }
+
+  openBtn.addEventListener('click', openConfirm);
+  cancel.addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup && !confirmBtn.disabled) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden && !confirmBtn.disabled) { close(); }
+  });
+
+  confirmBtn.addEventListener('click', function () {
+    var target = item;
+    if (!target) { return; }
+    confirmBtn.disabled = true;
+    cancel.disabled = true;
+    errEl.hidden = true;
+
+    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+      method: 'DELETE',
+      credentials: 'same-origin'
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        target.parentNode.removeChild(target);
+        updateTotals();
+        if (list.querySelectorAll('.goal-item').length === 0) { emptyEl.hidden = false; }
         close();
       })
       .catch(function (status) {
         errEl.textContent = status === 401
           ? 'Your session expired. Please log in again.'
-          : 'Could not save the change. Please try again.';
+          : 'Could not delete the goal. Please try again.';
         errEl.hidden = false;
-      })
-      .then(function () {
-        okay.disabled = false;
-        change.disabled = false;
+        confirmBtn.disabled = false;
+        cancel.disabled = false;
       });
-  });
-
-  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !popup.hidden) { close(); }
   });
 })();
 

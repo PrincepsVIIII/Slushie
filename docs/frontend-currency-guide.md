@@ -38,4 +38,4 @@ Reuse the shared money helpers so changing Settings updates the page's amounts, 
 
 For future Accounts, keep original balances and separate display fields. For imports, snapshot one selected currency for the entire batch.
 
-See [the integration notes](currency-frontend.md) for the full contract.
+Goals also expose `displaySavedAmount`, `displayTargetAmount`, and `displayMonthlyContribution`. Monthly contributions have their own `monthlyContributionCurrency`; changing the target amount does not change that original pair. Keep unchanged edit fields out of PATCH requests so changing a name, date, or term preserves monetary history.
