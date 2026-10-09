@@ -15,6 +15,7 @@ function db_seed_run(?PDO $pdo = null): array
 
     // Ensure schema tables exist without wiping non-seed user accounts
     run_sql_file($pdo, __DIR__ . '/schema.sql');
+    currency_migrate($pdo);
 
     // Only reset (or add if they don't exist) seed accounts and data from the shared pool
     seed_database_pool($pdo);

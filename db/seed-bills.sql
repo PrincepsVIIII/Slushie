@@ -15,9 +15,9 @@ SET @bills_seed_user_id = (SELECT id FROM users WHERE username = 'securedev');
 DELETE FROM bills
 WHERE user_id = @bills_seed_user_id AND name IN ('Rent', 'Electric', 'Internet');
 
-INSERT INTO bills (user_id, name, amount, due_date, recurrence, custom_interval_days) VALUES
-  (@bills_seed_user_id, 'Rent',     1500.00, '2026-10-12', 'none', NULL),
-  (@bills_seed_user_id, 'Electric',   86.50, '2026-10-14', 'none', NULL),
-  (@bills_seed_user_id, 'Internet',   60.00, '2026-10-15', 'none', NULL);
+INSERT INTO bills (user_id, name, amount, due_date, recurrence, custom_interval_days, currency) VALUES
+  (@bills_seed_user_id, 'Rent',     1500.00, '2026-10-12', 'none', NULL, 'USD'),
+  (@bills_seed_user_id, 'Electric',   86.50, '2026-10-14', 'none', NULL, 'USD'),
+  (@bills_seed_user_id, 'Internet',   60.00, '2026-10-15', 'none', NULL, 'USD');
 
 COMMIT;

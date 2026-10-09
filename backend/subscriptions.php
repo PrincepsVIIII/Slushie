@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/currency-schema.php';
+require_once __DIR__ . '/money.php';
 
 // Handles subscription backend
 
@@ -14,6 +16,7 @@ function subscriptions_ensure_table(PDO $connection): void
         'user_id INT NOT NULL, ' .
         'name VARCHAR(255) NOT NULL, ' .
         'amount DECIMAL(10, 2) NOT NULL, ' .
+        "currency VARCHAR(8) NOT NULL DEFAULT 'USD', " .
         'billing_period VARCHAR(50) NOT NULL, ' .
         'start_date DATE NULL, ' .
         'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ' .
@@ -21,6 +24,7 @@ function subscriptions_ensure_table(PDO $connection): void
         'CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE' .
         ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+    currency_ensure_column($connection, 'subscriptions');
 
     try {
         $stmt = $connection->query("SHOW COLUMNS FROM subscriptions LIKE 'start_date'");
@@ -43,7 +47,7 @@ function subscriptions_current_date(): DateTimeImmutable
 
 function subscriptions_calculate_spend(
     string $startDateStr,
-    float $cost,
+    string|float $cost,
     string $billingFrequency,
     ?DateTimeImmutable $currentDate = null
 ): array {
@@ -54,6 +58,7 @@ function subscriptions_calculate_spend(
         return [
             'monthsActive' => 0,
             'totalSpent' => 0.0,
+            'totalAmount' => '0.00',
             'billingCycles' => 0,
         ];
     }
@@ -75,16 +80,18 @@ function subscriptions_calculate_spend(
         $cycles = max(1, $monthsActive);
     }
 
-    $totalSpent = round($cycles * $cost, 2);
+    $cents = (int) str_replace('.', '', money_round((string) $cost, 2)) * $cycles;
+    $totalAmount = sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
 
     return [
         'monthsActive' => $monthsActive,
-        'totalSpent' => $totalSpent,
+        'totalSpent' => (float) $totalAmount,
+        'totalAmount' => $totalAmount,
         'billingCycles' => $cycles,
     ];
 }
 
-function subscriptions_row(array $row, ?DateTimeImmutable $currentDate = null): array
+function subscriptions_row(array $row, PDO $connection, ?DateTimeImmutable $currentDate = null): array
 {
     $cost = (float) $row['amount'];
     $startDate = (string) ($row['start_date'] ?? $row['created_at'] ?? '2026-09-28');
@@ -93,7 +100,7 @@ function subscriptions_row(array $row, ?DateTimeImmutable $currentDate = null): 
     }
     $freq = (string) $row['billing_period'];
 
-    $calc = subscriptions_calculate_spend($startDate, $cost, $freq, $currentDate);
+    $calc = subscriptions_calculate_spend($startDate, (string) $row['amount'], $freq, $currentDate);
 
     return [
         'id' => (string) $row['id'],
@@ -103,8 +110,12 @@ function subscriptions_row(array $row, ?DateTimeImmutable $currentDate = null): 
         'startDate' => $startDate,
         'monthsActive' => (int) $calc['monthsActive'],
         'totalSpent' => (float) round($calc['totalSpent'], 2),
-        'amount' => number_format($cost, 2, '.', ''),
-        'amount_formatted' => '$' . number_format($cost, 2, '.', ''),
+        'amount' => (string) $row['amount'],
+        'currency' => $row['currency'],
+        'displayCurrency' => $row['displayCurrency'],
+        'displayAmount' => $row['displayAmount'],
+        'displayTotalSpent' => money_convert($connection, $calc['totalAmount'], $row['currency'], $row['displayCurrency']),
+        'amount_formatted' => money_format($row['displayAmount'], $row['displayCurrency']),
         'billing_period' => $freq,
         'start_date' => $startDate,
     ];
@@ -114,8 +125,10 @@ function subscriptions_find(PDO $connection, int $userId, int $id): ?array
 {
     subscriptions_ensure_table($connection);
 
+    $currency = money_user_currency($connection, $userId);
+    $display = money_sql_convert('amount', 'currency', $currency);
     $stmt = $connection->prepare(
-        'SELECT id, name, amount, billing_period, start_date, created_at ' .
+        "SELECT id, name, amount, currency, '{$currency}' AS displayCurrency, {$display} AS displayAmount, billing_period, start_date, created_at " .
         'FROM subscriptions WHERE id = :id AND user_id = :userId'
     );
     $stmt->execute(['id' => $id, 'userId' => $userId]);
@@ -127,8 +140,10 @@ function subscriptions_fetch_all(PDO $connection, int $userId, ?DateTimeImmutabl
 {
     subscriptions_ensure_table($connection);
 
+    $currency = money_user_currency($connection, $userId);
+    $display = money_sql_convert('amount', 'currency', $currency);
     $stmt = $connection->prepare(
-        'SELECT id, name, amount, billing_period, start_date, created_at ' .
+        "SELECT id, name, amount, currency, '{$currency}' AS displayCurrency, {$display} AS displayAmount, billing_period, start_date, created_at " .
         'FROM subscriptions WHERE user_id = :userId ORDER BY id ASC'
     );
     $stmt->execute(['userId' => $userId]);
@@ -136,7 +151,7 @@ function subscriptions_fetch_all(PDO $connection, int $userId, ?DateTimeImmutabl
 
     $results = [];
     foreach ($rows as $row) {
-        $results[] = subscriptions_row($row, $currentDate);
+        $results[] = subscriptions_row($row, $connection, $currentDate);
     }
     return $results;
 }
@@ -273,6 +288,7 @@ function subscriptions_handle_request(string $method): void
             $userId = $sessionUserId;
         }
 
+        $currency = money_user_currency($pdo, $userId);
         if ($method === 'GET') {
             $subscriptions = subscriptions_fetch_all($pdo, $userId);
             subscriptions_json($subscriptions, 200);
@@ -287,11 +303,7 @@ function subscriptions_handle_request(string $method): void
                 exit;
             }
 
-            $costVal = $input['cost'] ?? $input['amount'];
-            if (!is_numeric($costVal) || (float) $costVal <= 0) {
-                subscriptions_json(['error' => 'cost must be a positive number.'], 400);
-                exit;
-            }
+            $money = money_amount_fields($pdo, ['amount' => $input['cost'] ?? $input['amount']] + $input, $currency);
 
             if (!array_key_exists('name', $input) || trim((string) $input['name']) === '') {
                 subscriptions_json(['error' => 'name is required.'], 400);
@@ -313,20 +325,21 @@ function subscriptions_handle_request(string $method): void
             }
 
             $stmt = $pdo->prepare(
-                'INSERT INTO subscriptions (user_id, name, amount, billing_period, start_date) ' .
-                'VALUES (:user_id, :name, :amount, :billing_period, :start_date)'
+                'INSERT INTO subscriptions (user_id, name, amount, currency, billing_period, start_date) ' .
+                'VALUES (:user_id, :name, :amount, :currency, :billing_period, :start_date)'
             );
             $stmt->execute([
                 'user_id' => $userId,
                 'name' => $name,
-                'amount' => round((float) $costVal, 2),
+                'amount' => $money['amount'],
+                'currency' => $money['currency'],
                 'billing_period' => $freq,
                 'start_date' => $startDate,
             ]);
 
             $newId = (int) $pdo->lastInsertId();
             $created = subscriptions_find($pdo, $userId, $newId);
-            subscriptions_json(subscriptions_row($created), 201);
+            subscriptions_json(subscriptions_row($created, $pdo), 201);
             exit;
         }
 
@@ -346,14 +359,14 @@ function subscriptions_handle_request(string $method): void
             $updates = [];
             $params = ['id' => $id, 'user_id' => $userId];
 
+            money_check_input_currency($input, $currency);
             if (array_key_exists('cost', $input) || array_key_exists('amount', $input)) {
-                $costVal = $input['cost'] ?? $input['amount'];
-                if (!is_numeric($costVal) || (float) $costVal <= 0) {
-                    subscriptions_json(['error' => 'cost must be a positive number.'], 400);
-                    exit;
+                $money = money_amount_fields($pdo, ['amount' => $input['cost'] ?? $input['amount']] + $input,
+                    $currency, $existing);
+                foreach ($money as $field => $value) {
+                    $updates[] = "$field = :$field";
+                    $params[$field] = $value;
                 }
-                $updates[] = 'amount = :amount';
-                $params['amount'] = round((float) $costVal, 2);
             }
 
             if (array_key_exists('name', $input)) {
@@ -386,6 +399,10 @@ function subscriptions_handle_request(string $method): void
                 $params['start_date'] = $dateVal;
             }
 
+            if (empty($updates) && (array_key_exists('cost', $input) || array_key_exists('amount', $input))) {
+                subscriptions_json(subscriptions_row($existing, $pdo));
+                exit;
+            }
             if (empty($updates)) {
                 subscriptions_json(['error' => 'No valid fields provided to update.'], 400);
                 exit;
@@ -396,12 +413,21 @@ function subscriptions_handle_request(string $method): void
             $stmt->execute($params);
 
             $updated = subscriptions_find($pdo, $userId, $id);
-            subscriptions_json(subscriptions_row($updated), 200);
+            subscriptions_json(subscriptions_row($updated, $pdo), 200);
             exit;
         }
 
 
         subscriptions_json(['error' => 'Method not allowed.'], 405);
+        exit;
+    } catch (InvalidArgumentException $e) {
+        if ($e->getCode() === 409 && !empty($_POST)
+            && !str_contains(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+            $_SESSION['subscriptions_error'] = $e->getMessage();
+            header('Location: ' . auth_base_path() . '/subscriptions.php', true, 303);
+            exit;
+        }
+        subscriptions_json(['error' => $e->getMessage()], $e->getCode() === 409 ? 409 : 400);
         exit;
     } catch (Throwable $e) {
         error_log('Subscriptions API error: ' . $e->getMessage());

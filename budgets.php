@@ -18,13 +18,14 @@
  * guarded by a per-session CSRF token, and answered with a 303 redirect
  * (Post/Redirect/Get) so a browser refresh never re-submits a change.
  *
- * All money is handled in integer cents so no float rounding can creep into a
- * total, a percentage, or the "low on funds" decision.
+ * Currency conversion and warning decisions use shared MySQL DECIMAL helpers.
+ * Monetary displays retain converted decimals until shared formatting.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
 require_once __DIR__ . '/partials/budget_alerts.php';
@@ -64,49 +65,6 @@ function e(?string $v): string
 }
 
 /**
- * Format integer cents as money. Whole dollars drop the cents ($260, $1,100);
- * anything with cents keeps two places ($349.55). Thousands are grouped.
- */
-function money(int $cents): string
-{
-    $neg     = $cents < 0;
-    $cents   = abs($cents);
-    $dollars = intdiv($cents, 100);
-    $rem     = $cents % 100;
-
-    $body = '$' . number_format($dollars);
-    if ($rem !== 0) {
-        $body .= '.' . str_pad((string) $rem, 2, '0', STR_PAD_LEFT);
-    }
-    return ($neg ? '-' : '') . $body;
-}
-
-/**
- * Row percentage: floor(spent * 100 / budget), as a whole number. Always rounds
- * down. Negative spending (a net refund) shows as 0%.
- */
-function row_pct(int $spentCents, int $budgetCents): int
-{
-    if ($spentCents < 0 || $budgetCents <= 0) {
-        return 0;
-    }
-    return intdiv($spentCents * 100, $budgetCents);
-}
-
-/**
- * Low on funds once spending reaches the threshold percent of the budget.
- * Compared with exact integer maths, not the rounded percent, so the boundary
- * is precise (e.g. 150 of 175 is exactly 85% and counts as low).
- */
-function is_low(int $spentCents, int $budgetCents): bool
-{
-    if ($budgetCents <= 0) {
-        return false;
-    }
-    return $spentCents * 100 >= LOW_FUNDS_THRESHOLD * $budgetCents;
-}
-
-/**
  * Header "% used": floored to one decimal place, with a trailing ".0" dropped.
  * 550 of 1100 -> "50", 550 of 900 -> "61.1".
  */
@@ -130,55 +88,21 @@ function cents_to_amount(int $cents): string
     return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
 }
 
-/**
- * Validate a user-entered budget amount and return [cents, error].
- * Exactly one of the two is non-null. Checks run in the order the card pins:
- * blank, not-a-number, negative, zero, then too-precise / too-large. Parsing is
- * done on the digits of the string, not via float, so the cents are exact.
- */
-function parse_amount_to_cents(string $raw): array
+/** Preserve the budget form's optional plus sign and leading decimal point. */
+function budgets_amount_input(string $raw): string
 {
-    $raw = trim($raw);
-    if ($raw === '') {
-        return [null, 'Please enter a budget amount.'];
-    }
-    // Optional sign, then either digits with an optional fraction, or a bare
-    // fraction like ".50". Commas, currency signs and letters all fail here.
-    if (!preg_match('/^[+-]?(\d+(\.\d+)?|\.\d+)$/', $raw)) {
-        return [null, 'Please enter a number.'];
-    }
+    $raw = preg_replace('/^\+/', '', trim($raw));
+    return preg_replace('/^([+-]?)\./', '${1}0.', $raw);
+}
 
-    $neg  = $raw[0] === '-';
-    $body = ltrim($raw, '+-');
-
-    $dot = strpos($body, '.');
-    if ($dot === false) {
-        $intPart  = $body;
-        $fracPart = '';
-    } else {
-        $intPart  = substr($body, 0, $dot);
-        $fracPart = substr($body, $dot + 1);
-    }
-    if ($intPart === '') {
-        $intPart = '0';
-    }
-
-    $isZero = (ltrim($intPart, '0') === '') && (ltrim($fracPart, '0') === '');
-    if ($neg && !$isZero) {
-        return [null, 'A budget cannot be a negative amount.'];
-    }
-    if ($isZero) {
-        return [null, 'A budget must be more than $0.'];
-    }
-    // More than two decimal places, or above the DECIMAL(10,2) ceiling.
-    if (strlen($fracPart) > 2) {
-        return [null, 'Please enter a valid dollar amount.'];
-    }
-    $cents = (int) $intPart * 100 + (int) str_pad($fracPart, 2, '0');
-    if ($cents > 9999999999) { // 99,999,999.99
-        return [null, 'Please enter a valid dollar amount.'];
-    }
-    return [$cents, null];
+/** Validate input through the shared currency parser; return [cents, error]. */
+function parse_amount_to_cents(string $raw, string $currency): array
+{
+    $raw = budgets_amount_input($raw);
+    $amount = money_parse_amount($raw, $currency);
+    return $amount === null
+        ? [null, 'Enter a positive amount up to ' . money_format(money_currency($currency)['precision'] ? '99999999.99' : '99999999', $currency) . ' with at most ' . money_currency($currency)['precision'] . ' decimal places.']
+        : [(int) str_replace('.', '', $amount), null];
 }
 
 /** Send a 303 redirect for Post/Redirect/Get and stop. */
@@ -203,13 +127,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $action = (string) ($_POST['action'] ?? '');
         $pdo    = db();
+        $currency = money_user_currency($pdo, $userId);
+        if (in_array($action, ['add', 'modify'], true)) {
+            money_check_input_currency($_POST, $currency);
+        }
 
         if ($action === 'add') {
             $category        = trim((string) ($_POST['category'] ?? ''));
-            [$cents, $amtErr] = parse_amount_to_cents((string) ($_POST['amount'] ?? ''));
+            [$cents, $amtErr] = parse_amount_to_cents((string) ($_POST['amount'] ?? ''), $currency);
 
-            if ($category === '') {
-                $err = 'Please enter a category.';
+            if ($category === '' || mb_strlen($category, 'UTF-8') > 50) {
+                $err = 'Enter a category from 1 to 50 characters.';
             } elseif ($amtErr !== null) {
                 $err = $amtErr;
             } else {
@@ -226,8 +154,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $err = 'You already have a budget for that category.';
                 } else {
                     try {
-                        $ins = $pdo->prepare('INSERT INTO budgets (user_id, category, amount) VALUES (?, ?, ?)');
-                        $ins->execute([$userId, $category, cents_to_amount((int) $cents)]);
+                        $ins = $pdo->prepare('INSERT INTO budgets (user_id, category, amount, currency) VALUES (?, ?, ?, ?)');
+                        $ins->execute([$userId, $category, cents_to_amount((int) $cents), $currency]);
                         redirect_to('budgets.php?edit=1');
                     } catch (PDOException $dup) {
                         if ($dup->getCode() === '23000') {
@@ -250,21 +178,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'modify') {
             $id              = (int) ($_POST['id'] ?? 0);
-            [$cents, $amtErr] = parse_amount_to_cents((string) ($_POST['amount'] ?? ''));
-
-            if ($amtErr !== null) {
-                $_SESSION['budgets_flash'] = [
-                    'error'  => $amtErr,
-                    'form'   => 'modify',
-                    'rowId'  => $id,
-                    'amount' => (string) ($_POST['amount'] ?? ''),
-                ];
-                redirect_to('budgets.php?edit=1&modify=' . $id);
+            $find = $pdo->prepare('SELECT amount, currency FROM budgets WHERE id = ? AND user_id = ?');
+            $find->execute([$id, $userId]);
+            $existing = $find->fetch();
+            if ($existing) {
+                $input = $_POST;
+                if (isset($input['amount']) && is_string($input['amount'])) {
+                    $input['amount'] = budgets_amount_input($input['amount']);
+                }
+                $fields = money_amount_fields($pdo, $input, $currency, $existing);
+                if ($fields) {
+                    $upd = $pdo->prepare('UPDATE budgets SET amount = ?, currency = ? WHERE id = ? AND user_id = ?');
+                    $upd->execute([$fields['amount'], $fields['currency'], $id, $userId]);
+                }
             }
-
-            // Scoped to the owner, so no one can edit another user's row.
-            $upd = $pdo->prepare('UPDATE budgets SET amount = ? WHERE id = ? AND user_id = ?');
-            $upd->execute([cents_to_amount((int) $cents), $id, $userId]);
             redirect_to('budgets.php?edit=1');
         }
 
@@ -276,6 +203,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Unknown action: change nothing.
+        redirect_to('budgets.php?edit=1');
+    } catch (InvalidArgumentException $ex) {
+        $_SESSION['budgets_flash'] = ['error' => $ex->getMessage()];
+        if (($_POST['action'] ?? '') === 'modify') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $_SESSION['budgets_flash'] += [
+                'form' => 'modify', 'rowId' => $id,
+                'amount' => is_string($_POST['amount'] ?? null) ? $_POST['amount'] : '',
+            ];
+            redirect_to('budgets.php?edit=1&modify=' . $id);
+        }
         redirect_to('budgets.php?edit=1');
     } catch (Throwable $ex) {
         // Never surface the driver message; it carries the database name/user.
@@ -307,23 +245,22 @@ try {
     //   Payment/Credit is excluded (paying the card is not a purchase); NULL kept
     //   matched to the budget by category name
     //   "this month" is the current calendar month
-    $sql = "
-        SELECT  b.id,
-                b.category,
-                b.amount AS budget,
-                COALESCE((
-                    SELECT SUM(t.amount)
-                      FROM transactions t
-                     WHERE t.user_id  = b.user_id
-                       AND t.category = b.category
-                       AND (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
-                       AND MONTH(t.transaction_date) = MONTH(CURDATE())
-                       AND YEAR(t.transaction_date)  = YEAR(CURDATE())
-                ), 0) AS spent
-        FROM    budgets b
-        WHERE   b.user_id = ?
-        ORDER BY b.category
-    ";
+    $moneyContext = money_context($pdo, $userId);
+    $currency = $moneyContext['currency'];
+    $budgetUsd = money_sql_convert('b.amount', 'b.currency', 'USD');
+    $budgetDisplay = money_sql_convert('b.amount', 'b.currency', $currency);
+    $spentUsd = money_sql_sum('t.amount', 't.currency', 'USD');
+    $spentDisplay = money_sql_sum('t.amount', 't.currency', $currency);
+    $spendingFilter = "FROM transactions t WHERE t.user_id = b.user_id AND t.category = b.category
+        AND (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
+        AND MONTH(t.transaction_date) = MONTH(CURDATE()) AND YEAR(t.transaction_date) = YEAR(CURDATE())";
+    $sql = "SELECT totals.*, (spent * 100 >= budget * " . LOW_FUNDS_THRESHOLD . ") AS isLow,
+        GREATEST(0, FLOOR(spent / NULLIF(budget, 0) * 100)) AS usedPercent
+        FROM (SELECT b.id, b.category, b.amount, b.currency, '{$currency}' AS displayCurrency,
+            {$budgetDisplay} AS displayAmount, {$budgetUsd} AS budget,
+            (SELECT {$spentUsd} {$spendingFilter}) AS spent,
+            (SELECT {$spentDisplay} {$spendingFilter}) AS displaySpent
+            FROM budgets b WHERE b.user_id = ?) totals ORDER BY category";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$userId]);
     $budgets = $stmt->fetchAll();
@@ -541,7 +478,7 @@ $monthLbl = strtoupper(date('F Y'));
 
     <div class="foot">
       <nav class="nav">
-        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
       <div class="who">
@@ -588,9 +525,9 @@ $monthLbl = strtoupper(date('F Y'));
       <!-- ---------------- SUMMARY ---------------- -->
       <div class="summary">
         <div class="month"><?= e($monthLbl) ?></div>
-        <div class="total"><?= e(money($totalSpentCents)) ?></div>
+        <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
         <div class="meta">
-          of <?= e(money($totalBudgetCents)) ?> monthly budget<?php
+          of <span data-money-sum="<?= e(json_encode(array_column($budgets, 'displayAmount'))) ?>">—</span> monthly budget<?php
             if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
             endif; ?>
         </div>
@@ -609,13 +546,14 @@ $monthLbl = strtoupper(date('F Y'));
           <form class="addform" method="post" action="budgets.php">
             <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="add">
+            <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
             <?php if ($flashError && $flashForm === 'add'): ?>
               <div class="formerr"><?= e($flashError) ?></div>
             <?php endif; ?>
             <div class="fields">
               <div class="field">
                 <label for="add-cat">Category</label>
-                <input id="add-cat" name="category" list="catopts" autocomplete="off"
+                <input id="add-cat" name="category" list="catopts" autocomplete="off" maxlength="50" required
                        value="<?= e($flashForm === 'add' ? $flashCategory : '') ?>">
                 <datalist id="catopts">
                   <option value="Housing and bills"></option>
@@ -626,8 +564,8 @@ $monthLbl = strtoupper(date('F Y'));
                 </datalist>
               </div>
               <div class="field">
-                <label for="add-amt">Amount</label>
-                <input id="add-amt" name="amount" inputmode="decimal"
+                <label for="add-amt">Amount (<span data-currency-label></span>)</label>
+                <input id="add-amt" name="amount" data-money-input required
                        value="<?= e($flashForm === 'add' ? $flashAmount : '') ?>">
               </div>
               <div class="field">
@@ -654,24 +592,26 @@ $monthLbl = strtoupper(date('F Y'));
           <?php foreach ($budgets as $b):
                 $sc   = (int) $b['spentCents'];
                 $bc   = (int) $b['budgetCents'];
-                $p    = row_pct($sc, $bc);
-                $low  = is_low($sc, $bc);
+                $p    = (int) $b['usedPercent'];
+                $low  = (bool) $b['isLow'];
                 $cls  = $p >= 100 ? '' : ($low ? 'near' : 'ok');
           ?>
             <div class="exp<?= $edit ? ' editing' : '' ?>">
               <div class="cat"><?= e($b['category']) ?></div>
               <div class="amt">
-                <?= e(money($sc)) ?>
-                <span class="of">of <?= e(money($bc)) ?></span>
+                <?= e(money_format($b['displaySpent'], $currency)) ?>
+                <span class="of">of <?= e(money_format($b['displayAmount'], $currency)) ?></span>
               </div>
               <div class="prog">
                 <?php if ($edit && $modifyId === (int) $b['id']): ?>
                   <form class="inline" method="post" action="budgets.php">
                     <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                     <input type="hidden" name="action" value="modify">
+                    <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
                     <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                    <input name="amount" inputmode="decimal"
-                           value="<?= e($flashForm === 'modify' ? $flashAmount : cents_to_amount($bc)) ?>">
+                    <input name="amount" data-money-input required aria-label="Budget amount in <?= e($currency) ?>"
+                           data-money-original="<?= e(money_round($b['displayAmount'], money_currency($currency)['precision'])) ?>"
+                           value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['displayAmount'], money_currency($currency)['precision'])) ?>">
                     <button class="btn sm primary" type="submit">Save</button>
                     <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
                   </form>
@@ -687,7 +627,10 @@ $monthLbl = strtoupper(date('F Y'));
                 <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
               </div>
               <?php if (!$edit):
-                    $alert = budget_alert((string) $b['category'], $sc, $bc);
+                    $alert = $b['budget'] > 0 && $b['spent'] >= 0
+                      ? budget_alert_for_percent((string) $b['category'], $p,
+                          money_format($b['displaySpent'], $currency), money_format($b['displayAmount'], $currency))
+                      : null;
                     if ($alert !== null):
                       $alertMod = $alert['level'] === 'warning' ? 'warning' : 'heads-up';
               ?>
@@ -714,5 +657,6 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </div>
 </div>
+<?php require __DIR__ . '/partials/money.php'; ?>
 </body>
 </html>

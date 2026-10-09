@@ -26,7 +26,8 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `DELETE` | `/api/bills.php?id=123` | Send the session cookie | `204` with no body. |
 | `GET` | `/api/goals.php` | Send the session cookie | `200` JSON array of the user's goals. Each has `id`, `name`, `term` (`short` or `long`), decimal-string `savedAmount` and `targetAmount`, and `completedOn` (a date or `null`). `savedAmount` is the sum of the goal's contributions. |
 | `POST` | `/api/goals.php` | JSON `{"name":"Travel fund","targetAmount":"2000.00"}`, plus optional `startingAmount` and `targetDate` (`YYYY-MM-DD`, future) | `201` with the new goal. A target date more than a year away makes it `long`, otherwise `short`. A starting amount is saved as the goal's first contribution. `401` without a session, `400` for invalid fields, `415` if the body is not JSON. |
-| `PATCH` | `/api/goals.php?id=123` | JSON `{"term":"short"}` or `{"term":"long"}`; `term` is the only editable field | `200` with the updated goal. `401` without a session, `404` for a missing or another user's goal, `400` for an invalid `id` or `term`, `415` if the body is not JSON. |
+| `PATCH` | `/api/goals.php?id=123` | JSON with at least one of `name`, `targetAmount`, `savedAmount`, `targetDate`, `monthlyContribution`, or `term`; dates and monthly contributions can be cleared with `null` | `200` with the updated goal. `401` without a session, `404` for a missing or another user's goal, `400` for invalid fields, `415` if the body is not JSON. Monetary input uses the selected currency; optional `inputCurrency` returns `409` if the preference changed. |
+| `DELETE` | `/api/goals.php?id=123` | Send the session cookie; the body is ignored | `200` with `deleted` and `id`. Deletes only an owned goal and its contributions; `401` without a session, `404` for a missing or another user's goal. |
 
 Bill JSON includes `id`, `name`, decimal-string `amount`, `dueDate`, `startDate`, `recurrence`, and `customIntervalDays`. `startDate` is the stored schedule anchor. In the full bill list, `dueDate` is also that anchor; in the upcoming view, it is the next occurrence on or after today's date in `America/New_York`. The upcoming view returns one next occurrence per bill. Editing or deleting a bill changes or removes its whole schedule.
 
@@ -151,3 +152,8 @@ db/schema.sql                   Database schema, including bills and goals
 db/seed-goals.sql               Test accounts goalterm1 and goalterm1u (password tester) with sample goals
 goals.php                       Goals page (overview, goals list, edit goal pop-up)
 ~~~
+
+
+Existing databases need `php db/migrate-currency.php` before currency-aware seeds or endpoints are used. Goals also add missing edit columns when accessed, including a separate currency for monthly contributions. Goal responses retain original amounts and include `currency`, `displayCurrency`, `displaySavedAmount`, `displayTargetAmount`, `monthlyContributionCurrency`, and `displayMonthlyContribution`. Unchanged edit prefills preserve the original amounts; saved-total edits add adjustments without rewriting previous contributions.
+
+Settings, shared frontend money helpers, and future Accounts/import integration are documented in [docs/frontend-currency-guide.md](docs/frontend-currency-guide.md).

@@ -20,6 +20,21 @@ declare(strict_types=1);
 const BUDGET_ALERT_HEADS_UP_PERCENT = 50;
 const BUDGET_ALERT_WARNING_PERCENT  = 90;
 
+/** Use a percentage calculated before display rounding and already-formatted amounts. */
+function budget_alert_for_percent(string $category, int $percent, string $spentMoney, string $budgetMoney): ?array
+{
+    if ($percent < BUDGET_ALERT_HEADS_UP_PERCENT) {
+        return null;
+    }
+    $warning = $percent >= BUDGET_ALERT_WARNING_PERCENT;
+    return [
+        'level' => $warning ? 'warning' : 'heads_up',
+        'percent' => $percent,
+        'message' => sprintf("%s! You've used %d%% of your %s budget (%s of %s).",
+            $warning ? 'Warning' : 'Heads up', $percent, $category, $spentMoney, $budgetMoney),
+    ];
+}
+
 if (!function_exists('budget_alert_money')) {
     /**
      * Format integer cents as money for an alert message: always two decimal
