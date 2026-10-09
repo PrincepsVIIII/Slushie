@@ -491,7 +491,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\"name\":\"Hacked\"}",
+          "raw": "{\"userId\":2}",
           "options": {
             "raw": {
               "language": "json"
@@ -979,7 +979,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
-              "pm.test('Allow header lists GET, POST and PATCH', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, POST, PATCH'));"
+              "pm.test('Allow header lists GET, POST, PATCH and DELETE', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, POST, PATCH, DELETE'));"
             ]
           }
         }
@@ -1015,7 +1015,7 @@
       "response": []
     },
     {
-      "name": "14 - DELETE is not allowed",
+      "name": "14 - HEAD is not allowed",
       "event": [
         {
           "listen": "test",
@@ -1028,22 +1028,16 @@
         }
       ],
       "request": {
-        "method": "DELETE",
+        "method": "HEAD",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "raw": "{{base_url}}/api/goals.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
             "goals.php"
-          ],
-          "query": [
-            {
-              "key": "id",
-              "value": "{{japan_id}}"
-            }
           ]
         }
       },

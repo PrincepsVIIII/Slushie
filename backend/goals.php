@@ -10,6 +10,11 @@ declare(strict_types=1);
  * or change another account's goals. Clients never send a user id.
  *
  * POST creates a goal (name, target amount, optional starting amount and date).
+ * PATCH ?id=<id> edits a goal. Every field is optional but at least one is
+ * required: name, targetAmount, savedAmount (the total saved so far),
+ * targetDate and monthlyContribution (null clears either), and term. Changing
+ * savedAmount adds one goal_contributions row for the difference (it can be
+ * negative), so the saved amount stays the sum of the contributions.
  * DELETE ?id=<id> removes one of the user's goals (its contributions go with it
  * through the ON DELETE CASCADE foreign key). The request body is ignored.
  * A goal's saved amount is the sum of its goal_contributions rows, so
@@ -67,18 +72,85 @@ function goals_input(): array
     return get_object_vars($input);
 }
 
-/** Only a goal's term is editable for now. */
+/**
+ * Validates an edit. Every field is optional but at least one is required.
+ * Returns only the fields that were sent: name, target (cents), saved (cents),
+ * date (Y-m-d or null to clear), monthly (cents or null to clear) and term.
+ */
 function goals_fields(array $input): array
 {
-    if (!$input || array_diff(array_keys($input), ['term'])) {
+    $allowed = ['name', 'targetAmount', 'savedAmount', 'targetDate', 'monthlyContribution', 'term'];
+    if (!$input || array_diff(array_keys($input), $allowed)) {
         goals_error(400, 'Unknown or missing goal fields.');
     }
 
-    $term = $input['term'] ?? null;
-    if (!is_string($term) || !in_array($term, ['short', 'long'], true)) {
-        goals_error(400, 'term must be short or long.');
+    $fields = [];
+
+    if (array_key_exists('name', $input)) {
+        $name = $input['name'];
+        if (!is_string($name)) {
+            goals_error(400, 'name must be a string.');
+        }
+        $name = trim(preg_replace('/\s+/', ' ', $name));
+        if (!preg_match('/^[A-Za-z0-9 ]{1,100}$/', $name)) {
+            goals_error(400, 'name must be 1 to 100 letters, numbers and spaces.');
+        }
+        $fields['name'] = $name;
     }
-    return ['term' => $term];
+
+    if (array_key_exists('targetAmount', $input)) {
+        $target = goals_parse_money($input['targetAmount'], false);
+        if ($target === null) {
+            goals_error(400, 'targetAmount must be a dollar amount above 0.');
+        }
+        $fields['target'] = $target;
+    }
+
+    if (array_key_exists('savedAmount', $input)) {
+        $saved = goals_parse_money($input['savedAmount'], true);
+        if ($saved === null) {
+            goals_error(400, 'savedAmount must be a dollar amount of 0 or more.');
+        }
+        $fields['saved'] = $saved;
+    }
+
+    if (array_key_exists('targetDate', $input)) {
+        $date = $input['targetDate'];
+        if ($date === null || $date === '') {
+            $fields['date'] = null;
+        } else {
+            $zone = new DateTimeZone('America/New_York');
+            $parsed = is_string($date) ? DateTimeImmutable::createFromFormat('!Y-m-d', $date, $zone) : false;
+            $today = new DateTimeImmutable('today', $zone);
+            if ($parsed === false || $parsed->format('Y-m-d') !== $date || $parsed <= $today) {
+                goals_error(400, 'targetDate must be a future date (YYYY-MM-DD).');
+            }
+            $fields['date'] = $date;
+        }
+    }
+
+    if (array_key_exists('monthlyContribution', $input)) {
+        $monthly = $input['monthlyContribution'];
+        if ($monthly === null || $monthly === '') {
+            $fields['monthly'] = null;
+        } else {
+            $cents = goals_parse_money($monthly, false);
+            if ($cents === null) {
+                goals_error(400, 'monthlyContribution must be a dollar amount above 0.');
+            }
+            $fields['monthly'] = $cents;
+        }
+    }
+
+    if (array_key_exists('term', $input)) {
+        $term = $input['term'];
+        if (!is_string($term) || !in_array($term, ['short', 'long'], true)) {
+            goals_error(400, 'term must be short or long.');
+        }
+        $fields['term'] = $term;
+    }
+
+    return $fields;
 }
 
 /** Dollar string such as "1200" or "1200.50" to integer cents, or null if invalid. */
@@ -139,7 +211,13 @@ function goals_new_fields(array $input): array
         }
     }
 
-    return ['name' => $name, 'target' => $target, 'starting' => $starting, 'term' => $term];
+    return [
+        'name' => $name,
+        'target' => $target,
+        'starting' => $starting,
+        'term' => $term,
+        'date' => ($date !== null && $date !== '') ? $date : null,
+    ];
 }
 
 /** Decimal string such as "1200.00" to integer cents. */
@@ -162,17 +240,47 @@ function goals_row(array $row): array
         'savedAmount' => goals_money_string(goals_cents((string) $row['saved_amount'])),
         'targetAmount' => goals_money_string(goals_cents((string) $row['target_amount'])),
         'completedOn' => $row['completed_on'] === null ? null : (string) $row['completed_on'],
+        'targetDate' => $row['target_date'] === null ? null : (string) $row['target_date'],
+        'monthlyContribution' => $row['monthly_contribution'] === null
+            ? null
+            : goals_money_string(goals_cents((string) $row['monthly_contribution'])),
     ];
 }
 
 const GOALS_SELECT = 'SELECT g.id, g.name, g.term, g.target_amount, g.completed_on, '
+    . 'g.target_date, g.monthly_contribution, '
     . 'COALESCE(SUM(c.amount), 0) AS saved_amount '
     . 'FROM goals g LEFT JOIN goal_contributions c ON c.goal_id = g.id ';
-const GOALS_GROUP = ' GROUP BY g.id, g.name, g.term, g.target_amount, g.completed_on';
+const GOALS_GROUP = ' GROUP BY g.id, g.name, g.term, g.target_amount, g.completed_on, '
+    . 'g.target_date, g.monthly_contribution';
+
+/**
+ * Databases created before goals could be edited have no target_date or
+ * monthly_contribution column. Add whichever is missing, once per request.
+ */
+function goals_ensure_columns(PDO $connection): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $query = $connection->query(
+        "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'goals'"
+    );
+    $have = array_map('strtolower', $query->fetchAll(PDO::FETCH_COLUMN));
+    if (!in_array('target_date', $have, true)) {
+        $connection->exec('ALTER TABLE goals ADD COLUMN target_date DATE NULL');
+    }
+    if (!in_array('monthly_contribution', $have, true)) {
+        $connection->exec('ALTER TABLE goals ADD COLUMN monthly_contribution DECIMAL(10, 2) NULL');
+    }
+    $done = true;
+}
 
 /** Every goal the user owns, oldest first, in the API's JSON shape. */
 function goals_fetch_all(PDO $connection, int $userId): array
 {
+    goals_ensure_columns($connection);
     $query = $connection->prepare(GOALS_SELECT . 'WHERE g.user_id = :user_id' . GOALS_GROUP . ' ORDER BY g.id ASC');
     $query->execute(['user_id' => $userId]);
     return array_map('goals_row', $query->fetchAll());
@@ -180,6 +288,7 @@ function goals_fetch_all(PDO $connection, int $userId): array
 
 function goals_find(PDO $connection, int $userId, int $id): ?array
 {
+    goals_ensure_columns($connection);
     $query = $connection->prepare(
         GOALS_SELECT . 'WHERE g.user_id = :user_id AND g.id = :id' . GOALS_GROUP
     );
@@ -226,6 +335,7 @@ function goals_handle_request(string $method): void
 
     try {
         $connection = db();
+        goals_ensure_columns($connection);
 
         if ($method === 'GET') {
             goals_json(goals_fetch_all($connection, $userId));
@@ -236,8 +346,8 @@ function goals_handle_request(string $method): void
             $today = (new DateTimeImmutable('today', new DateTimeZone('America/New_York')))->format('Y-m-d');
             $connection->beginTransaction();
             $insert = $connection->prepare(
-                'INSERT INTO goals (user_id, name, term, target_amount, completed_on) '
-                . 'VALUES (:user_id, :name, :term, :target, :completed_on)'
+                'INSERT INTO goals (user_id, name, term, target_amount, completed_on, target_date) '
+                . 'VALUES (:user_id, :name, :term, :target, :completed_on, :target_date)'
             );
             $insert->execute([
                 'user_id' => $userId,
@@ -245,6 +355,7 @@ function goals_handle_request(string $method): void
                 'term' => $new['term'],
                 'target' => goals_money_string($new['target']),
                 'completed_on' => $new['starting'] >= $new['target'] ? $today : null,
+                'target_date' => $new['date'],
             ]);
             $goalId = (int) $connection->lastInsertId();
             if ($new['starting'] > 0) {
@@ -278,11 +389,63 @@ function goals_handle_request(string $method): void
             return;
         }
 
-        if (goals_find($connection, $userId, $id) === null) {
+        $current = goals_find($connection, $userId, $id);
+        if ($current === null) {
             goals_error(404, 'Goal not found.');
         }
-        $query = $connection->prepare('UPDATE goals SET term = :term WHERE id = :id AND user_id = :user_id');
-        $query->execute($fields + ['id' => $id, 'user_id' => $userId]);
+
+        $targetCents = $fields['target'] ?? goals_cents($current['targetAmount']);
+        $savedCents = goals_cents($current['savedAmount']);
+        $newSaved = $fields['saved'] ?? $savedCents;
+        if ($newSaved > $targetCents) {
+            goals_error(400, 'savedAmount cannot be more than targetAmount.');
+        }
+
+        $today = (new DateTimeImmutable('today', new DateTimeZone('America/New_York')))->format('Y-m-d');
+        $set = [];
+        $params = ['id' => $id, 'user_id' => $userId];
+        if (array_key_exists('name', $fields)) {
+            $set[] = 'name = :name';
+            $params['name'] = $fields['name'];
+        }
+        if (array_key_exists('term', $fields)) {
+            $set[] = 'term = :term';
+            $params['term'] = $fields['term'];
+        }
+        if (array_key_exists('target', $fields)) {
+            $set[] = 'target_amount = :target';
+            $params['target'] = goals_money_string($fields['target']);
+        }
+        if (array_key_exists('date', $fields)) {
+            $set[] = 'target_date = :target_date';
+            $params['target_date'] = $fields['date'];
+        }
+        if (array_key_exists('monthly', $fields)) {
+            $set[] = 'monthly_contribution = :monthly';
+            $params['monthly'] = $fields['monthly'] === null ? null : goals_money_string($fields['monthly']);
+        }
+        if (array_key_exists('target', $fields) || array_key_exists('saved', $fields)) {
+            // Completed once the total reaches the goal amount, and open again if it drops below.
+            $set[] = 'completed_on = :completed_on';
+            $params['completed_on'] = $newSaved >= $targetCents ? ($current['completedOn'] ?? $today) : null;
+        }
+
+        $connection->beginTransaction();
+        if ($set) {
+            $update = $connection->prepare('UPDATE goals SET ' . implode(', ', $set) . ' WHERE id = :id AND user_id = :user_id');
+            $update->execute($params);
+        }
+        if ($newSaved !== $savedCents) {
+            $contribution = $connection->prepare(
+                'INSERT INTO goal_contributions (goal_id, amount, contributed_on) VALUES (:goal_id, :amount, :day)'
+            );
+            $contribution->execute([
+                'goal_id' => $id,
+                'amount' => goals_money_string($newSaved - $savedCents),
+                'day' => $today,
+            ]);
+        }
+        $connection->commit();
 
         $goal = goals_find($connection, $userId, $id);
         if ($goal === null) {
