@@ -106,8 +106,8 @@ function transactions_handle_create(): void
 }
 
 // ---------------------------------------------------------------------------
-// Cards #219 and #97: list and edit the logged-in user's transactions.
-// Reached through api/transactions.php with GET (list) and PATCH (edit).
+// Cards #219 and #97: list, edit, and remove the logged-in user's transactions.
+// Reached through api/transactions.php with GET (list or one), PATCH (edit), and DELETE (remove).
 // The user always comes from the session. An optional ?username= must match it.
 // ---------------------------------------------------------------------------
 
@@ -188,11 +188,12 @@ function transactions_handle_api(string $method): void
             }
         }
 
-        if ($method === 'GET') {
+        // GET with no id returns the whole list
+        if ($method === 'GET' && !isset($_GET['id'])) {
             transactions_json(array_map('transactions_row', transactions_select($connection, $userId)));
         }
 
-        // PATCH needs a positive whole-number id
+        // GET one, PATCH and DELETE need a positive whole-number id
         $rawId = (string) ($_GET['id'] ?? '');
         if (!ctype_digit($rawId) || (int) $rawId < 1) {
             transactions_json(['error' => 'A valid transaction id is required.'], 400);
@@ -205,8 +206,21 @@ function transactions_handle_api(string $method): void
             transactions_json(['error' => 'Transaction not found.'], 404);
         }
 
+        // #202: GET one transaction (404 once it has been deleted)
+        if ($method === 'GET') {
+            transactions_json(transactions_row($existing));
+        }
+
         if ($method === 'PATCH') {
             transactions_handle_update($connection, $userId, $id, $existing);
+        }
+
+        // #97: remove one of this user's transactions
+        if ($method === 'DELETE') {
+            $stmt = $connection->prepare('DELETE FROM transactions WHERE id = ? AND user_id = ?');
+            $stmt->execute([$id, $userId]);
+            http_response_code(204); // 204 No Content: removed, nothing to send back (card #202)
+            exit;
         }
     } catch (InvalidArgumentException $error) {
         transactions_json(['error' => $error->getMessage()], $error->getCode() === 409 ? 409 : 400);
