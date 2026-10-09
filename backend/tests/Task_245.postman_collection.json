@@ -1,0 +1,672 @@
+{
+  "info": {
+    "name": "Task 245",
+    "description": "Delete goal API checks (card #245). Run the whole collection in order with the Collection Runner, against a server where db/seed-goals.sql has been applied (accounts goalterm1 and goalterm1u, password tester). Set base_url to the server's cse-442q URL with no /api and no trailing slash. It deletes the Delete Me goal, so run php db/db-seed.php on the server again before the next run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Logout (start clean)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "01 - Logged out delete is rejected (Test 7)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Login as goalterm1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goalterm1"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "03 - List goals and note the ids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const goals = pm.response.json();",
+              "const find = n => goals.find(g => g.name === n);",
+              "pm.test('Delete Me and Japan Trip are seeded (run db/db-seed.php if not)', () => { pm.expect(find('Delete Me')).to.exist; pm.expect(find('Japan Trip')).to.exist; });",
+              "pm.collectionVariables.set('delete_me_id', String(find('Delete Me').id));",
+              "pm.collectionVariables.set('japan_id', String(find('Japan Trip').id));",
+              "pm.collectionVariables.set('before_goals', JSON.stringify(goals));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Non-numeric id is rejected (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=abc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "abc"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Missing id is rejected (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Negative id is rejected (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=-1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "-1"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Nonexistent goal is not found (Test 5)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=2147483647",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "2147483647"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Logout goalterm1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "09 - Login as goalterm1u",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goalterm1u"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "10 - Cannot delete another user's goal (Test 6)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Logout goalterm1u",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "12 - Login as goalterm1 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goalterm1"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "13 - Japan Trip is still there (Test 6)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Japan Trip still exists', () => pm.expect(pm.response.json().some(g => g.name === 'Japan Trip')).to.be.true);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 - Delete Me is deleted, body is ignored (Tests 1 and 8)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{delete_me_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{delete_me_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Japan Trip\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Only Delete Me is gone, others unchanged (Tests 1, 2 and 8)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const before = JSON.parse(pm.collectionVariables.get('before_goals'));",
+              "const after = pm.response.json();",
+              "pm.test('No goal named Delete Me', () => pm.expect(after.some(g => g.name === 'Delete Me')).to.be.false);",
+              "pm.test('Every other goal is unchanged (name, saved, target, term)', () => pm.expect(after).to.eql(before.filter(g => g.name !== 'Delete Me')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 - Deleting again is not found (Test 3)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{delete_me_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{delete_me_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17 - Logout goalterm1 (end)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "goals_password",
+      "value": "tester"
+    },
+    {
+      "key": "delete_me_id",
+      "value": ""
+    },
+    {
+      "key": "japan_id",
+      "value": ""
+    },
+    {
+      "key": "before_goals",
+      "value": ""
+    }
+  ]
+}
