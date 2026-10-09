@@ -1,5 +1,7 @@
 # Currency frontend (checkpoint 3)
 
+For new pages, start with the [short frontend currency guide](frontend-currency-guide.md).
+
 Settings is available at `settings.php`. The searchable picker uses the Settings API's registry, an explicit CSRF-protected Save, and a reload after saving. Failed saves retain the pending choice. Other monetary tabs receive a storage event and reload on focus/visibility restoration. Saving still works when browser storage is unavailable.
 
 Overview, Budgets, Goals, Bills, Subscriptions, and Add Transaction now use the selected currency. Original monetary pairs stay in the database. Budget/goal status and percentages retain their existing common-currency calculations. Bill estimates and goal recommendations use exact scaled decimal arithmetic, rounding only at display or the recommended input unit.
