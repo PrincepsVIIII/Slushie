@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-// POST adds a manual purchase (#223/#234), GET lists and PATCH edits (#219)
+// POST adds a manual purchase (#223/#234), GET lists and PATCH edits (#219), DELETE removes (#97)
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
-if (!in_array($method, ['GET', 'POST', 'PATCH'], true)) {
-    header('Allow: GET, POST, PATCH');
+if (!in_array($method, ['GET', 'POST', 'PATCH', 'DELETE'], true)) {
+    header('Allow: GET, POST, PATCH, DELETE');
     http_response_code(405);
     exit;
 }
