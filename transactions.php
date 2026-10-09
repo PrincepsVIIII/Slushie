@@ -215,6 +215,7 @@ try {
   .field-group input:focus,.field-group select:focus{outline:none;border-color:var(--accent)}
   .field-error{color:var(--accent);font-size:12px;margin-top:3px}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
+  .remove-box{max-width:400px}
 
   /* Mobile menu (three lines, top left), same as subscriptions.php */
   .topbar-left{display:flex;align-items:center;gap:12px}
@@ -547,6 +548,59 @@ try {
   showMessage(PROMPT);
 })();
 </script>
+<!-- ==================== #97: Remove Transaction confirmation ==================== -->
+<div class="modal" id="remove-modal" role="alertdialog" aria-modal="true" aria-labelledby="remove-title" aria-describedby="remove-text" hidden>
+  <div class="modal-box remove-box">
+    <h2 id="remove-title">Remove this transaction?</h2>
+    <p class="modal-sub" id="remove-text">Are you sure you want to delete this transaction? This will remove it from your records, and you can't undo this action.</p>
+    <div class="modal-error" id="remove-error" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="remove-cancel">Cancel</button>
+      <button type="button" class="btn primary" id="remove-confirm">Remove</button>
+    </div>
+  </div>
+</div>
+<script type="module">
+// #97: Remove asks first, then sends DELETE to api/transactions.php?id=<id>
+const $ = id => document.getElementById(id);
+let target = null, reload = null;
+
+window.openRemove = (row, afterRemove) => {
+  target = row;
+  reload = afterRemove;
+  $('remove-error').hidden = true;
+  $('remove-modal').hidden = false;
+  $('remove-cancel').focus();
+};
+const close = () => { $('remove-modal').hidden = true; target = null; };
+$('remove-cancel').addEventListener('click', close);
+
+$('remove-confirm').addEventListener('click', async () => {
+  if (!target) return;
+  try {
+    const response = await fetch('api/transactions.php?id=' + encodeURIComponent(target.id), {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    // 200 or 204 means it was removed; anything else keeps the row and shows why (card #204)
+    if (!response.ok) {
+      $('remove-error').textContent =
+        response.status === 404 ? 'Transaction not found.'
+        : response.status === 401 || response.status === 403 ? 'You are not authorized to delete this transaction.'
+        : 'Unable to delete transaction. Please try again.';
+      $('remove-error').hidden = false;
+      return;
+    }
+    close();
+    if (reload) await reload();
+  } catch {
+    $('remove-error').textContent = 'Unable to delete transaction. Please try again.';
+    $('remove-error').hidden = false;
+  }
+});
+</script>
+
 <!-- ==================== #218: list, total, and Modify mode ==================== -->
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
