@@ -8,8 +8,10 @@
  * (backend/auth/session.php), so a logged-out visitor goes to the login page.
  *
  * DATA: goals come from the database through backend/goals.php, scoped to the
- * logged-in user. The Edit Goal pop-up saves a goal's term with
- * PATCH api/goals.php?id=<goal id> and only updates the tag once that succeeds.
+ * logged-in user. The Edit Goal pop-up is prefilled from the goal and saves
+ * with PATCH api/goals.php?id=<goal id>, sending only the fields that changed
+ * (name, targetAmount, savedAmount, targetDate, monthlyContribution, term),
+ * then reloads the page once that succeeds.
  *
  * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
  * the page so the overview totals and list stay correct.
@@ -67,6 +69,9 @@ try {
             'saved'        => goals_cents($g['savedAmount']),
             'target'       => goals_cents($g['targetAmount']),
             'completed_on' => $g['completedOn'],
+            // Optional: only present once the backend returns them.
+            'target_date'  => $g['targetDate'] ?? null,
+            'monthly'      => $g['monthlyContribution'] ?? null,
         ];
     }
     $savedThisMonth = goals_saved_this_month($pdo, $userId);
@@ -221,6 +226,7 @@ function pct(int $saved, int $target): int
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
+  .modal-box.wide .term-row{margin-bottom:0}
   .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 
   /* Create Goal pop-up */
@@ -350,7 +356,8 @@ function pct(int $saved, int $target): int
                 $term = $g['term'] === 'long' ? 'long' : 'short';
           ?>
             <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>"
-                data-saved="<?= (int) $g['saved'] ?>" data-target="<?= (int) $g['target'] ?>">
+                data-saved="<?= (int) $g['saved'] ?>" data-target="<?= (int) $g['target'] ?>"
+                data-date="<?= e($g['target_date']) ?>" data-monthly="<?= e($g['monthly']) ?>">
               <div class="goal-main">
                 <div class="goal-line">
                   <span class="goal-name"><?= e($g['name']) ?></span>
@@ -427,19 +434,55 @@ function pct(int $saved, int $target): int
 
 <!-- ==================== EDIT GOAL POP-UP ==================== -->
 <div class="modal" id="edit-goal-popup" role="dialog" aria-modal="true" aria-labelledby="edit-goal-heading" hidden>
-  <div class="modal-box">
+  <form class="modal-box wide" id="edit-goal-form" novalidate>
     <h2 id="edit-goal-heading">Edit Goal</h2>
-    <p class="goal-label" id="edit-goal-name"></p>
-    <div class="term-row">
-      <div><span>Current term</span><br><strong id="edit-goal-term"></strong></div>
-      <button type="button" class="btn" id="edit-goal-change">Change Term</button>
+    <p class="sub-line">Update this goal. Your changes are saved when you click Okay.</p>
+    <div class="create-grid">
+      <div class="fields">
+        <div class="field full">
+          <label for="edit-name">Goal name</label>
+          <input type="text" id="edit-name" maxlength="100" placeholder="e.g. Travel fund" autocomplete="off">
+          <p class="hint">Letters, numbers and spaces only.</p>
+        </div>
+        <div class="field">
+          <label for="edit-amount">Goal amount</label>
+          <input type="text" id="edit-amount" inputmode="decimal" placeholder="$ 0.00" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="edit-saved">Total so far</label>
+          <input type="text" id="edit-saved" inputmode="decimal" placeholder="$ 0.00" autocomplete="off">
+          <p class="hint">Saved toward this goal so far.</p>
+        </div>
+        <div class="field">
+          <label for="edit-date">Desired completion date <small>Optional</small></label>
+          <input type="date" id="edit-date">
+          <p class="hint">Clear the date to remove it.</p>
+        </div>
+        <div class="field">
+          <label for="edit-monthly">Monthly contribution <small>Optional</small></label>
+          <input type="text" id="edit-monthly" inputmode="decimal" placeholder="Use recommended amount" autocomplete="off">
+          <p class="hint">Used for the plan preview.</p>
+        </div>
+        <div class="field full">
+          <div class="term-row">
+            <div><span>Current term</span><br><strong id="edit-goal-term"></strong></div>
+            <button type="button" class="btn" id="edit-goal-change">Change Term</button>
+          </div>
+        </div>
+      </div>
+      <div class="plan" aria-live="polite">
+        <h3>Your savings plan</h3>
+        <div class="plan-big" id="edit-plan-title">Let's make a plan</div>
+        <p id="edit-plan-text">Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.</p>
+      </div>
     </div>
-    <p class="modal-error" id="edit-goal-error" role="alert" hidden></p>
-    <div class="modal-actions">
+    <p class="modal-error" id="edit-goal-error" role="alert" hidden style="margin-top:16px"></p>
+    <div class="modal-actions" style="margin-top:20px">
       <button type="button" class="btn danger spacer" id="edit-goal-delete">Delete</button>
-      <button type="button" class="btn primary" id="edit-goal-okay">Okay</button>
+      <button type="button" class="btn" id="edit-goal-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="edit-goal-okay">Okay</button>
     </div>
-  </div>
+  </form>
 </div>
 
 <!-- ==================== DELETE GOAL CONFIRMATION ==================== -->
@@ -457,43 +500,121 @@ function pct(int $saved, int $target): int
 </div>
 
 <script>
-// Edit Goal pop-up. Each goal's overflow (three dots) button opens the pop-up
-// for that goal. "Change Term" flips Short Term / Long Term inside the pop-up.
-// "Okay" saves it with PATCH api/goals.php and, once that succeeds, updates the
-// goal's tag and closes the pop-up. Escape or a click outside the box closes it
-// without saving. "Delete" is handled by the Delete Goal block below.
+// Edit Goal pop-up. Each goal's overflow (three dots) button opens it, prefilled
+// with that goal's name, goal amount, total so far, desired date and monthly
+// contribution. The savings plan panel works like the Create Goal one.
+// "Change Term" flips Short Term / Long Term. "Okay" validates, sends only the
+// changed fields with PATCH api/goals.php?id=<id> and reloads the page on
+// success. Cancel, Escape or a click outside the box closes it without saving.
+// "Delete" is handled by the Delete Goal block below.
 (function () {
   'use strict';
 
-  var popup  = document.getElementById('edit-goal-popup');
-  var nameEl = document.getElementById('edit-goal-name');
-  var termEl = document.getElementById('edit-goal-term');
-  var change = document.getElementById('edit-goal-change');
-  var okay   = document.getElementById('edit-goal-okay');
-  var errEl  = document.getElementById('edit-goal-error');
-  var item = null;     // the goal <li> being edited
-  var pending = null;  // 'short' or 'long', not applied until Okay
+  var popup   = document.getElementById('edit-goal-popup');
+  var form    = document.getElementById('edit-goal-form');
+  var nameIn  = document.getElementById('edit-name');
+  var amtIn   = document.getElementById('edit-amount');
+  var savedIn = document.getElementById('edit-saved');
+  var dateIn  = document.getElementById('edit-date');
+  var monthIn = document.getElementById('edit-monthly');
+  var termEl  = document.getElementById('edit-goal-term');
+  var change  = document.getElementById('edit-goal-change');
+  var okay    = document.getElementById('edit-goal-okay');
+  var cancel  = document.getElementById('edit-goal-cancel');
+  var errEl   = document.getElementById('edit-goal-error');
+  var planTitle = document.getElementById('edit-plan-title');
+  var planText  = document.getElementById('edit-plan-text');
+  var inputs = [nameIn, amtIn, savedIn, dateIn, monthIn];
+  var item = null;      // the goal <li> being edited
+  var original = null;  // the values the pop-up was opened with
+  var pending = null;   // 'short' or 'long', not applied until Okay
 
   function label(t) { return t === 'long' ? 'Long Term' : 'Short Term'; }
 
-  function render() {
-    termEl.textContent = label(pending);
+  // "$1,200.50" or "1200.5" to a plain "1200.50" string, or null if not a valid amount.
+  function cleanMoney(v) {
+    v = v.replace(/[$,\s]/g, '');
+    if (!/^[0-9]{1,8}(\.[0-9]{1,2})?$/.test(v)) { return null; }
+    return v;
+  }
+  function toCents(v) { return Math.round(parseFloat(v) * 100); }
+  function fromCents(c) { return (c / 100).toFixed(2); }
+  function dollars(n) {
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function renderPlan() {
+    var target = cleanMoney(amtIn.value);
+    var saved = savedIn.value.trim() === '' ? '0' : cleanMoney(savedIn.value);
+    if (target === null || saved === null || parseFloat(target) <= 0) {
+      planTitle.textContent = "Let's make a plan";
+      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+      return;
+    }
+    var remaining = parseFloat(target) - parseFloat(saved);
+    if (remaining <= 0) {
+      planTitle.textContent = 'Already there';
+      planText.textContent = 'Your total so far covers this goal.';
+      return;
+    }
+    var monthly = cleanMoney(monthIn.value);
+    if (monthly !== null && parseFloat(monthly) > 0) {
+      var months = Math.ceil(remaining / parseFloat(monthly));
+      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+      planText.textContent = 'Saving ' + dollars(parseFloat(monthly)) + ' a month, you would reach ' + dollars(parseFloat(target)) + '.';
+      return;
+    }
+    if (dateIn.value && dateIn.value > todayStr()) {
+      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+      var m = Math.max(1, Math.ceil(days / 30.44));
+      planTitle.textContent = dollars(Math.ceil(remaining / m * 100) / 100) + ' a month';
+      planText.textContent = 'Recommended to save ' + dollars(remaining) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+      return;
+    }
+    planTitle.textContent = dollars(remaining) + ' left to save';
+    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
   }
 
   function open(li) {
     item = li;
-    popup._goalItem = li;
-    pending = li.getAttribute('data-term');
-    nameEl.textContent = li.querySelector('.goal-name').textContent;
-    render();
+    popup._goalItem = li; // the Delete Goal block reads this
+    original = {
+      name:    li.querySelector('.goal-name').textContent,
+      target:  parseInt(li.getAttribute('data-target'), 10) || 0,
+      saved:   parseInt(li.getAttribute('data-saved'), 10) || 0,
+      date:    li.getAttribute('data-date') || '',
+      monthly: li.getAttribute('data-monthly') || '',
+      term:    li.getAttribute('data-term')
+    };
+    nameIn.value  = original.name;
+    amtIn.value   = fromCents(original.target);
+    savedIn.value = fromCents(original.saved);
+    dateIn.value  = original.date;
+    monthIn.value = original.monthly === '' ? '' : fromCents(toCents(original.monthly));
+    pending = original.term;
+    termEl.textContent = label(pending);
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
     errEl.hidden = true;
+    okay.disabled = false;
+    renderPlan();
     popup.hidden = false;
-    change.focus();
+    nameIn.focus();
   }
 
   function close() {
     popup.hidden = true;
     item = null;
+  }
+
+  function fail(input, message) {
+    input.setAttribute('aria-invalid', 'true');
+    errEl.textContent = message;
+    errEl.hidden = false;
+    input.focus();
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.goal-item .dots'), function (btn) {
@@ -502,49 +623,85 @@ function pct(int $saved, int $target): int
 
   change.addEventListener('click', function () {
     pending = pending === 'long' ? 'short' : 'long';
-    render();
+    termEl.textContent = label(pending);
   });
 
-  okay.addEventListener('click', function () {
-    var target = item;
-    if (!target || pending === target.getAttribute('data-term')) { close(); return; }
+  inputs.forEach(function (i) {
+    i.addEventListener('input', function () {
+      i.removeAttribute('aria-invalid');
+      errEl.hidden = true;
+      renderPlan();
+    });
+  });
 
-    okay.disabled = true;
-    change.disabled = true;
+  cancel.addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!item) { return; }
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
     errEl.hidden = true;
 
-    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+    var name = nameIn.value.replace(/\s+/g, ' ').trim();
+    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
+    }
+    var target = cleanMoney(amtIn.value);
+    if (target === null || parseFloat(target) <= 0) {
+      return fail(amtIn, 'Enter a goal amount above $0.');
+    }
+    var saved = savedIn.value.trim() === '' ? '0' : cleanMoney(savedIn.value);
+    if (saved === null || toCents(saved) > toCents(target)) {
+      return fail(savedIn, 'Total so far cannot be more than the goal amount.');
+    }
+    if (dateIn.value && dateIn.value !== original.date && dateIn.value <= todayStr()) {
+      return fail(dateIn, 'Pick a date in the future.');
+    }
+    var monthly = null;
+    if (monthIn.value.trim() !== '') {
+      monthly = cleanMoney(monthIn.value);
+      if (monthly === null || parseFloat(monthly) <= 0) {
+        return fail(monthIn, 'Monthly contribution must be a dollar amount above $0.');
+      }
+    }
+
+    // Send only what changed.
+    var body = {};
+    if (name !== original.name) { body.name = name; }
+    if (toCents(target) !== original.target) { body.targetAmount = fromCents(toCents(target)); }
+    if (toCents(saved) !== original.saved) { body.savedAmount = fromCents(toCents(saved)); }
+    if (dateIn.value !== original.date) { body.targetDate = dateIn.value === '' ? null : dateIn.value; }
+    var oldMonthly = original.monthly === '' ? null : toCents(original.monthly);
+    var newMonthly = monthly === null ? null : toCents(monthly);
+    if (newMonthly !== oldMonthly) { body.monthlyContribution = monthly === null ? null : fromCents(newMonthly); }
+    if (pending !== original.term) { body.term = pending; }
+
+    if (Object.keys(body).length === 0) { close(); return; }
+
+    okay.disabled = true;
+    fetch('api/goals.php?id=' + encodeURIComponent(item.getAttribute('data-goal-id')), {
       method: 'PATCH',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ term: pending })
+      body: JSON.stringify(body)
     })
       .then(function (res) {
         if (!res.ok) { throw res.status; }
-        return res.json();
-      })
-      .then(function (goal) {
-        var tag = target.querySelector('.term-tag');
-        target.setAttribute('data-term', goal.term);
-        tag.textContent = label(goal.term);
-        tag.className = 'term-tag ' + goal.term;
-        close();
+        window.location.reload();
       })
       .catch(function (status) {
         errEl.textContent = status === 401
           ? 'Your session expired. Please log in again.'
-          : 'Could not save the change. Please try again.';
+          : status === 400
+            ? 'Some of those details are not valid. Please check them and try again.'
+            : 'Could not save the changes. Please try again.';
         errEl.hidden = false;
-      })
-      .then(function () {
         okay.disabled = false;
-        change.disabled = false;
       });
-  });
-
-  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !popup.hidden) { close(); }
   });
 })();
 
