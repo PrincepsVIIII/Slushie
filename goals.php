@@ -1,0 +1,937 @@
+<?php
+/**
+ * Slushie - Goals
+ * Card #194: Goals page (Goals Overview, Goals List, Edit Goal pop-up, Create Goal pop-up).
+ *
+ * Same sidebar, CSS tokens and top bar as overview.php and budgets.php, with
+ * Goals as the active item. Gated with the team's helper auth_require_login()
+ * (backend/auth/session.php), so a logged-out visitor goes to the login page.
+ *
+ * DATA: goals come from the database through backend/goals.php, scoped to the
+ * logged-in user. The Edit Goal pop-up is prefilled from the goal and saves
+ * with PATCH api/goals.php?id=<goal id>, sending only the fields that changed
+ * (name, targetAmount, savedAmount, targetDate, monthlyContribution, term),
+ * then reloads the page once that succeeds.
+ *
+ * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
+ * the page so the overview totals and list stay correct.
+ *
+ * The Edit Goal pop-up also has a Delete button. It opens a confirmation prompt;
+ * Confirm sends DELETE api/goals.php?id=<goal id> and, once that succeeds,
+ * removes the goal from the list without a page reload.
+ *
+ * Converted amounts use the shared currency helpers; unchanged edit values retain their original currency.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/backend/goals.php'; // also loads backend/db.php and backend/auth/session.php
+require_once __DIR__ . '/partials/icons.php';
+
+// Logged-out visitors: send them to this folder's login page. Needed until
+// auth_base_path() in backend/auth/session.php recognizes root pages other
+// than overview.php. Safe to remove once that is fixed on dev.
+if (auth_user_id() === null) {
+    $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    exit;
+}
+$userId = auth_require_login();
+
+function e(?string $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+}
+
+$goals          = [];
+$savedThisMonth = '0';
+$username       = 'there';
+$error          = null;
+
+try {
+    $pdo = db();
+
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
+
+    $moneyContext = money_context($pdo, $userId);
+    $currency = $moneyContext['currency'];
+    foreach (goals_fetch_all($pdo, $userId) as $g) {
+        $goals[] = [
+            'id'           => $g['id'],
+            'name'         => $g['name'],
+            'term'         => $g['term'],
+            'progressPercent' => $g['progressPercent'],
+            'saved'        => goals_cents(money_convert($pdo, $g['displaySavedAmount'], $currency, 'USD')),
+            'target'       => goals_cents(money_convert($pdo, $g['targetAmount'], $g['currency'], 'USD')),
+            'completed_on' => $g['completedOn'],
+            'displaySavedAmount' => $g['displaySavedAmount'],
+            'displayTargetAmount' => $g['displayTargetAmount'],
+            'target_date' => $g['targetDate'],
+            'monthly' => $g['displayMonthlyContribution'],
+        ];
+    }
+    $month = new DateTimeImmutable('first day of this month', new DateTimeZone('America/New_York'));
+    $sum = money_sql_sum('c.amount', 'c.currency', $currency);
+    $stmt = $pdo->prepare("SELECT {$sum} FROM goal_contributions c JOIN goals g ON g.id = c.goal_id
+        WHERE g.user_id = ? AND c.contributed_on >= ? AND c.contributed_on < ?");
+    $stmt->execute([$userId, $month->format('Y-m-d'), $month->modify('+1 month')->format('Y-m-d')]);
+    $savedThisMonth = (string) $stmt->fetchColumn();
+} catch (Throwable $err) {
+    // Never echo the driver message: it carries the database name and user.
+    $error = 'Could not load your goals right now.';
+    error_log('Slushie goals error: ' . $err->getMessage());
+}
+
+$totalSaved  = 0;
+$totalTarget = 0;
+$lastDone    = null;
+foreach ($goals as $g) {
+    $totalSaved  += $g['saved'];
+    $totalTarget += $g['target'];
+    if ($g['completed_on'] !== null && ($lastDone === null || $g['completed_on'] > $lastDone['completed_on'])) {
+        $lastDone = $g;
+    }
+}
+
+function pct(int $saved, int $target): int
+{
+    return $target <= 0 ? 0 : min(100, (int) floor($saved / $target * 100));
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title id="goals_title">Goals</title>
+<style>
+  :root{
+    --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
+    --border:#30363a; --text:#f4f5f5; --muted:#a1aaaf; --subtle:#748087;
+    --accent:#ff8968; --accent-tint:#35221d; --success:#97cfb3;
+    --success-tint:#1e2b26; --warn:#e8b17a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--canvas);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+  a{color:inherit;text-decoration:none}
+  .shell{display:flex;min-height:100vh}
+
+  /* ---------------- sidebar (same as overview.php) ---------------- */
+  .side{width:212px;flex:0 0 212px;background:var(--sidebar);
+        border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
+  .side{position:sticky;top:0;height:100vh;overflow-y:auto}
+  html{scrollbar-gutter:stable}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}
+  .brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent);flex:0 0 22px}
+  .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);
+           text-transform:uppercase;padding:0 18px;margin-bottom:8px}
+  .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);
+      border:1px solid var(--border);border-radius:7px;color:var(--muted);
+      display:flex;justify-content:space-between;align-items:center}
+  .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}
+  .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;
+         border-radius:7px;color:var(--muted)}
+  .nav a:hover{background:var(--raised);color:var(--text)}
+  .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
+  .nav a.sub{padding-left:38px;font-size:13px}
+  .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;
+              border-radius:7px;color:var(--muted);width:100%;background:none;
+              border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .nav button:hover{background:var(--raised);color:var(--text)}
+  .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
+  .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
+  .side .foot{margin-top:auto;padding:0 10px}
+  .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;
+       border-top:1px solid var(--border)}
+  .who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);
+           display:flex;align-items:center;justify-content:center;
+           font-size:10px;color:var(--muted);flex:0 0 27px}
+  .who small{display:block;color:var(--subtle);font-size:11px}
+
+  /* ---------------- main ---------------- */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;justify-content:space-between;
+          padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
+  .wrap{padding:26px;max-width:1240px;width:100%}
+  .head{margin-bottom:22px}
+  .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
+  .head p{color:var(--muted)}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px;margin-bottom:20px}
+  .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .card .ch h2{font-size:15px;font-weight:600}
+
+  /* Goals Overview */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+  .tile{background:var(--raised);border:1px solid var(--border);border-radius:11px;padding:15px 17px}
+  .tile .lbl{font-size:10px;letter-spacing:.7px;color:var(--subtle);
+             text-transform:uppercase;margin-bottom:9px}
+  .tile .big{font-size:26px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .tile .big .of{font-size:14px;font-weight:400;color:var(--subtle);letter-spacing:0;margin-left:6px}
+  .tile .sub{color:var(--muted);font-size:12px;margin-top:5px}
+
+  /* Goals List */
+  .goal-list{list-style:none}
+  .goal-item{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+  .goal-item:last-child{border-bottom:0;padding-bottom:0}
+  .goal-item:first-child{padding-top:0}
+  .goal-main{flex:1;min-width:0}
+  .goal-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+  .goal-name{font-weight:600}
+  .goal-amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .goal-amt .of{color:var(--subtle);font-weight:400;font-size:12px;margin-left:5px}
+  .bar{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+  .bar i.done{background:var(--success)}
+  .goal-meta{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--subtle)}
+  .term-tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;
+            border:1px solid var(--border);color:var(--muted);background:var(--raised)}
+  .term-tag.short{color:var(--accent);border-color:var(--accent);background:var(--accent-tint)}
+  .term-tag.long{color:var(--success);border-color:var(--success);background:var(--success-tint)}
+  .dots{background:none;border:1px solid transparent;border-radius:7px;color:var(--muted);
+        width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 34px}
+  .dots:hover{background:var(--raised);border-color:var(--border);color:var(--text)}
+  .dots:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .dots svg{width:18px;height:18px}
+
+  .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
+       padding:14px 17px;border-radius:11px;margin-bottom:18px}
+  .empty{color:var(--muted);font-size:13px}
+  .empty[hidden]{display:none}
+
+  /* Edit Goal pop-up */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+         align-items:center;justify-content:center;padding:20px;z-index:50}
+  .modal[hidden]{display:none}
+  .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+             padding:22px 24px;width:100%;max-width:380px}
+  .modal-box h2{font-size:17px;font-weight:600;margin-bottom:4px}
+  .modal-box .goal-label{color:var(--muted);margin-bottom:16px}
+  .modal-box .term-row{display:flex;align-items:center;justify-content:space-between;
+                       gap:12px;margin-bottom:20px;padding:12px 14px;
+                       background:var(--raised);border:1px solid var(--border);border-radius:9px}
+  .modal-box .term-row span{color:var(--subtle);font-size:12px}
+  .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
+  .modal-error[hidden]{display:none}
+  .modal-actions{display:flex;gap:9px;justify-content:flex-end}
+  .modal-actions .spacer{margin-right:auto}
+  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
+  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn:disabled{opacity:.6;cursor:default}
+  .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
+  .btn{display:inline-block;padding:8px 15px;border-radius:7px;
+       border:1px solid var(--border);background:var(--raised);
+       color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+  .modal-box.wide .term-row{margin-bottom:0}
+  .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+
+  /* Create Goal pop-up */
+  .modal-box.wide{max-width:820px;max-height:calc(100vh - 40px);overflow-y:auto}
+  .modal-box .sub-line{color:var(--muted);margin-bottom:18px}
+  .create-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .fields .full{grid-column:1 / -1}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  .field label small{color:var(--subtle);font-weight:400;margin-left:5px}
+  .field input{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
+               border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+  .field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .field input[aria-invalid="true"]{border-color:var(--accent)}
+  .field .hint{color:var(--subtle);font-size:12px;margin-top:5px}
+  .plan{background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:16px 18px;align-self:start}
+  .plan h3{font-size:14px;font-weight:600;margin-bottom:14px}
+  .plan .plan-big{font-size:19px;font-weight:600;margin-bottom:10px}
+  .plan p{color:var(--muted);font-size:13px;line-height:1.5}
+
+  @media (max-width:980px){.side{display:none}}
+  @media (max-width:720px){.create-grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ==================== SIDEBAR ==================== -->
+  <aside class="side">
+    <div class="brand"><span class="cup"></span>slushie</div>
+
+    <h6>Workspace</h6>
+    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+
+    <h6>Your money</h6>
+    <nav class="nav">
+      <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
+      <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+      <a class="on" href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
+      <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
+    </nav>
+
+    <div class="foot">
+      <nav class="nav">
+        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
+      </nav>
+      <div class="who">
+        <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
+        <div>
+          <?= e($username) ?>
+          <small>Personal account</small>
+        </div>
+      </div>
+      <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
+        <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN ==================== -->
+  <div class="main">
+    <div class="topbar"><span>Goals</span><span>&#9788;</span></div>
+
+    <div class="wrap">
+
+      <div class="head head-row">
+        <div>
+          <h1>Goals</h1>
+          <p>Track what you are saving toward.</p>
+        </div>
+        <button type="button" class="btn primary" id="new-goal-button">+ New goal</button>
+      </div>
+
+      <?php if ($error): ?>
+        <div class="err" role="alert"><?= e($error) ?></div>
+      <?php endif; ?>
+
+      <!-- ---------------- GOALS OVERVIEW ---------------- -->
+      <section class="card" id="goals-overview" aria-labelledby="goals-overview-title">
+        <div class="ch"><h2 id="goals-overview-title">Goals Overview</h2></div>
+        <div class="tiles">
+
+          <div class="tile" id="total-saved">
+            <div class="lbl">Total Saved Towards Goals</div>
+            <div class="big">
+              <span id="total-saved-amount" data-money-sum="<?= e(json_encode(array_column($goals, 'displaySavedAmount'))) ?>">—</span>
+              <span class="of">of <span id="total-target-amount" data-money-sum="<?= e(json_encode(array_column($goals, 'displayTargetAmount'))) ?>">—</span></span>
+            </div>
+            <div class="sub"><span id="total-saved-pct"><?= pct($totalSaved, $totalTarget) ?></span>% of all goal targets</div>
+          </div>
+
+          <div class="tile" id="saved-this-month">
+            <div class="lbl">Saved This Month</div>
+            <div class="big"><?= isset($currency) ? e(money_format($savedThisMonth, $currency)) : '—' ?></div>
+            <div class="sub"><?= e(strtoupper(date('F Y'))) ?></div>
+          </div>
+
+          <div class="tile" id="last-completed-goal">
+            <div class="lbl">Last Completed Goal</div>
+            <div class="big" style="font-size:20px">
+              <?= $lastDone !== null ? e($lastDone['name']) : 'None yet' ?>
+            </div>
+            <div class="sub">
+              <?= $lastDone !== null
+                    ? 'Completed ' . e(date('M j, Y', strtotime($lastDone['completed_on'])))
+                    : 'Reach a goal to see it here' ?>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ---------------- GOALS LIST ---------------- -->
+      <section class="card" id="goals-list" aria-labelledby="goals-list-title">
+        <div class="ch"><h2 id="goals-list-title">Your Goals</h2></div>
+        <p class="empty" id="goals-empty"<?= (!$error && count($goals) === 0) ? '' : ' hidden' ?>>No goals yet.</p>
+        <ul class="goal-list">
+          <?php foreach ($goals as $g):
+                $p    = $g['progressPercent'];
+                $term = $g['term'] === 'long' ? 'long' : 'short';
+          ?>
+            <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>"
+                data-saved="<?= (int) $g['saved'] ?>" data-target="<?= (int) $g['target'] ?>"
+                data-display-saved="<?= e($g['displaySavedAmount']) ?>" data-display-target="<?= e($g['displayTargetAmount']) ?>"
+                data-date="<?= e($g['target_date']) ?>" data-monthly="<?= e($g['monthly']) ?>">
+              <div class="goal-main">
+                <div class="goal-line">
+                  <span class="goal-name"><?= e($g['name']) ?></span>
+                  <span class="goal-amt"><?= e(money_format($g['displaySavedAmount'], $currency)) ?> <span class="of">of <?= e(money_format($g['displayTargetAmount'], $currency)) ?></span></span>
+                </div>
+                <div class="bar" role="progressbar" aria-label="<?= e($g['name']) ?> progress"
+                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $p ?>">
+                  <i class="<?= $p >= 100 ? 'done' : '' ?>" style="width:<?= $p ?>%"></i>
+                </div>
+                <div class="goal-meta">
+                  <span class="term-tag <?= $term ?>"><?= $term === 'long' ? 'Long Term' : 'Short Term' ?></span>
+                  <span><?= $p ?>% complete</span>
+                </div>
+              </div>
+              <button type="button" class="dots" aria-label="Edit <?= e($g['name']) ?>">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>
+                </svg>
+              </button>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ==================== CREATE GOAL POP-UP ==================== -->
+<div class="modal" id="create-goal-popup" role="dialog" aria-modal="true" aria-labelledby="create-goal-heading" hidden>
+  <form class="modal-box wide" id="create-goal-form" novalidate>
+    <h2 id="create-goal-heading">Create goal</h2>
+    <p class="sub-line">Make room for what matters. Set a target and a plan to get there.</p>
+    <div class="create-grid">
+      <div class="fields">
+        <div class="field full">
+          <label for="goal-name">Goal name</label>
+          <input type="text" id="goal-name" maxlength="100" placeholder="e.g. Travel fund" autocomplete="off">
+          <p class="hint">Letters, numbers and spaces only.</p>
+        </div>
+        <div class="field">
+          <label for="goal-amount">Goal amount (<span data-currency-label></span>)</label>
+          <input type="text" id="goal-amount" data-money-input required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="goal-start">Starting amount (<span data-currency-label></span>) <small>Optional</small></label>
+          <input type="text" id="goal-start" data-money-input data-money-zero="true" autocomplete="off">
+          <p class="hint">Already saved toward this goal.</p>
+        </div>
+        <div class="field">
+          <label for="goal-date">Desired completion date <small>Optional</small></label>
+          <input type="date" id="goal-date">
+          <p class="hint">A date over a year away makes it a long term goal.</p>
+        </div>
+        <div class="field">
+          <label for="goal-monthly">Monthly contribution (<span data-currency-label></span>) <small>Optional</small></label>
+          <input type="text" id="goal-monthly" data-money-input autocomplete="off">
+          <p class="hint">Only used for the plan preview.</p>
+        </div>
+      </div>
+      <div class="plan" aria-live="polite">
+        <h3>Your savings plan</h3>
+        <div class="plan-big" id="plan-title">Let's make a plan</div>
+        <p id="plan-text">Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.</p>
+      </div>
+    </div>
+    <p class="modal-error" id="create-goal-error" role="alert" hidden style="margin-top:16px"></p>
+    <div class="modal-actions" style="margin-top:20px">
+      <button type="button" class="btn" id="create-goal-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="create-goal-submit">Create goal</button>
+    </div>
+  </form>
+</div>
+
+<!-- ==================== EDIT GOAL POP-UP ==================== -->
+<div class="modal" id="edit-goal-popup" role="dialog" aria-modal="true" aria-labelledby="edit-goal-heading" hidden>
+  <form class="modal-box wide" id="edit-goal-form" novalidate>
+    <h2 id="edit-goal-heading">Edit Goal</h2>
+    <p class="sub-line">Update this goal. Your changes are saved when you click Okay.</p>
+    <div class="create-grid">
+      <div class="fields">
+        <div class="field full">
+          <label for="edit-name">Goal name</label>
+          <input type="text" id="edit-name" maxlength="100" placeholder="e.g. Travel fund" autocomplete="off">
+          <p class="hint">Letters, numbers and spaces only.</p>
+        </div>
+        <div class="field">
+          <label for="edit-amount">Goal amount (<span data-currency-label></span>)</label>
+          <input type="text" id="edit-amount" data-money-input required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="edit-saved">Total so far (<span data-currency-label></span>)</label>
+          <input type="text" id="edit-saved" data-money-input data-money-zero="true" autocomplete="off">
+          <p class="hint">Saved toward this goal so far.</p>
+        </div>
+        <div class="field">
+          <label for="edit-date">Desired completion date <small>Optional</small></label>
+          <input type="date" id="edit-date">
+          <p class="hint">Clear the date to remove it.</p>
+        </div>
+        <div class="field">
+          <label for="edit-monthly">Monthly contribution (<span data-currency-label></span>) <small>Optional</small></label>
+          <input type="text" id="edit-monthly" data-money-input autocomplete="off">
+          <p class="hint">Used for the plan preview.</p>
+        </div>
+        <div class="field full">
+          <div class="term-row">
+            <div><span>Current term</span><br><strong id="edit-goal-term"></strong></div>
+            <button type="button" class="btn" id="edit-goal-change">Change Term</button>
+          </div>
+        </div>
+      </div>
+      <div class="plan" aria-live="polite">
+        <h3>Your savings plan</h3>
+        <div class="plan-big" id="edit-plan-title">Let's make a plan</div>
+        <p id="edit-plan-text">Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.</p>
+      </div>
+    </div>
+    <p class="modal-error" id="edit-goal-error" role="alert" hidden style="margin-top:16px"></p>
+    <div class="modal-actions" style="margin-top:20px">
+      <button type="button" class="btn danger spacer" id="edit-goal-delete">Delete</button>
+      <button type="button" class="btn" id="edit-goal-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="edit-goal-okay">Okay</button>
+    </div>
+  </form>
+</div>
+
+<!-- ==================== DELETE GOAL CONFIRMATION ==================== -->
+<div class="modal" id="delete-goal-popup" role="alertdialog" aria-modal="true"
+     aria-labelledby="delete-goal-heading" aria-describedby="delete-goal-text" hidden>
+  <div class="modal-box">
+    <h2 id="delete-goal-heading">Delete goal?</h2>
+    <p class="confirm-text" id="delete-goal-text"></p>
+    <p class="modal-error" id="delete-goal-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="delete-goal-cancel">Cancel</button>
+      <button type="button" class="btn danger solid" id="delete-goal-confirm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module">
+import * as Money from './frontend/money.js';
+// Edit Goal pop-up. Each goal's overflow (three dots) button opens it, prefilled
+// with that goal's name, goal amount, total so far, desired date and monthly
+// contribution. The savings plan panel works like the Create Goal one.
+// "Change Term" flips Short Term / Long Term. "Okay" validates, sends only the
+// changed fields with PATCH api/goals.php?id=<id> and reloads the page on
+// success. Cancel, Escape or a click outside the box closes it without saving.
+// "Delete" is handled by the Delete Goal block below.
+(function () {
+  'use strict';
+
+  var popup   = document.getElementById('edit-goal-popup');
+  var form    = document.getElementById('edit-goal-form');
+  var nameIn  = document.getElementById('edit-name');
+  var amtIn   = document.getElementById('edit-amount');
+  var savedIn = document.getElementById('edit-saved');
+  var dateIn  = document.getElementById('edit-date');
+  var monthIn = document.getElementById('edit-monthly');
+  var termEl  = document.getElementById('edit-goal-term');
+  var change  = document.getElementById('edit-goal-change');
+  var okay    = document.getElementById('edit-goal-okay');
+  var cancel  = document.getElementById('edit-goal-cancel');
+  var errEl   = document.getElementById('edit-goal-error');
+  var planTitle = document.getElementById('edit-plan-title');
+  var planText  = document.getElementById('edit-plan-text');
+  var inputs = [nameIn, amtIn, savedIn, dateIn, monthIn];
+  var item = null;      // the goal <li> being edited
+  var original = null;  // the values the pop-up was opened with
+  var pending = null;   // 'short' or 'long', not applied until Okay
+
+  function label(t) { return t === 'long' ? 'Long Term' : 'Short Term'; }
+
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function renderPlan() {
+    var target = Money.parse(amtIn.value);
+    var saved = savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
+    if (target === null || saved === null || Money.units(target) <= 0n) {
+      planTitle.textContent = "Let's make a plan";
+      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+      return;
+    }
+    var remaining = Money.units(target) - Money.units(saved);
+    if (remaining <= 0n) {
+      planTitle.textContent = 'Already there';
+      planText.textContent = 'Your total so far covers this goal.';
+      return;
+    }
+    var monthly = Money.parse(monthIn.value);
+    if (monthly !== null) {
+      var contribution = Money.units(monthly);
+      var months = Number((remaining + contribution - 1n) / contribution);
+      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+      planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
+      return;
+    }
+    if (dateIn.value && dateIn.value > todayStr()) {
+      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+      var m = Math.max(1, Math.ceil(days / 30.44));
+      planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
+      planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+      return;
+    }
+    planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
+    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
+  }
+
+  function open(li) {
+    item = li;
+    popup._goalItem = li; // the Delete Goal block reads this
+    original = {
+      name:    li.querySelector('.goal-name').textContent,
+      target:  li.getAttribute('data-display-target'),
+      saved:   li.getAttribute('data-display-saved'),
+      date:    li.getAttribute('data-date') || '',
+      monthly: li.getAttribute('data-monthly') || '',
+      term:    li.getAttribute('data-term')
+    };
+    nameIn.value  = original.name;
+    Money.prefill(amtIn, original.target);
+    Money.prefill(savedIn, original.saved);
+    dateIn.value  = original.date;
+    delete monthIn.dataset.moneyOriginal;
+    monthIn.value = '';
+    if (original.monthly !== '') Money.prefill(monthIn, original.monthly);
+    pending = original.term;
+    termEl.textContent = label(pending);
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
+    errEl.hidden = true;
+    okay.disabled = false;
+    renderPlan();
+    popup.hidden = false;
+    nameIn.focus();
+  }
+
+  function close() {
+    popup.hidden = true;
+    item = null;
+  }
+
+  function fail(input, message) {
+    input.setAttribute('aria-invalid', 'true');
+    errEl.textContent = message;
+    errEl.hidden = false;
+    input.focus();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.goal-item .dots'), function (btn) {
+    btn.addEventListener('click', function () { open(btn.closest('.goal-item')); });
+  });
+
+  change.addEventListener('click', function () {
+    pending = pending === 'long' ? 'short' : 'long';
+    termEl.textContent = label(pending);
+  });
+
+  inputs.forEach(function (i) {
+    i.addEventListener('input', function () {
+      i.removeAttribute('aria-invalid');
+      errEl.hidden = true;
+      renderPlan();
+    });
+  });
+
+  cancel.addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!item || okay.disabled) { return; }
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    errEl.hidden = true;
+
+    var name = nameIn.value.replace(/\s+/g, ' ').trim();
+    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
+    }
+    var target = Money.unchanged(amtIn) ? amtIn.value : Money.parse(amtIn.value, true);
+    if (target === null || (!Money.unchanged(amtIn) && Money.units(target) <= 0n)) {
+      return fail(amtIn, Money.inputError(amtIn) || 'Enter a goal amount above zero.');
+    }
+    var saved = Money.unchanged(savedIn) ? savedIn.value
+      : savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
+    if (saved === null || ((!Money.unchanged(amtIn) || !Money.unchanged(savedIn)) && Money.units(saved) > Money.units(target))) {
+      return fail(savedIn, saved === null ? Money.inputError(savedIn) : 'Total so far cannot be more than the goal amount.');
+    }
+    if (dateIn.value && dateIn.value !== original.date && dateIn.value <= todayStr()) {
+      return fail(dateIn, 'Pick a date in the future.');
+    }
+    var monthly = null;
+    if (monthIn.value.trim() !== '') {
+      monthly = Money.unchanged(monthIn) ? monthIn.value : Money.parse(monthIn.value);
+      if (monthly === null) return fail(monthIn, Money.inputError(monthIn));
+    }
+    if (!form.reportValidity()) return;
+
+    // Omit rounded prefills so editing other fields preserves original amounts.
+    var body = {};
+    if (name !== original.name) { body.name = name; }
+    if (!Money.unchanged(amtIn)) { body.targetAmount = target; }
+    if (!Money.unchanged(savedIn)) { body.savedAmount = saved; }
+    if (dateIn.value !== original.date) { body.targetDate = dateIn.value === '' ? null : dateIn.value; }
+    if (monthly === null && original.monthly !== '') { body.monthlyContribution = null; }
+    else if (monthly !== null && !Money.unchanged(monthIn)) { body.monthlyContribution = monthly; }
+    if (pending !== original.term) { body.term = pending; }
+    if (Object.keys(body).length === 0) { close(); return; }
+    body.inputCurrency = Money.currency;
+
+    okay.disabled = true;
+    fetch('api/goals.php?id=' + encodeURIComponent(item.getAttribute('data-goal-id')), {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        window.location.reload();
+      })
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : status === 409
+            ? 'Currency changed. Reload the form and try again.'
+          : status === 400
+            ? 'Some of those details are not valid. Please check them and try again.'
+            : 'Could not save the changes. Please try again.';
+        errEl.hidden = false;
+        okay.disabled = false;
+      });
+  });
+})();
+
+// Delete Goal. The Delete button in the Edit Goal pop-up opens a confirmation
+// prompt. Cancel closes it and keeps the goal. Confirm sends
+// DELETE api/goals.php?id=<id>; once that succeeds the goal is removed from the
+// list (no reload), the overview totals are updated, and the empty state shows
+// if it was the last goal.
+(function () {
+  'use strict';
+
+  var editPopup = document.getElementById('edit-goal-popup');
+  var popup     = document.getElementById('delete-goal-popup');
+  var textEl    = document.getElementById('delete-goal-text');
+  var errEl     = document.getElementById('delete-goal-error');
+  var cancel    = document.getElementById('delete-goal-cancel');
+  var confirmBtn = document.getElementById('delete-goal-confirm');
+  var openBtn   = document.getElementById('edit-goal-delete');
+  var list      = document.querySelector('#goals-list .goal-list');
+  var emptyEl   = document.getElementById('goals-empty');
+  var item = null;
+
+  function updateTotals() {
+    var saved = [], target = [], savedUsd = 0n, targetUsd = 0n;
+    Array.prototype.forEach.call(list.querySelectorAll('.goal-item'), function (li) {
+      saved.push(li.getAttribute('data-display-saved'));
+      target.push(li.getAttribute('data-display-target'));
+      savedUsd += BigInt(li.getAttribute('data-saved'));
+      targetUsd += BigInt(li.getAttribute('data-target'));
+    });
+    document.getElementById('total-saved-amount').textContent = Money.format(Money.add(saved));
+    document.getElementById('total-target-amount').textContent = Money.format(Money.add(target));
+    document.getElementById('total-saved-pct').textContent =
+      targetUsd <= 0n ? 0 : Math.min(100, Number(savedUsd * 100n / targetUsd));
+  }
+
+  function openConfirm() {
+    var current = document.getElementById('edit-goal-popup')._goalItem;
+    if (!current) { return; }
+    item = current;
+    textEl.textContent = 'Are you sure you want to delete "' +
+      item.querySelector('.goal-name').textContent + '"? This cannot be undone.';
+    errEl.hidden = true;
+    confirmBtn.disabled = false;
+    cancel.disabled = false;
+    editPopup.hidden = true;
+    popup.hidden = false;
+    cancel.focus();
+  }
+
+  function close() {
+    popup.hidden = true;
+    item = null;
+  }
+
+  openBtn.addEventListener('click', openConfirm);
+  cancel.addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup && !confirmBtn.disabled) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden && !confirmBtn.disabled) { close(); }
+  });
+
+  confirmBtn.addEventListener('click', function () {
+    var target = item;
+    if (!target) { return; }
+    confirmBtn.disabled = true;
+    cancel.disabled = true;
+    errEl.hidden = true;
+
+    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+      method: 'DELETE',
+      credentials: 'same-origin'
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        target.parentNode.removeChild(target);
+        updateTotals();
+        if (list.querySelectorAll('.goal-item').length === 0) { emptyEl.hidden = false; }
+        close();
+      })
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : 'Could not delete the goal. Please try again.';
+        errEl.hidden = false;
+        confirmBtn.disabled = false;
+        cancel.disabled = false;
+      });
+  });
+})();
+
+// Create Goal pop-up. "+ New goal" opens it. The savings plan panel recommends
+// a monthly amount from the goal amount, starting amount and date. Create goal
+// sends POST api/goals.php and reloads the page on success.
+(function () {
+  'use strict';
+
+  var popup  = document.getElementById('create-goal-popup');
+  var form   = document.getElementById('create-goal-form');
+  var nameIn = document.getElementById('goal-name');
+  var amtIn  = document.getElementById('goal-amount');
+  var startIn = document.getElementById('goal-start');
+  var dateIn = document.getElementById('goal-date');
+  var monthIn = document.getElementById('goal-monthly');
+  var errEl  = document.getElementById('create-goal-error');
+  var submit = document.getElementById('create-goal-submit');
+  var planTitle = document.getElementById('plan-title');
+  var planText  = document.getElementById('plan-text');
+  var inputs = [nameIn, amtIn, startIn, dateIn, monthIn];
+
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function renderPlan() {
+    var target = Money.parse(amtIn.value);
+    var start = startIn.value.trim() === '' ? '0' : Money.parse(startIn.value, true);
+    if (target === null || start === null || Money.units(target) <= 0n) {
+      planTitle.textContent = "Let's make a plan";
+      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+      return;
+    }
+    var remaining = Money.units(target) - Money.units(start);
+    if (remaining <= 0n) {
+      planTitle.textContent = 'Already there';
+      planText.textContent = 'Your starting amount covers this goal, so it will be marked completed.';
+      return;
+    }
+    var monthly = Money.parse(monthIn.value);
+    if (monthly !== null) {
+      var contribution = Money.units(monthly);
+      var months = Number((remaining + contribution - 1n) / contribution);
+      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+      planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
+      return;
+    }
+    if (dateIn.value && dateIn.value > todayStr()) {
+      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+      var m = Math.max(1, Math.ceil(days / 30.44));
+      planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
+      planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+      return;
+    }
+    planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
+    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
+  }
+
+  function open() {
+    form.reset();
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
+    errEl.hidden = true;
+    dateIn.min = todayStr();
+    renderPlan();
+    popup.hidden = false;
+    nameIn.focus();
+  }
+  function close() { popup.hidden = true; }
+
+  document.getElementById('new-goal-button').addEventListener('click', open);
+  document.getElementById('create-goal-cancel').addEventListener('click', close);
+  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !popup.hidden) { close(); }
+  });
+  inputs.forEach(function (i) {
+    i.addEventListener('input', function () {
+      i.removeAttribute('aria-invalid');
+      errEl.hidden = true;
+      renderPlan();
+    });
+  });
+
+  function fail(input, message) {
+    input.setAttribute('aria-invalid', 'true');
+    errEl.textContent = message;
+    errEl.hidden = false;
+    input.focus();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (submit.disabled) return;
+    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    errEl.hidden = true;
+
+    var name = nameIn.value.replace(/\s+/g, ' ').trim();
+    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
+    }
+    var target = Money.parse(amtIn.value);
+    if (target === null || Money.units(target) <= 0n) {
+      return fail(amtIn, Money.inputError(amtIn));
+    }
+    var start = startIn.value.trim() === '' ? '0' : Money.parse(startIn.value, true);
+    if (start === null || Money.units(start) > Money.units(target)) {
+      return fail(startIn, start === null ? Money.inputError(startIn) : 'Starting amount cannot be more than the goal amount.');
+    }
+    if (dateIn.value && dateIn.value <= todayStr()) {
+      return fail(dateIn, 'Pick a date in the future.');
+    }
+
+    if (monthIn.value.trim() && Money.parse(monthIn.value) === null) return fail(monthIn, Money.inputError(monthIn));
+    if (!form.reportValidity()) return;
+    var body = { name: name, targetAmount: target, startingAmount: start, inputCurrency: Money.currency };
+    if (dateIn.value) { body.targetDate = dateIn.value; }
+
+    submit.disabled = true;
+    fetch('api/goals.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+      .then(function (res) {
+        if (!res.ok) { throw res.status; }
+        window.location.reload();
+      })
+      .catch(function (status) {
+        errEl.textContent = status === 401
+          ? 'Your session expired. Please log in again.'
+          : status === 409
+            ? 'Currency changed. Reload the form and try again.'
+            : status === 400
+            ? 'Some of those details are not valid. Please check them and try again.'
+            : 'Could not create the goal. Please try again.';
+        errEl.hidden = false;
+        submit.disabled = false;
+      });
+  });
+})();
+</script>
+</body>
+</html>

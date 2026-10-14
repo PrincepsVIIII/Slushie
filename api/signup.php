@@ -1,0 +1,10 @@
+<?php
+declare(strict_types=1);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    http_response_code(405);
+    exit;
+}
+
+require __DIR__ . '/../backend/auth/signup.php';

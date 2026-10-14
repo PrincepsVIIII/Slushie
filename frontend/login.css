@@ -1,0 +1,132 @@
+:root {
+  --bg-left: #12171b;
+  --bg-right: #0f1113;
+  --field-bg: #1f2328;
+  --field-border: #2b3036;
+  --text: #ffffff;
+  --muted: #8b939c;
+  --accent: #f7684a;
+  --accent-soft: #ff8a70;
+  --error: #ff8a80;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg-right);
+  color: var(--text);
+  font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.layout { display: grid; grid-template-columns: 42% 1fr; min-height: 100vh; }
+
+/* ---------- Left brand panel ---------- */
+.brand-panel {
+  background: var(--bg-left);
+  display: flex;
+  align-items: center;
+  padding: 0 80px;
+}
+.brand-inner { max-width: 460px; }
+
+.logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+.logo-text { font-size: 22px; font-weight: 600; }
+
+.headline { font-size: 38px; line-height: 1.15; font-weight: 600; margin: 0 0 22px; letter-spacing: -0.01em; }
+.lede { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 30px; }
+
+.features { list-style: none; margin: 0; padding: 0; }
+.features li {
+  position: relative;
+  padding-left: 20px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.features li::before {
+  content: "";
+  position: absolute; left: 0; top: 50%;
+  width: 8px; height: 8px; margin-top: -4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ---------- Right form panel ---------- */
+.form-panel { display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+.form-wrap { width: 100%; max-width: 400px; }
+
+h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; }
+.sub { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+
+.form-message {
+  background: rgba(255, 138, 128, 0.1);
+  border: 1px solid rgba(255, 138, 128, 0.4);
+  color: var(--error);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.form-message[hidden] { display: none; }
+
+.field { margin-bottom: 20px; }
+.field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+
+.field input {
+  width: 100%; height: 50px;
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  padding: 0 16px;
+  color: var(--text);
+  font: inherit; font-size: 14px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.field input[aria-invalid="true"] { border-color: var(--error); }
+
+.forgot {
+  display: block; text-align: right;
+  margin-top: 10px;
+  font-size: 12px; font-weight: 500;
+  color: var(--accent); text-decoration: none;
+}
+.forgot:hover, .alt a:hover { text-decoration: underline; }
+
+/* custom checkbox */
+.check { display: flex; align-items: center; gap: 10px; margin: 24px 0; cursor: pointer; font-size: 14px; color: var(--muted); }
+.check input { position: absolute; opacity: 0; width: 0; height: 0; }
+.check .box {
+  width: 18px; height: 18px; border-radius: 4px;
+  background: var(--field-bg); border: 1px solid var(--field-border);
+  display: inline-block; position: relative; flex: none;
+}
+.check input:checked + .box { background: var(--accent-soft); border-color: var(--accent-soft); }
+.check input:checked + .box::after {
+  content: ""; position: absolute; left: 5px; top: 1px;
+  width: 5px; height: 10px;
+  border: solid #1a1a1a; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.check input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn-primary {
+  width: 100%; height: 50px;
+  background: var(--accent); color: #1a0f0c;
+  border: 0; border-radius: 8px;
+  font: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: filter .15s;
+}
+.btn-primary:hover { filter: brightness(1.07); }
+.btn-primary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.alt { text-align: center; color: var(--muted); font-size: 14px; margin: 28px 0 0; }
+.alt a { color: var(--accent); font-weight: 600; text-decoration: none; margin-left: 4px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  .brand-panel { display: none; }
+}

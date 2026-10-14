@@ -1,0 +1,297 @@
+{
+  "date": "2026-10-08",
+  "baseCurrency": "EUR",
+  "slushieUsdPrice": "2.25",
+  "sources": {
+    "ECB": {
+      "name": "European Central Bank",
+      "date": "2026-10-08",
+      "url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html"
+    },
+    "BCCH": {
+      "name": "Central Bank of Chile",
+      "date": "2026-10-08",
+      "url": "https://si3.bcentral.cl/indicadoressiete/secure/ListaSerie.aspx?param=VQB3AE4ASwBDAHcAagBRACMALQBHAGEAUQBtAGkAaQBaAGEAbgA3AEwAdgAkAHIAcwBCAHkAVgB6AFYAbwB6AGwAXwBiAFcATgBSAFMAOABFAHQAaAAxAHIAdwAtADgAUQAtAGIARQBaAFQA",
+      "note": "ARS and COP are approximate cross-rates derived from rounded CLP quotes: 1097.13 CLP/EUR, 0.64 CLP/ARS, 0.30 CLP/COP."
+    },
+    "CUSTOM": {
+      "name": "Slushie price assumption",
+      "date": "2026-10-08",
+      "note": "User-defined fixed price: one Slushie equals US$2.25."
+    }
+  },
+  "currencies": {
+    "ARS": {
+      "name": "Argentine peso",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "1097.13",
+      "rateDenominator": "0.64",
+      "source": "BCCH"
+    },
+    "AUD": {
+      "name": "Australian dollar",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "1.6110",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "BRL": {
+      "name": "Brazilian real",
+      "symbol": "R$",
+      "precision": 2,
+      "rateNumerator": "5.6118",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "CAD": {
+      "name": "Canadian dollar",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "1.5953",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "CHF": {
+      "name": "Swiss franc",
+      "symbol": "CHF",
+      "precision": 2,
+      "rateNumerator": "0.9326",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "CLP": {
+      "name": "Chilean peso",
+      "symbol": "$",
+      "precision": 0,
+      "rateNumerator": "1097.13",
+      "rateDenominator": "1",
+      "source": "BCCH"
+    },
+    "CNY": {
+      "name": "Chinese yuan",
+      "symbol": "¥",
+      "precision": 2,
+      "rateNumerator": "7.4972",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "COP": {
+      "name": "Colombian peso",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "1097.13",
+      "rateDenominator": "0.30",
+      "source": "BCCH"
+    },
+    "CZK": {
+      "name": "Czech koruna",
+      "symbol": "Kč",
+      "precision": 2,
+      "rateNumerator": "24.403",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "DKK": {
+      "name": "Danish krone",
+      "symbol": "kr",
+      "precision": 2,
+      "rateNumerator": "7.4739",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "EUR": {
+      "name": "Euro",
+      "symbol": "€",
+      "precision": 2,
+      "rateNumerator": "1",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "GBP": {
+      "name": "British pound sterling",
+      "symbol": "£",
+      "precision": 2,
+      "rateNumerator": "0.84698",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "HKD": {
+      "name": "Hong Kong dollar",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "8.7783",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "HUF": {
+      "name": "Hungarian forint",
+      "symbol": "Ft",
+      "precision": 2,
+      "rateNumerator": "366.25",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "IDR": {
+      "name": "Indonesian rupiah",
+      "symbol": "Rp",
+      "precision": 2,
+      "rateNumerator": "20045.31",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "ILS": {
+      "name": "Israeli new shekel",
+      "symbol": "₪",
+      "precision": 2,
+      "rateNumerator": "3.4423",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "INR": {
+      "name": "Indian rupee",
+      "symbol": "₹",
+      "precision": 2,
+      "rateNumerator": "108.2635",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "ISK": {
+      "name": "Icelandic krona",
+      "symbol": "kr",
+      "precision": 0,
+      "rateNumerator": "137.00",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "JPY": {
+      "name": "Japanese yen",
+      "symbol": "¥",
+      "precision": 0,
+      "rateNumerator": "177.05",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "KRW": {
+      "name": "South Korean won",
+      "symbol": "₩",
+      "precision": 0,
+      "rateNumerator": "1502.79",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "MXN": {
+      "name": "Mexican peso",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "20.1486",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "MYR": {
+      "name": "Malaysian ringgit",
+      "symbol": "RM",
+      "precision": 2,
+      "rateNumerator": "4.5768",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "NOK": {
+      "name": "Norwegian krone",
+      "symbol": "kr",
+      "precision": 2,
+      "rateNumerator": "10.7170",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "NZD": {
+      "name": "New Zealand dollar",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "2.0014",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "PHP": {
+      "name": "Philippine peso",
+      "symbol": "₱",
+      "precision": 2,
+      "rateNumerator": "70.475",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "PLN": {
+      "name": "Polish zloty",
+      "symbol": "zł",
+      "precision": 2,
+      "rateNumerator": "4.3753",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "RON": {
+      "name": "Romanian leu",
+      "symbol": "lei",
+      "precision": 2,
+      "rateNumerator": "5.3434",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "SEK": {
+      "name": "Swedish krona",
+      "symbol": "kr",
+      "precision": 2,
+      "rateNumerator": "11.1940",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "SGD": {
+      "name": "Singapore dollar",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "1.4340",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "SLUSHIE": {
+      "name": "Slushies",
+      "symbol": "Slushies",
+      "precision": 2,
+      "rateNumerator": "1.1186",
+      "rateDenominator": "2.25",
+      "source": "CUSTOM"
+    },
+    "THB": {
+      "name": "Thai baht",
+      "symbol": "฿",
+      "precision": 2,
+      "rateNumerator": "37.68",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "TRY": {
+      "name": "Turkish lira",
+      "symbol": "₺",
+      "precision": 2,
+      "rateNumerator": "55.0523",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "USD": {
+      "name": "US dollar",
+      "symbol": "$",
+      "precision": 2,
+      "rateNumerator": "1.1186",
+      "rateDenominator": "1",
+      "source": "ECB"
+    },
+    "ZAR": {
+      "name": "South African rand",
+      "symbol": "R",
+      "precision": 2,
+      "rateNumerator": "18.6252",
+      "rateDenominator": "1",
+      "source": "ECB"
+    }
+  }
+}

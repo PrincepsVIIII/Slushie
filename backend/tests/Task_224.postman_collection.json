@@ -1,0 +1,414 @@
+{
+  "info": {
+    "_postman_id": "778a7187-4dae-4d9f-b079-2142ca09843c",
+    "name": "Task 224",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "58588032",
+    "_collection_link": "https://go.postman.co/collection/58588032-778a7187-4dae-4d9f-b079-2142ca09843c?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "00 - Sign Up - Create securedev",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "Slushie2026!"
+            },
+            {
+              "key": "confirm_password",
+              "value": "Slushie2026!"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 - Login - Correct Password",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "Slushie2026!"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Login - Stored Hash",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "$2y$12$KDNqIpVarz/EryVdP7nDHunNGCguEGrsxHcILVyWxaOstZcPahBTi"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Login - Trailing Space",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "Slushie2026!"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Login - SQL comment injection",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "Slushie2026!"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Login - OR Injection",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "Slushie2026!"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Login - Wrong password",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "wrongpassword"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Login - Unknown User",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "nosuchperson"
+            },
+            {
+              "key": "password",
+              "value": "wrongpassword"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Session - Anonymous Session",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": []
+        },
+        "url": {
+          "raw": "{{base_url}}/api/session.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "session.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Session - Regenerate Session",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "securedev"
+            },
+            {
+              "key": "password",
+              "value": "Slushie2026!"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Session - Logout",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Session - Replay After Logout",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "PHPSESSID=5a31ad7f0aac8b5fa6c146d4e055b243"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/session.php?=",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "session.php"
+          ],
+          "query": [
+            {
+              "key": "",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "alt_url",
+      "value": ""
+    },
+    {
+      "key": "base_url",
+      "value": ""
+    }
+  ]
+}

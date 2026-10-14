@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+
+$uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+// Route /api/{username}/subscriptions and /api/{username}/subscriptions/{id}
+if (preg_match('#^/api/([^/]+)/subscriptions(?:/([^/]+))?/?$#', $uri, $matches)) {
+    $_GET['username'] = $matches[1];
+    if (isset($matches[2]) && $matches[2] !== '') {
+        $_GET['id'] = $matches[2];
+    }
+    require __DIR__ . '/api/subscriptions.php';
+    return true;
+}
+
+// Route /api/{username}/transactions and /api/{username}/transactions/{id} (cards #219 and #97)
+if (preg_match('#^/api/([^/]+)/transactions(?:/([^/]+))?/?$#', $uri)) {
+    require __DIR__ . '/api/transactions.php';
+    return true;
+}
+
+// If exact file exists (and not a directory), let PHP's built-in server handle it
+if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
+    return false;
+}
+
+// If directory with index.php, let PHP handle it
+if (is_dir(__DIR__ . $uri) && file_exists(__DIR__ . $uri . '/index.php')) {
+    return false;
+}
+
+return false;
+
