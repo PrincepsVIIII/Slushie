@@ -8,6 +8,7 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
+require_once __DIR__ . '/../backend/accounts.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
@@ -137,4 +138,7 @@ function seed_database_pool(PDO $pdo): void
             $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
         }
     }
+
+    // 5. Net worth test fixtures (networthdev, card #217)
+    accounts_seed_networthdev($pdo);
 }
