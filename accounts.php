@@ -1,0 +1,477 @@
+<?php
+/**
+ * Slushie - Accounts (Net Worth Tracking)
+ * Card #216: Net Worth tile, Asset/Liability allocation charts, account category
+ * cards, "+ Add" pop-up and edit pop-up.
+ *
+ * Same sidebar, tokens and top bar as goals.php, with Accounts active.
+ * Gated with auth_require_login().
+ *
+ * DATA: the page loads accounts from GET api/<username>/accounts. Until the
+ * backend (card #217) exists it falls back to the seeded sample accounts below.
+ * Add and edit send POST / PATCH api/<username>/accounts[/<id>] (best effort),
+ * and the totals and charts always recompute from the account list in the page.
+ * All math is integer cents (no floats).
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/partials/icons.php';
+
+if (auth_user_id() === null) {
+    $base = auth_base_path();
+    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    exit;
+}
+$userId = auth_require_login();
+
+function e(?string $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+$username = 'there';
+try {
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
+} catch (Throwable $ex) {
+    // keep the placeholder name
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounts</title>
+<style>
+  :root{
+    --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
+    --border:#30363a; --text:#f4f5f5; --muted:#a1aaaf; --subtle:#748087;
+    --accent:#ff8968; --accent-tint:#35221d; --success:#97cfb3;
+    --success-tint:#1e2b26; --warn:#e8b17a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--canvas);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+  a{color:inherit;text-decoration:none}
+  .shell{display:flex;min-height:100vh}
+  .side{width:212px;flex:0 0 212px;background:var(--sidebar);
+        border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0;
+        position:sticky;top:0;height:100vh;overflow-y:auto}
+  html{scrollbar-gutter:stable}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}
+  .brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent);flex:0 0 22px}
+  .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);text-transform:uppercase;padding:0 18px;margin-bottom:8px}
+  .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);border:1px solid var(--border);
+      border-radius:7px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}
+  .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted)}
+  .nav a:hover{background:var(--raised);color:var(--text)}
+  .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
+  .nav a.sub{padding-left:38px;font-size:13px}
+  .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);
+              width:100%;background:none;border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .nav button:hover{background:var(--raised);color:var(--text)}
+  .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
+  .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
+  .side .foot{margin-top:auto;padding:0 10px}
+  .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;border-top:1px solid var(--border)}
+  .who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);display:flex;align-items:center;
+           justify-content:center;font-size:10px;color:var(--muted);flex:0 0 27px}
+  .who small{display:block;color:var(--subtle);font-size:11px}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 26px;
+          border-bottom:1px solid var(--border);color:var(--muted)}
+  .wrap{padding:26px;max-width:1240px;width:100%}
+  .head{margin-bottom:22px}
+  .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
+  .head p{color:var(--muted)}
+  .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px;margin-bottom:20px}
+  .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .card .ch h2{font-size:15px;font-weight:600}
+  .card .ch .total{font-variant-numeric:tabular-nums;font-weight:600}
+
+  .tile{background:var(--raised);border:1px solid var(--border);border-radius:11px;padding:15px 17px;margin-bottom:20px}
+  .tile .lbl{font-size:10px;letter-spacing:.7px;color:var(--subtle);text-transform:uppercase;margin-bottom:9px}
+  .tile .big{font-size:30px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .tile .sub{color:var(--muted);font-size:13px;margin-top:5px}
+
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .chart-body{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  .donut{width:150px;height:150px;flex:0 0 150px}
+  .legend{list-style:none;flex:1;min-width:180px}
+  .legend li{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13px}
+  .legend .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}
+  .legend .amt{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+
+  .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
+  .cats .card{margin-bottom:0}
+  .acct-list{list-style:none}
+  .acct-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+  .acct-list li:last-child{border-bottom:0}
+  .acct-list .bal{font-variant-numeric:tabular-nums;font-weight:600}
+  .empty{color:var(--muted);font-size:13px}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;
+         justify-content:center;padding:20px;z-index:50}
+  .modal[hidden]{display:none}
+  .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+             padding:22px 24px;width:100%;max-width:400px}
+  .modal-box h2{font-size:17px;font-weight:600;margin-bottom:16px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  .field input,.field select{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
+        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+  .field input:focus-visible,.field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
+  .modal-error[hidden]{display:none}
+  .modal-actions{display:flex;gap:9px;justify-content:flex-end}
+  .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
+       background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+  @media (max-width:980px){.side{display:none}.charts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <aside class="side">
+    <div class="brand"><span class="cup"></span>slushie</div>
+
+    <h6>Workspace</h6>
+    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+
+    <h6>Your money</h6>
+    <nav class="nav">
+      <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
+      <a class="on" href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+      <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
+      <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
+    </nav>
+
+    <div class="foot">
+      <nav class="nav">
+        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
+      </nav>
+      <div class="who">
+        <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
+        <div>
+          <?= e($username) ?>
+          <small>Personal account</small>
+        </div>
+      </div>
+      <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
+        <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar"><span>Accounts</span><span>&#9788;</span></div>
+
+    <div class="wrap">
+      <div class="head head-row">
+        <div>
+          <h1>Accounts</h1>
+          <p>Track your net worth across everything you own and owe.</p>
+        </div>
+        <div style="display:flex;gap:9px">
+          <button type="button" class="btn" id="edit-account-button">Edit</button>
+          <button type="button" class="btn primary" id="add-account-button">+ Add</button>
+        </div>
+      </div>
+
+      <div class="tile" id="net-worth">
+        <div class="lbl">Net Worth</div>
+        <div class="big" id="net-worth-amount">—</div>
+        <div class="sub" id="net-worth-sub">—</div>
+      </div>
+
+      <div class="charts">
+        <section class="card" id="asset-allocation" aria-labelledby="asset-title">
+          <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
+          <div class="chart-body">
+            <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
+            <ul class="legend" id="asset-legend"></ul>
+          </div>
+        </section>
+        <section class="card" id="liability-allocation" aria-labelledby="liab-title">
+          <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
+          <div class="chart-body">
+            <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
+            <ul class="legend" id="liability-legend"></ul>
+          </div>
+        </section>
+      </div>
+
+      <div class="cats" id="categories"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add pop-up -->
+<div class="modal" id="add-popup" role="dialog" aria-modal="true" aria-labelledby="add-title" hidden>
+  <form class="modal-box" id="add-form" novalidate>
+    <h2 id="add-title">Add account</h2>
+    <div class="field"><label for="add-name">Name</label><input id="add-name" name="name" type="text" autocomplete="off"></div>
+    <div class="field"><label for="add-type">Type</label><select id="add-type" name="type"></select></div>
+    <div class="field"><label for="add-balance">Balance</label><input id="add-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="modal-error" id="add-error" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="add-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="add-save">Save</button>
+    </div>
+  </form>
+</div>
+
+<!-- Edit pop-up -->
+<div class="modal" id="edit-popup" role="dialog" aria-modal="true" aria-labelledby="edit-title" hidden>
+  <form class="modal-box" id="edit-form" novalidate>
+    <h2 id="edit-title">Edit account</h2>
+    <div class="field"><label for="edit-account">Account</label><select id="edit-account" name="account"></select></div>
+    <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="modal-error" id="edit-error" role="alert" hidden></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="edit-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="edit-save">Save</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var USERNAME = <?= json_encode($username) ?>;
+  var API = 'api/' + encodeURIComponent(USERNAME) + '/accounts';
+
+  // kind: asset | liability. group = chart / category key.
+  var CATS = [
+    {key:'bankAccounts',  label:'Bank Accounts',  kind:'asset'},
+    {key:'investments',   label:'Investments',    kind:'asset'},
+    {key:'assets',        label:'Assets',         kind:'asset'},
+    {key:'creditLine',    label:'Credit Line',    kind:'asset'},
+    {key:'creditCards',   label:'Credit Cards',   kind:'liability'},
+    {key:'loans',         label:'Loans',          kind:'liability'},
+    {key:'informalLoans', label:'Informal Loans', kind:'liability'}
+  ];
+  // API type value -> category key
+  var TYPE_TO_CAT = {bank:'bankAccounts', investment:'investments', asset:'assets', creditLine:'creditLine',
+                     creditCard:'creditCards', loan:'loans', informalLoan:'informalLoans'};
+  var CAT_TO_TYPE = {};
+  Object.keys(TYPE_TO_CAT).forEach(function (t) { CAT_TO_TYPE[TYPE_TO_CAT[t]] = t; });
+  var COLORS = ['#ff8968','#97cfb3','#e8b17a','#7fa8d6','#c79be0','#d6c27f','#8fd0d6'];
+
+  // Sample data (matches the networthdev seed) used until the backend (#217) responds.
+  var accounts = [
+    [1,'Everyday checking','bankAccounts','485000'],[2,'High-yield savings','bankAccounts','1840000'],
+    [3,'Index fund portfolio','investments','3260000'],[4,'Retirement account','investments','4820000'],
+    [5,'Car','assets','2100000'],[6,'Home equity','assets','6500000'],
+    [7,'HELOC','creditLine','800000'],[8,'Personal Line of Credit','creditLine','200000'],
+    [9,'Everyday rewards','creditCards','124000'],[10,'Travel card','creditCards','68000'],
+    [11,'Car loan','loans','1250000'],[12,'Student loan','loans','890000'],
+    [13,'Loan from Alex','informalLoans','50000'],[14,'Loan from Family','informalLoans','120000']
+  ].map(function (a) { return {id:a[0], name:a[1], cat:a[2], cents:BigInt(a[3])}; });
+  var nextLocalId = 1000;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function catOf(key) { return CATS.filter(function (c) { return c.key === key; })[0]; }
+
+  // ---- money helpers (integer cents) ----
+  function fmt(cents) {
+    var neg = cents < 0n; if (neg) cents = -cents;
+    var whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    var frac = (cents % 100n).toString().padStart(2, '0');
+    return (neg ? '-' : '') + '$' + whole + (frac === '00' ? '' : '.' + frac);
+  }
+  function parse(text) {
+    var m = /^\s*\$?\s*(\d[\d,]*)(?:\.(\d{1,2}))?\s*$/.exec(String(text));
+    if (!m) return null;
+    return BigInt(m[1].replace(/,/g, '')) * 100n + BigInt((m[2] || '').padEnd(2, '0') || '0');
+  }
+  function plain(cents) { return (cents / 100n).toString() + '.' + (cents % 100n).toString().padStart(2, '0'); }
+
+  function totals() {
+    var by = {};
+    CATS.forEach(function (c) { by[c.key] = 0n; });
+    accounts.forEach(function (a) { by[a.cat] += a.cents; });
+    var ta = 0n, tl = 0n;
+    CATS.forEach(function (c) { if (c.kind === 'asset') ta += by[c.key]; else tl += by[c.key]; });
+    return {by:by, assets:ta, liabilities:tl, net:ta - tl};
+  }
+
+  function donut(svgId, legendId, kind, by, total) {
+    var svg = $(svgId), legend = $(legendId), cx = 21, cy = 21, r = 15.9155;
+    var cats = CATS.filter(function (c) { return c.kind === kind; });
+    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="#22272b" stroke-width="6"></circle>';
+    var lhtml = '', offset = 25, idx = 0;
+    CATS.forEach(function (c, i) {
+      if (c.kind !== kind) return;
+      var v = by[c.key];
+      var pct = total > 0n ? Number(v * 10000n / total) / 100 : 0;
+      if (pct > 0) {
+        html += '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="' + COLORS[i] +
+                '" stroke-width="6" stroke-dasharray="' + pct + ' ' + (100 - pct) +
+                '" stroke-dashoffset="' + offset + '"></circle>';
+        offset -= pct;
+      }
+      lhtml += '<li data-cat="' + c.key + '"><span class="dot" style="background:' + COLORS[i] +
+               '"></span><span>' + c.label + '</span><span class="amt">' + fmt(v) + '</span></li>';
+    });
+    svg.innerHTML = html;
+    legend.innerHTML = lhtml;
+  }
+
+  function render() {
+    var t = totals();
+    $('net-worth-amount').textContent = fmt(t.net);
+    $('net-worth-sub').textContent = 'Assets ' + fmt(t.assets) + ' – Liabilities ' + fmt(t.liabilities);
+    $('asset-total').textContent = fmt(t.assets);
+    $('liability-total').textContent = fmt(t.liabilities);
+    donut('asset-donut', 'asset-legend', 'asset', t.by, t.assets);
+    donut('liability-donut', 'liability-legend', 'liability', t.by, t.liabilities);
+
+    var out = '';
+    CATS.forEach(function (c) {
+      var list = accounts.filter(function (a) { return a.cat === c.key; });
+      out += '<section class="card category" data-cat="' + c.key + '"><div class="ch"><h2>' + c.label +
+             '</h2><span class="total">' + fmt(t.by[c.key]) + '</span></div>';
+      if (!list.length) out += '<p class="empty">No accounts yet.</p>';
+      else {
+        out += '<ul class="acct-list">';
+        list.forEach(function (a) {
+          out += '<li data-id="' + a.id + '"><span class="name"></span><span class="bal">' + fmt(a.cents) + '</span></li>';
+        });
+        out += '</ul>';
+      }
+      out += '</section>';
+    });
+    $('categories').innerHTML = out;
+    // names set via textContent (no HTML injection)
+    CATS.forEach(function (c) {
+      var sec = document.querySelector('.category[data-cat="' + c.key + '"]');
+      accounts.filter(function (a) { return a.cat === c.key; }).forEach(function (a) {
+        sec.querySelector('li[data-id="' + a.id + '"] .name').textContent = a.name;
+      });
+    });
+  }
+
+  // ---- pop-ups ----
+  function openModal(m, focusId) { m.hidden = false; $(focusId).focus(); }
+  function closeModal(m) { m.hidden = true; }
+  function showErr(id, msg) { var el = $(id); el.textContent = msg; el.hidden = false; }
+  function hideErr(id) { $(id).hidden = true; }
+
+  var typeSel = $('add-type');
+  CATS.forEach(function (c) {
+    var o = document.createElement('option'); o.value = c.key; o.textContent = c.label; typeSel.appendChild(o);
+  });
+
+  $('add-account-button').addEventListener('click', function () {
+    $('add-form').reset(); hideErr('add-error'); openModal($('add-popup'), 'add-name');
+  });
+  $('add-cancel').addEventListener('click', function () { closeModal($('add-popup')); });
+
+  $('add-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('add-name').value.trim(), cents = parse($('add-balance').value), cat = $('add-type').value;
+    if (!name) return showErr('add-error', 'Enter a name.');
+    if (cents === null) return showErr('add-error', 'Enter a valid balance, like 500 or 500.00.');
+    var acct = {id: ++nextLocalId, name: name, cat: cat, cents: cents};
+    accounts.push(acct);
+    render(); closeModal($('add-popup'));
+    send('POST', API, {name: name, type: CAT_TO_TYPE[cat], balance: plain(cents)}, function (j) {
+      if (j && j.id != null) acct.id = j.id;
+    });
+  });
+
+  function fillEditSelect(selectedId) {
+    var sel = $('edit-account'); sel.innerHTML = '';
+    accounts.forEach(function (a) {
+      var o = document.createElement('option'); o.value = String(a.id); o.textContent = a.name; sel.appendChild(o);
+    });
+    if (selectedId != null) sel.value = String(selectedId);
+    syncEditBalance();
+  }
+  function selectedAccount() {
+    var id = $('edit-account').value;
+    return accounts.filter(function (a) { return String(a.id) === id; })[0];
+  }
+  function syncEditBalance() { var a = selectedAccount(); $('edit-balance').value = a ? plain(a.cents) : ''; }
+
+  $('edit-account-button').addEventListener('click', function () {
+    hideErr('edit-error'); fillEditSelect(); openModal($('edit-popup'), 'edit-account');
+  });
+  $('edit-account').addEventListener('change', syncEditBalance);
+  $('edit-cancel').addEventListener('click', function () { closeModal($('edit-popup')); });
+
+  $('edit-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var a = selectedAccount(), cents = parse($('edit-balance').value);
+    if (!a) return showErr('edit-error', 'Choose an account.');
+    if (cents === null) return showErr('edit-error', 'Enter a valid balance, like 500 or 500.00.');
+    a.cents = cents;
+    render(); closeModal($('edit-popup'));
+    send('PATCH', API + '/' + encodeURIComponent(a.id), {balance: plain(cents)});
+  });
+
+  [$('add-popup'), $('edit-popup')].forEach(function (m) {
+    m.addEventListener('click', function (ev) { if (ev.target === m) closeModal(m); });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { closeModal($('add-popup')); closeModal($('edit-popup')); }
+  });
+
+  // ---- backend (best effort until card #217 exists) ----
+  function send(method, url, body, done) {
+    try {
+      fetch(url, {method: method, credentials: 'same-origin',
+                  headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+        .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
+        .then(function (j) { if (done) done(j); })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          var list = j && (Array.isArray(j) ? j : j.accounts);
+          if (!Array.isArray(list) || !list.length) return;
+          var mapped = [];
+          list.forEach(function (a) {
+            var cat = TYPE_TO_CAT[a.type] || (catOf(a.type) ? a.type : null);
+            var c = parse(String(a.balance));
+            if (cat && c !== null) mapped.push({id: a.id, name: String(a.name), cat: cat, cents: c});
+          });
+          if (mapped.length) { accounts = mapped; render(); }
+        }).catch(function () {});
+    } catch (e) {}
+  }
+
+  render();
+  load();
+  window.__slushieAccounts = {totals: totals, accounts: function () { return accounts; }};
+})();
+</script>
+</body>
+</html>
