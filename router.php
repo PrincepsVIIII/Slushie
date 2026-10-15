@@ -19,6 +19,12 @@ if (preg_match('#^/api/([^/]+)/transactions(?:/([^/]+))?/?$#', $uri)) {
     return true;
 }
 
+// Route /api/{username}/networth and /api/{username}/accounts[/{id}] (card #217)
+if (preg_match('#^/api/([^/]+)/(?:networth|accounts)(?:/([^/]+))?/?$#', $uri)) {
+    require __DIR__ . '/api/accounts.php';
+    return true;
+}
+
 // If exact file exists (and not a directory), let PHP's built-in server handle it
 if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
     return false;
