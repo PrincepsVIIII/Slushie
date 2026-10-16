@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task 217",
-    "description": "Net worth API checks for user networthdev (card #217). Run the whole collection in order with the Collection Runner, against a server where networthdev's accounts are seeded (Everyday checking 4850, High-yield savings 18400, Everyday rewards 1240, Travel card 680, Index fund portfolio 32600, Retirement account 48200, Car loan 12500, Student loan 8900, Car 21000, Home equity 65000, Loan from Alex 500, Loan from Family 1200, HELOC 8000, Personal Line of Credit 2000). Account id 1 must be Everyday checking. Set base_url to the server's cse-442q URL with no /api and no trailing slash. Cleanup requests restore networthdev's data after tests 4, 5 and 6 so every test starts from the same baseline and the collection can be re-run.",
+    "description": "Net worth API checks for user networthdev (card #217). Run the whole collection in order with the Collection Runner, against a server where networthdev's accounts are seeded (Everyday checking 4850, High-yield savings 18400, Everyday rewards 1240, Travel card 680, Index fund portfolio 32600, Retirement account 48200, Car loan 12500, Student loan 8900, Car 21000, Home equity 65000, Loan from Alex 500, Loan from Family 1200, HELOC 8000, Personal Line of Credit 2000). Account id 1 must be Everyday checking. Requests use api/networth.php?username=... and api/accounts.php?username=...&id=... (no URL rewriting needed). Set base_url to the server's cse-442q URL with no /api and no trailing slash. Cleanup requests restore networthdev's data after tests 4, 5 and 6 so every test starts from the same baseline and the collection can be re-run.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -73,14 +73,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },
@@ -109,14 +114,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },
@@ -144,14 +154,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },
@@ -179,15 +194,23 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts/1",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev&id=1",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts",
-            "1"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            },
+            {
+              "key": "id",
+              "value": "1"
+            }
           ]
         },
         "body": {
@@ -223,14 +246,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },
@@ -258,15 +286,23 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts/1",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev&id=1",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts",
-            "1"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            },
+            {
+              "key": "id",
+              "value": "1"
+            }
           ]
         },
         "body": {
@@ -306,14 +342,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         },
         "body": {
@@ -349,14 +390,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },
@@ -379,15 +425,23 @@
         "method": "DELETE",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts/{{boat_id}}",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev&id={{boat_id}}",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts",
-            "{{boat_id}}"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            },
+            {
+              "key": "id",
+              "value": "{{boat_id}}"
+            }
           ]
         }
       },
@@ -418,14 +472,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         },
         "body": {
@@ -462,14 +521,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },
@@ -492,15 +556,23 @@
         "method": "DELETE",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts/{{card_id}}",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev&id={{card_id}}",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts",
-            "{{card_id}}"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            },
+            {
+              "key": "id",
+              "value": "{{card_id}}"
+            }
           ]
         }
       },
@@ -528,14 +600,19 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/accounts",
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "accounts"
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         },
         "body": {
@@ -571,14 +648,19 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/networthdev/networth",
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "networthdev",
-            "networth"
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
           ]
         }
       },

@@ -136,13 +136,21 @@ function accounts_read_body(): array
 
 function accounts_handle_request(string $method): void
 {
+    // Clean URLs (/api/{user}/networth) when the server rewrites them, otherwise the
+    // query-string form (api/networth.php?username=..., api/accounts.php?username=...&id=...).
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
-    if (!preg_match('#api/([^/]+)/(networth|accounts)(?:/([^/]+))?/?$#', $path, $m)) {
-        accounts_json(['error' => 'Not found.'], 404);
+    if (preg_match('#api/([^/]+)/(networth|accounts)(?:/([^/]+))?/?$#', $path, $m)) {
+        $urlUser  = $m[1];
+        $resource = $m[2];
+        $rawId    = $m[3] ?? null;
+    } else {
+        $urlUser  = isset($_GET['username']) ? (string) $_GET['username'] : '';
+        $resource = str_ends_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), 'networth.php') ? 'networth' : 'accounts';
+        $rawId    = isset($_GET['id']) && $_GET['id'] !== '' ? (string) $_GET['id'] : null;
+        if ($urlUser === '') {
+            accounts_json(['error' => 'Not found.'], 404);
+        }
     }
-    $urlUser  = $m[1];
-    $resource = $m[2];
-    $rawId    = $m[3] ?? null;
 
     $authId = auth_user_id();
     if ($authId === null) {
