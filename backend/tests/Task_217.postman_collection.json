@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task 217",
-    "description": "Net worth API checks for user networthdev (card #217). Run the whole collection in order with the Collection Runner, against a server where networthdev's accounts are seeded (Everyday checking 4850, High-yield savings 18400, Everyday rewards 1240, Travel card 680, Index fund portfolio 32600, Retirement account 48200, Car loan 12500, Student loan 8900, Car 21000, Home equity 65000, Loan from Alex 500, Loan from Family 1200, HELOC 8000, Personal Line of Credit 2000). Account id 1 must be Everyday checking. Requests use api/networth.php?username=... and api/accounts.php?username=...&id=... (no URL rewriting needed). Set base_url to the server's cse-442q URL with no /api and no trailing slash. Cleanup requests restore networthdev's data after tests 4, 5 and 6 so every test starts from the same baseline and the collection can be re-run.",
+    "description": "Net worth API checks for user networthdev (card #217). Run the whole collection in order with the Collection Runner, against a server where networthdev's accounts are seeded (Everyday checking 4850, High-yield savings 18400, Everyday rewards 1240, Travel card 680, Index fund portfolio 32600, Retirement account 48200, Car loan 12500, Student loan 8900, Car 21000, Home equity 65000, Loan from Alex 500, Loan from Family 1200, HELOC 8000, Personal Line of Credit 2000). Account id 1 must be Everyday checking. Requests use api/networth.php?username=... and api/accounts.php?username=...&id=... (no URL rewriting needed). Set base_url to the server's cse-442q URL with no /api and no trailing slash. Cleanup requests restore networthdev's data after tests 4, 5, 6 and 8 so every test starts from the same baseline and the collection can be re-run.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -667,6 +667,253 @@
       "response": []
     },
     {
+      "name": "Test 8a - Add an account to delete (Temp Savings)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test('Response includes the new account id', () => pm.expect(j.id).to.exist);",
+              "pm.collectionVariables.set('temp_id', String(j.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Temp Savings\",\"type\":\"bank\",\"balance\":1000.00}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8b - Net Worth includes the new account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const eq = (a, b) => pm.expect(Number(a)).to.be.closeTo(b, 0.005);",
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('totalAssets is 201050.00', () => eq(j.totalAssets, 201050.00));",
+              "pm.test('netWorth is 176030.00', () => eq(j.netWorth, 176030.00));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8c - Delete the account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 or 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev&id={{temp_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            },
+            {
+              "key": "id",
+              "value": "{{temp_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8d - Net Worth after deleting the account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const eq = (a, b) => pm.expect(Number(a)).to.be.closeTo(b, 0.005);",
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('totalAssets is back to 200050.00', () => eq(j.totalAssets, 200050.00));",
+              "pm.test('totalLiabilities is still 25020.00', () => eq(j.totalLiabilities, 25020.00));",
+              "pm.test('netWorth is back to 175030.00', () => eq(j.netWorth, 175030.00));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/networth.php?username=networthdev",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "networth.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8e - Account no longer in the accounts list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const ids = pm.response.json().accounts.map(a => String(a.id));",
+              "pm.test('Deleted account is not listed', () => pm.expect(ids).to.not.include(pm.collectionVariables.get('temp_id')));",
+              "pm.test('The other 14 accounts are still listed', () => pm.expect(ids.length).to.eql(14));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8f - Deleting the same account again returns 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=networthdev&id={{temp_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "networthdev"
+            },
+            {
+              "key": "id",
+              "value": "{{temp_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "Logout networthdev",
       "event": [
         {
@@ -715,6 +962,10 @@
     },
     {
       "key": "card_id",
+      "value": ""
+    },
+    {
+      "key": "temp_id",
       "value": ""
     }
   ]
