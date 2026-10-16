@@ -139,6 +139,10 @@ try {
   .btn:hover{filter:brightness(1.12)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
+  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .modal-actions .spacer{margin-right:auto}
+  .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
 
   @media (max-width:980px){.side{display:none}.charts{grid-template-columns:1fr}}
 </style>
@@ -250,10 +254,23 @@ try {
     <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
     <div class="modal-error" id="edit-error" role="alert" hidden></div>
     <div class="modal-actions">
+      <button type="button" class="btn danger spacer" id="edit-delete">Delete</button>
       <button type="button" class="btn" id="edit-cancel">Cancel</button>
       <button type="submit" class="btn primary" id="edit-save">Save</button>
     </div>
   </form>
+</div>
+
+<!-- Delete confirmation -->
+<div class="modal" id="delete-popup" role="dialog" aria-modal="true" aria-labelledby="delete-title" hidden>
+  <div class="modal-box">
+    <h2 id="delete-title">Delete account</h2>
+    <p class="confirm-text" id="delete-text"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="delete-cancel">Cancel</button>
+      <button type="button" class="btn danger solid" id="delete-confirm">Delete</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -433,18 +450,37 @@ try {
     send('PATCH', API + '/' + encodeURIComponent(a.id), {balance: plain(cents)});
   });
 
-  [$('add-popup'), $('edit-popup')].forEach(function (m) {
+  // Delete: the edit pop-up's Delete button opens a confirmation; Confirm removes the account.
+  var pendingDelete = null;
+  $('edit-delete').addEventListener('click', function () {
+    var a = selectedAccount();
+    if (!a) return showErr('edit-error', 'Choose an account.');
+    pendingDelete = a;
+    $('delete-text').textContent = 'Delete "' + a.name + '"? This cannot be undone.';
+    closeModal($('edit-popup'));
+    openModal($('delete-popup'), 'delete-cancel');
+  });
+  $('delete-cancel').addEventListener('click', function () { pendingDelete = null; closeModal($('delete-popup')); });
+  $('delete-confirm').addEventListener('click', function () {
+    var a = pendingDelete; pendingDelete = null;
+    if (!a) return closeModal($('delete-popup'));
+    accounts = accounts.filter(function (x) { return x !== a; });
+    render(); closeModal($('delete-popup'));
+    send('DELETE', API + '/' + encodeURIComponent(a.id));
+  });
+
+  [$('add-popup'), $('edit-popup'), $('delete-popup')].forEach(function (m) {
     m.addEventListener('click', function (ev) { if (ev.target === m) closeModal(m); });
   });
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') { closeModal($('add-popup')); closeModal($('edit-popup')); }
+    if (ev.key === 'Escape') { closeModal($('add-popup')); closeModal($('edit-popup')); closeModal($('delete-popup')); pendingDelete = null; }
   });
 
   // ---- backend (best effort until card #217 exists) ----
   function send(method, url, body, done) {
     try {
       fetch(url, {method: method, credentials: 'same-origin',
-                  headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+                  headers: {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)})
         .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
         .then(function (j) { if (done) done(j); })
         .catch(function () {});
