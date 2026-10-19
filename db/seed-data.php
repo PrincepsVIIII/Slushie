@@ -141,4 +141,9 @@ function seed_database_pool(PDO $pdo): void
 
     // 5. Net worth test fixtures (networthdev, card #217)
     accounts_seed_networthdev($pdo);
+
+    // 6. Budget carryover test fixtures (card #87)
+    require_once __DIR__ . '/../backend/budgets.php';
+    budgets_seed_carryover($pdo);
 }
+
