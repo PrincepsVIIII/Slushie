@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/partials/icons.php';
 
 if (auth_user_id() === null) {
@@ -33,13 +34,15 @@ function e(?string $v): string
 }
 
 $username = 'there';
+$moneyContext = null;
 try {
     $pdo = db();
     $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
     $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $moneyContext = money_context($pdo, $userId);
 } catch (Throwable $ex) {
-    // keep the placeholder name
+    // Keep the page available; the income widget reports loading failures inline.
 }
 ?>
 <!DOCTYPE html>
@@ -146,6 +149,7 @@ try {
 
   @media (max-width:980px){.side{display:none}.charts{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="frontend/income.css">
 </head>
 <body>
 <div class="shell">
@@ -203,10 +207,34 @@ try {
         </div>
       </div>
 
-      <div class="tile" id="net-worth">
-        <div class="lbl">Net Worth</div>
-        <div class="big" id="net-worth-amount">—</div>
-        <div class="sub" id="net-worth-sub">—</div>
+      <div class="account-summary">
+        <div class="tile" id="net-worth">
+          <div class="lbl">Net Worth</div>
+          <div class="big" id="net-worth-amount">—</div>
+          <div class="sub" id="net-worth-sub">—</div>
+        </div>
+
+        <section class="tile income-widget" id="income-widget" aria-labelledby="income-title" aria-busy="true">
+          <div class="income-heading">
+            <h2 id="income-title">Income</h2>
+            <span class="income-period">Last 3 months<span id="income-currency"></span></span>
+          </div>
+          <div class="income-state" id="income-state">
+            <p id="income-status" role="status">Loading income…</p>
+            <button type="button" class="btn income-retry" id="income-retry" hidden>Try again</button>
+          </div>
+          <div id="income-content" hidden>
+            <svg class="income-trend" id="income-trend" viewBox="0 0 420 68" role="img" aria-labelledby="income-trend-title income-trend-description">
+              <title id="income-trend-title">Monthly income trend</title>
+              <desc id="income-trend-description"></desc>
+            </svg>
+            <dl class="income-months" id="income-months"></dl>
+          </div>
+          <noscript>
+            <style>#income-state{display:none}</style>
+            <p class="income-noscript">Enable JavaScript to view your income.</p>
+          </noscript>
+        </section>
       </div>
 
       <div class="charts">
@@ -509,5 +537,7 @@ try {
   window.__slushieAccounts = {totals: totals, accounts: function () { return accounts; }};
 })();
 </script>
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module" src="frontend/income.js"></script>
 </body>
 </html>
