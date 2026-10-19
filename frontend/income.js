@@ -15,18 +15,58 @@ const historyContent = document.getElementById('income-history-content');
 const historyStatus = document.getElementById('income-history-status');
 const historyRetry = document.getElementById('income-history-retry');
 const rangeForm = document.getElementById('income-range-form');
+const startInput = document.getElementById('income-start');
+const endInput = document.getElementById('income-end');
+const applyRange = document.getElementById('income-apply-range');
+const rangeError = document.getElementById('income-range-error');
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const incomeUrl = new URL('../api/income.php', import.meta.url);
 const monthFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short', year: 'numeric', timeZone: 'UTC',
 });
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+});
 let loading = false;
 let displayedIncome = null;
 let historyRequest = null;
+let lastRequestedRange = null;
+
+class IncomeRequestError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function monthLabel(month) {
   const [year, number] = month.split('-').map(Number);
   return monthFormatter.format(new Date(Date.UTC(year, number - 1, 1)));
+}
+
+function dateLabel(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return dateFormatter.format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+function validDate(value) {
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function clearRangeError() {
+  rangeError.hidden = true;
+  rangeError.textContent = '';
+  startInput.removeAttribute('aria-invalid');
+  endInput.removeAttribute('aria-invalid');
+}
+
+function showRangeError(message, invalidInputs = [startInput, endInput]) {
+  rangeError.textContent = message;
+  rangeError.hidden = false;
+  invalidInputs.forEach(input => input.setAttribute('aria-invalid', 'true'));
 }
 
 function formatIncome(row) {
@@ -59,11 +99,23 @@ function incomeRows(payload, expectedMonths) {
   return rows;
 }
 
-async function requestIncome({signal, expectedMonths} = {}) {
-  const response = await fetch(incomeUrl, {
+async function requestIncome({signal, expectedMonths, range} = {}) {
+  const url = new URL(incomeUrl);
+  if (range) {
+    url.searchParams.set('start', range.start);
+    url.searchParams.set('end', range.end);
+  }
+  const response = await fetch(url, {
     signal, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'},
   });
-  if (!response.ok) throw new Error('Income request failed.');
+  if (!response.ok) {
+    let message = 'Income is temporarily unavailable.';
+    if (response.status === 400) {
+      const payload = await response.json().catch(() => null);
+      if (typeof payload?.error === 'string' && payload.error.trim()) message = payload.error;
+    }
+    throw new IncomeRequestError(message, response.status);
+  }
   return incomeRows(await response.json(), expectedMonths);
 }
 
@@ -166,7 +218,7 @@ const historyChart = createIncomeChart({
   monthLabel, formatIncome,
 });
 
-function renderHistory(rows) {
+function renderHistory(rows, range = null) {
   const labels = rows.map(formatIncome);
   const tableRows = rows.map((row, index) => {
     const tr = document.createElement('tr');
@@ -183,30 +235,45 @@ function renderHistory(rows) {
     ? monthLabel(rows[0].month)
     : `${monthLabel(rows[0].month)} – ${monthLabel(rows.at(-1).month)}`;
   document.getElementById('income-history-currency').textContent = Money.label(rows[0].currency);
+  document.getElementById('income-history-caption').textContent = range
+    ? `Monthly totals for ${dateLabel(range.start)} – ${dateLabel(range.end)} (both dates included).`
+    : 'The current month includes income through today in America/New_York.';
   historyContent.hidden = false;
   historyChart.render(rows);
 }
 
-async function loadHistory() {
+async function loadHistory(range = null) {
   historyRequest?.abort();
+  const requestedRange = range ? {...range} : null;
+  lastRequestedRange = requestedRange;
   const controller = new AbortController();
   historyRequest = controller;
+  clearRangeError();
+  applyRange.disabled = true;
+  historyRetry.disabled = true;
   historyPanel.setAttribute('aria-busy', 'true');
   historyStatus.textContent = 'Loading income…';
   historyStatus.hidden = false;
   historyRetry.hidden = true;
   try {
-    const rows = await requestIncome({signal: controller.signal});
+    const rows = await requestIncome({signal: controller.signal, range: requestedRange});
     if (controller.signal.aborted || !dialog.open) return;
-    renderHistory(rows);
+    renderHistory(rows, requestedRange);
     historyStatus.hidden = true;
-  } catch {
+  } catch (error) {
     if (controller.signal.aborted || !dialog.open) return;
-    historyStatus.textContent = 'Income is temporarily unavailable.';
-    historyRetry.hidden = false;
+    if (error instanceof IncomeRequestError && error.status === 400) {
+      historyStatus.hidden = true;
+      showRangeError(error.message);
+    } else {
+      historyStatus.textContent = 'Income is temporarily unavailable.';
+      historyRetry.hidden = false;
+    }
   } finally {
     if (historyRequest === controller) {
       historyRequest = null;
+      applyRange.disabled = false;
+      historyRetry.disabled = false;
       historyPanel.setAttribute('aria-busy', 'false');
     }
   }
@@ -247,13 +314,32 @@ dialog.addEventListener('close', () => {
   if (dialog.open) return;
   historyRequest?.abort();
   historyRequest = null;
+  applyRange.disabled = false;
   historyPanel.setAttribute('aria-busy', 'false');
   historyChart.clear();
   historyButton.focus({preventScroll: true});
 });
-// Range submission is enabled when filtering is implemented.
-rangeForm.addEventListener('submit', event => event.preventDefault());
-historyRetry.addEventListener('click', loadHistory);
+rangeForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (historyRequest) return;
+  clearRangeError();
+  const start = startInput.value, end = endInput.value;
+  const invalidInputs = [startInput, endInput].filter(input => !validDate(input.value));
+  if (invalidInputs.length || start > end) {
+    historyStatus.hidden = true;
+    historyRetry.hidden = true;
+    const fields = invalidInputs.length ? invalidInputs : [startInput, endInput];
+    showRangeError('Invalid date range.', fields);
+    fields[0].focus();
+    return;
+  }
+  loadHistory({start, end});
+});
+startInput.addEventListener('input', clearRangeError);
+endInput.addEventListener('input', clearRangeError);
+historyRetry.addEventListener('click', () => {
+  if (!historyRequest) loadHistory(lastRequestedRange);
+});
 historyButton.hidden = false;
 
 retry.addEventListener('click', loadIncome);

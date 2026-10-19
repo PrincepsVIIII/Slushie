@@ -291,13 +291,14 @@ try {
     <form class="income-range-form" id="income-range-form" novalidate>
       <div class="field">
         <label for="income-start">Start date</label>
-        <input type="date" id="income-start" name="start">
+        <input type="date" id="income-start" name="start" min="1000-01-01" max="9999-12-31" required aria-describedby="income-range-error">
       </div>
       <div class="field">
         <label for="income-end">End date</label>
-        <input type="date" id="income-end" name="end">
+        <input type="date" id="income-end" name="end" min="1000-01-01" max="9999-12-31" required aria-describedby="income-range-error">
       </div>
       <button type="submit" class="btn primary" id="income-apply-range" disabled>Apply date range</button>
+      <p class="income-range-error" id="income-range-error" role="alert" hidden></p>
     </form>
 
     <section id="income-history-panel" aria-label="Monthly income history" aria-busy="false">
@@ -318,7 +319,7 @@ try {
               <span></span><strong></strong>
             </div>
           </div>
-          <figcaption>The current month includes income through today in America/New_York.</figcaption>
+          <figcaption id="income-history-caption">The current month includes income through today in America/New_York.</figcaption>
         </figure>
         <details class="income-values" id="income-history-values">
           <summary>View monthly values</summary>

@@ -286,6 +286,17 @@ html:has(.income-dialog[open]) {
   filter: none;
 }
 
+.income-range-error {
+  grid-column: 1 / -1;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.income-range-form input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
 .income-history-status {
   padding: 12px 14px;
   margin-bottom: 12px;
