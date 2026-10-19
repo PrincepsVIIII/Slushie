@@ -141,4 +141,7 @@ function seed_database_pool(PDO $pdo): void
 
     // 5. Net worth test fixtures (networthdev, card #217)
     accounts_seed_networthdev($pdo);
+
+    // 6. Income history test fixtures (iot, iotcurrency)
+    run_sql_file($pdo, __DIR__ . '/seed-income.sql');
 }
