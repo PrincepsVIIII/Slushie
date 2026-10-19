@@ -38,7 +38,7 @@ function budgets_current_date(PDO $pdo): DateTimeImmutable
 }
 
 /**
- * Calculates budget amounts including carryover for a given category and user.
+ * Calculates budget amounts including carryover for a given category and user. 
  *
  * baseAmount: The standard budget limit set for the category.
  * carryover: Unused amount from the previous month.
