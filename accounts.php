@@ -230,6 +230,9 @@ try {
             </svg>
             <dl class="income-months" id="income-months"></dl>
           </div>
+          <button type="button" class="income-history-button" id="income-history-open" aria-haspopup="dialog" aria-controls="income-history-dialog" hidden>
+            View income history <span aria-hidden="true">↗</span>
+          </button>
           <noscript>
             <style>#income-state{display:none}</style>
             <p class="income-noscript">Enable JavaScript to view your income.</p>
@@ -258,6 +261,64 @@ try {
     </div>
   </div>
 </div>
+
+<dialog class="income-dialog" id="income-history-dialog" aria-labelledby="income-history-title" aria-describedby="income-history-intro">
+  <div class="income-dialog-inner">
+    <header class="income-dialog-header">
+      <div>
+        <p class="income-eyebrow">Income history</p>
+        <h2 id="income-history-title">Income over time</h2>
+        <p id="income-history-intro">A monthly view of the money coming in.</p>
+      </div>
+      <button type="button" class="income-dialog-close" id="income-history-close" aria-label="Close income history" autofocus>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+
+    <form class="income-range-form" id="income-range-form" novalidate>
+      <div class="field">
+        <label for="income-start">Start date</label>
+        <input type="date" id="income-start" name="start">
+      </div>
+      <div class="field">
+        <label for="income-end">End date</label>
+        <input type="date" id="income-end" name="end">
+      </div>
+      <button type="submit" class="btn primary" id="income-apply-range" disabled>Apply date range</button>
+    </form>
+
+    <section id="income-history-panel" aria-label="Monthly income history" aria-busy="false">
+      <p class="income-history-status" id="income-history-status" role="status" hidden></p>
+      <button type="button" class="btn income-retry" id="income-history-retry" hidden>Try again</button>
+      <div id="income-history-content" hidden>
+        <div class="income-graph-heading">
+          <div>
+            <p class="income-series-label"><span aria-hidden="true"></span>Monthly income</p>
+            <h3 id="income-history-period"></h3>
+          </div>
+          <span class="income-currency-badge" id="income-history-currency"></span>
+        </div>
+        <figure class="income-history-figure">
+          <div class="income-chart-frame">
+            <svg id="income-history-chart" class="income-history-chart" role="group" aria-labelledby="income-history-chart-title" aria-describedby="income-history-chart-description"></svg>
+            <div class="income-chart-tooltip" id="income-history-tooltip" role="tooltip" hidden>
+              <span></span><strong></strong>
+            </div>
+          </div>
+          <figcaption>The current month includes income through today in America/New_York.</figcaption>
+        </figure>
+        <details class="income-values" id="income-history-values">
+          <summary>View monthly values</summary>
+          <table>
+            <caption class="income-visually-hidden">Monthly income totals</caption>
+            <thead><tr><th scope="col">Month</th><th scope="col">Income</th></tr></thead>
+            <tbody id="income-history-rows"></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+  </div>
+</dialog>
 
 <!-- Add pop-up -->
 <div class="modal" id="add-popup" role="dialog" aria-modal="true" aria-labelledby="add-title" hidden>

@@ -1,4 +1,5 @@
 import * as Money from './money.js';
+import {createIncomeChart} from './income-chart.js';
 
 const widget = document.getElementById('income-widget');
 const state = document.getElementById('income-state');
@@ -7,6 +8,13 @@ const retry = document.getElementById('income-retry');
 const content = document.getElementById('income-content');
 const months = document.getElementById('income-months');
 const trend = document.getElementById('income-trend');
+const historyButton = document.getElementById('income-history-open');
+const dialog = document.getElementById('income-history-dialog');
+const historyPanel = document.getElementById('income-history-panel');
+const historyContent = document.getElementById('income-history-content');
+const historyStatus = document.getElementById('income-history-status');
+const historyRetry = document.getElementById('income-history-retry');
+const rangeForm = document.getElementById('income-range-form');
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const incomeUrl = new URL('../api/income.php', import.meta.url);
 const monthFormatter = new Intl.DateTimeFormat('en-US', {
@@ -14,6 +22,7 @@ const monthFormatter = new Intl.DateTimeFormat('en-US', {
 });
 let loading = false;
 let displayedIncome = null;
+let historyRequest = null;
 
 function monthLabel(month) {
   const [year, number] = month.split('-').map(Number);
@@ -30,8 +39,11 @@ function formatIncome(row) {
   }).format(Money.round(row.income, row.currency));
 }
 
-function incomeRows(payload) {
-  if (!Array.isArray(payload) || payload.length !== 3) throw new Error('Invalid income response.');
+function incomeRows(payload, expectedMonths) {
+  if (!Array.isArray(payload) || !payload.length
+      || (expectedMonths !== undefined && payload.length !== expectedMonths)) {
+    throw new Error('Invalid income response.');
+  }
   const rows = payload.map(row => {
     if (!row || typeof row.month !== 'string' || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(row.month)
         || typeof row.income !== 'number' || !Number.isFinite(row.income)
@@ -45,6 +57,14 @@ function incomeRows(payload) {
     throw new Error('Invalid income response.');
   }
   return rows;
+}
+
+async function requestIncome({signal, expectedMonths} = {}) {
+  const response = await fetch(incomeUrl, {
+    signal, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'},
+  });
+  if (!response.ok) throw new Error('Income request failed.');
+  return incomeRows(await response.json(), expectedMonths);
 }
 
 function svgElement(name, attributes = {}) {
@@ -130,11 +150,7 @@ async function loadIncome() {
   status.textContent = 'Loading income…';
   retry.hidden = true;
   try {
-    const response = await fetch(incomeUrl, {
-      credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'},
-    });
-    if (!response.ok) throw new Error('Income request failed.');
-    renderIncome(incomeRows(await response.json()));
+    renderIncome(await requestIncome({expectedMonths: 3}));
   } catch {
     status.textContent = 'Income is temporarily unavailable.';
     retry.hidden = false;
@@ -143,6 +159,102 @@ async function loadIncome() {
     widget.setAttribute('aria-busy', 'false');
   }
 }
+
+const historyChart = createIncomeChart({
+  svg: document.getElementById('income-history-chart'),
+  tooltip: document.getElementById('income-history-tooltip'),
+  monthLabel, formatIncome,
+});
+
+function renderHistory(rows) {
+  const labels = rows.map(formatIncome);
+  const tableRows = rows.map((row, index) => {
+    const tr = document.createElement('tr');
+    const month = document.createElement('th');
+    month.scope = 'row';
+    month.textContent = monthLabel(row.month);
+    const amount = document.createElement('td');
+    amount.textContent = labels[index];
+    tr.append(month, amount);
+    return tr;
+  });
+  document.getElementById('income-history-rows').replaceChildren(...tableRows);
+  document.getElementById('income-history-period').textContent = rows.length === 1
+    ? monthLabel(rows[0].month)
+    : `${monthLabel(rows[0].month)} – ${monthLabel(rows.at(-1).month)}`;
+  document.getElementById('income-history-currency').textContent = Money.label(rows[0].currency);
+  historyContent.hidden = false;
+  historyChart.render(rows);
+}
+
+async function loadHistory() {
+  historyRequest?.abort();
+  const controller = new AbortController();
+  historyRequest = controller;
+  historyPanel.setAttribute('aria-busy', 'true');
+  historyStatus.textContent = 'Loading income…';
+  historyStatus.hidden = false;
+  historyRetry.hidden = true;
+  try {
+    const rows = await requestIncome({signal: controller.signal});
+    if (controller.signal.aborted || !dialog.open) return;
+    renderHistory(rows);
+    historyStatus.hidden = true;
+  } catch {
+    if (controller.signal.aborted || !dialog.open) return;
+    historyStatus.textContent = 'Income is temporarily unavailable.';
+    historyRetry.hidden = false;
+  } finally {
+    if (historyRequest === controller) {
+      historyRequest = null;
+      historyPanel.setAttribute('aria-busy', 'false');
+    }
+  }
+}
+
+historyButton.addEventListener('click', () => {
+  if (dialog.open) return;
+  rangeForm.reset();
+  document.getElementById('income-history-values').open = false;
+  historyContent.hidden = true;
+  historyChart.clear();
+  dialog.showModal();
+  // Show the widget's default history while the required fresh request loads.
+  if (displayedIncome) renderHistory(displayedIncome.rows);
+  loadHistory();
+});
+document.getElementById('income-history-close').addEventListener('click', () => dialog.close());
+dialog.addEventListener('keydown', event => {
+  if (event.key !== 'Tab') return;
+  const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')]
+    .filter(node => node.getClientRects().length > 0);
+  const first = controls[0], last = controls.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+dialog.addEventListener('click', event => {
+  const bounds = dialog.getBoundingClientRect();
+  if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right
+      || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close();
+});
+dialog.addEventListener('close', () => {
+  // A queued close event must not clear a dialog that has already reopened.
+  if (dialog.open) return;
+  historyRequest?.abort();
+  historyRequest = null;
+  historyPanel.setAttribute('aria-busy', 'false');
+  historyChart.clear();
+  historyButton.focus({preventScroll: true});
+});
+// Range submission is enabled when filtering is implemented.
+rangeForm.addEventListener('submit', event => event.preventDefault());
+historyRetry.addEventListener('click', loadHistory);
+historyButton.hidden = false;
 
 retry.addEventListener('click', loadIncome);
 new ResizeObserver(() => {
