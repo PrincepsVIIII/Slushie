@@ -157,8 +157,11 @@ try {
   .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}
   html:has(.mobile-menu[open]){overflow:hidden}
-  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0;overflow-y:visible;padding:calc(18px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(18px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
-  .mobile-menu .nav a,.mobile-menu .nav button{min-height:44px}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
@@ -169,26 +172,30 @@ try {
 <body>
 <div class="shell">
 
-  <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+  <aside class="side" id="sidebar">
+    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
 
     <h6>Your money</h6>
-    <nav class="nav" aria-label="Your money">
+    <nav class="nav" aria-label="Main navigation">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a class="on" href="accounts.php" aria-current="page"><?= slushie_icon('accounts') ?>Accounts</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
-      <a href="frontend/bills.php"><?= slushie_icon('calendar') ?>Bills</a>
+      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
       <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
+      <a class="sub" href="financial-planning.php">Financial Planning</a>
       <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
     <div class="foot">
       <nav class="nav">
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
       <div class="who">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
