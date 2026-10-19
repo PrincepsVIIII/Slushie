@@ -81,6 +81,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
   #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
+  /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status{margin:12px 0 0}#password-status:empty{margin:0}
 </style>
 </head>
 <body>
@@ -149,11 +150,34 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
         <p>Fixed exchange rates are dated October 8, 2026. Your original amounts and currencies are preserved. New amounts and imports use your selected currency.</p>
         <p>1 Slushie = US$2.25.</p>
       </section>
+      <section class="card" aria-labelledby="password-title">
+        <h2 id="password-title">Change password</h2>
+        <form id="password-form" novalidate>
+          <div class="field">
+            <label for="current-password">Current password</label>
+            <input id="current-password" type="password" autocomplete="current-password" aria-describedby="current-password-error">
+            <p class="error" id="current-password-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password" aria-describedby="new-password-error">
+            <p class="error" id="new-password-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="confirm-password">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" aria-describedby="confirm-password-error">
+            <p class="error" id="confirm-password-error" hidden></p>
+          </div>
+          <button type="submit" class="primary" id="change-password">Change password</button>
+          <p id="password-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
     </main>
   </div>
 </div>
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/../partials/money.php'; ?>
 <script type="module" src="settings.js"></script>
+<script type="module" src="change_password.js"></script>
 </body>
 </html>
