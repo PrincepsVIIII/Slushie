@@ -107,7 +107,9 @@ try {
   .tile .big{font-size:30px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
   .tile .sub{color:var(--muted);font-size:13px;margin-top:5px}
 
-  .charts{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .account-overview{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;margin-bottom:20px}
+  .allocation-card{min-width:0;margin-bottom:0}
+  .allocation-card section+section{margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
   .chart-body{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
   .donut{width:150px;height:150px;flex:0 0 150px}
   .legend{list-style:none;flex:1;min-width:180px}
@@ -147,7 +149,19 @@ try {
   .modal-actions .spacer{margin-right:auto}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
 
-  @media (max-width:980px){.side{display:none}.charts{grid-template-columns:1fr}}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .topbar .page-name{margin-right:auto}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto}
+  .mobile-menu::backdrop{background:var(--sidebar)}
+  body:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0;overflow-y:visible}
+  .mobile-menu .nav a,.mobile-menu .nav button{min-height:44px}
+  @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
+  @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.cats{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="frontend/income.css">
 </head>
@@ -155,29 +169,25 @@ try {
 <div class="shell">
 
   <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie</div>
+    <div class="brand"><span class="cup"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
 
     <h6>Your money</h6>
-    <nav class="nav">
+    <nav class="nav" aria-label="Your money">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
-      <a class="on" href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a class="on" href="accounts.php" aria-current="page"><?= slushie_icon('accounts') ?>Accounts</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
-      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
-      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
-      <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
+      <a href="frontend/bills.php"><?= slushie_icon('calendar') ?>Bills</a>
       <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
-      <a class="sub" href="financial-planning.php">Financial Planning</a>
       <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
     <div class="foot">
       <nav class="nav">
-        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
-        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
+        <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
       </nav>
       <div class="who">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
@@ -193,7 +203,7 @@ try {
   </aside>
 
   <div class="main">
-    <div class="topbar"><span>Accounts</span><span>&#9788;</span></div>
+    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Accounts</span><span>&#9788;</span></div>
 
     <div class="wrap">
       <div class="head head-row">
@@ -207,54 +217,56 @@ try {
         </div>
       </div>
 
-      <div class="account-summary">
-        <div class="tile" id="net-worth">
-          <div class="lbl">Net Worth</div>
-          <div class="big" id="net-worth-amount">—</div>
-          <div class="sub" id="net-worth-sub">—</div>
+      <div class="account-overview">
+        <div class="card allocation-card" role="group" aria-label="Asset and liability allocation">
+          <section id="asset-allocation" aria-labelledby="asset-title">
+            <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
+            <div class="chart-body">
+              <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
+              <ul class="legend" id="asset-legend"></ul>
+            </div>
+          </section>
+          <section id="liability-allocation" aria-labelledby="liab-title">
+            <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
+            <div class="chart-body">
+              <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
+              <ul class="legend" id="liability-legend"></ul>
+            </div>
+          </section>
         </div>
 
-        <section class="tile income-widget" id="income-widget" aria-labelledby="income-title" aria-busy="true">
-          <div class="income-heading">
-            <h2 id="income-title">Income</h2>
-            <span class="income-period">Last 3 months<span id="income-currency"></span></span>
+        <div class="account-summary">
+          <div class="tile" id="net-worth">
+            <div class="lbl">Net Worth</div>
+            <div class="big" id="net-worth-amount">—</div>
+            <div class="sub" id="net-worth-sub">—</div>
           </div>
-          <div class="income-state" id="income-state">
-            <p id="income-status" role="status">Loading income…</p>
-            <button type="button" class="btn income-retry" id="income-retry" hidden>Try again</button>
-          </div>
-          <div id="income-content" hidden>
-            <svg class="income-trend" id="income-trend" viewBox="0 0 420 68" role="img" aria-labelledby="income-trend-title income-trend-description">
-              <title id="income-trend-title">Monthly income trend</title>
-              <desc id="income-trend-description"></desc>
-            </svg>
-            <dl class="income-months" id="income-months"></dl>
-          </div>
-          <button type="button" class="income-history-button" id="income-history-open" aria-haspopup="dialog" aria-controls="income-history-dialog" hidden>
-            View income history <span aria-hidden="true">↗</span>
-          </button>
-          <noscript>
-            <style>#income-state{display:none}</style>
-            <p class="income-noscript">Enable JavaScript to view your income.</p>
-          </noscript>
-        </section>
-      </div>
 
-      <div class="charts">
-        <section class="card" id="asset-allocation" aria-labelledby="asset-title">
-          <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
-          <div class="chart-body">
-            <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
-            <ul class="legend" id="asset-legend"></ul>
-          </div>
-        </section>
-        <section class="card" id="liability-allocation" aria-labelledby="liab-title">
-          <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
-          <div class="chart-body">
-            <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
-            <ul class="legend" id="liability-legend"></ul>
-          </div>
-        </section>
+          <section class="tile income-widget" id="income-widget" aria-labelledby="income-title" aria-busy="true">
+            <div class="income-heading">
+              <h2 id="income-title">Income</h2>
+              <span class="income-period">Last 3 months<span id="income-currency"></span></span>
+            </div>
+            <div class="income-state" id="income-state">
+              <p id="income-status" role="status">Loading income…</p>
+              <button type="button" class="btn income-retry" id="income-retry" hidden>Try again</button>
+            </div>
+            <div id="income-content" hidden>
+              <svg class="income-trend" id="income-trend" viewBox="0 0 420 68" role="img" aria-labelledby="income-trend-title income-trend-description">
+                <title id="income-trend-title">Monthly income trend</title>
+                <desc id="income-trend-description"></desc>
+              </svg>
+              <dl class="income-months" id="income-months"></dl>
+            </div>
+            <button type="button" class="income-history-button" id="income-history-open" aria-haspopup="dialog" aria-controls="income-history-dialog" hidden>
+              View income history <span aria-hidden="true">↗</span>
+            </button>
+            <noscript>
+              <style>#income-state{display:none}</style>
+              <p class="income-noscript">Enable JavaScript to view your income.</p>
+            </noscript>
+          </section>
+        </div>
       </div>
 
       <div class="cats" id="categories"></div>
@@ -262,6 +274,7 @@ try {
   </div>
 </div>
 
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <dialog class="income-dialog" id="income-history-dialog" aria-labelledby="income-history-title" aria-describedby="income-history-intro">
   <div class="income-dialog-inner">
     <header class="income-dialog-header">
@@ -365,6 +378,26 @@ try {
 <script>
 (function () {
   'use strict';
+  var menu = document.getElementById('mobile-menu');
+  var menuToggle = document.getElementById('menu-toggle');
+  var sidebar = document.querySelector('.side');
+  var mobile = window.matchMedia('(max-width:980px)');
+  menuToggle.addEventListener('click', function () {
+    menu.append(sidebar);
+    menu.showModal();
+    menuToggle.setAttribute('aria-expanded', 'true');
+    document.getElementById('menu-close').focus();
+  });
+  document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+  menu.addEventListener('close', function () {
+    document.querySelector('.shell').prepend(sidebar);
+    menuToggle.setAttribute('aria-expanded', 'false');
+    (mobile.matches ? menuToggle : sidebar.querySelector('[aria-current="page"]')).focus();
+  });
+  menu.addEventListener('click', function (event) { if (event.target.closest('a')) menu.close(); });
+  mobile.addEventListener('change', function () { if (!mobile.matches && menu.open) menu.close(); });
+  window.addEventListener('pageshow', function () { if (menu.open) menu.close(); });
+
   var USERNAME = <?= json_encode($username) ?>;
   var API = 'api/' + encodeURIComponent(USERNAME) + '/accounts';
 
