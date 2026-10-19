@@ -571,6 +571,14 @@ $monthLbl = strtoupper(date('F Y'));
         </div>
       </div>
 
+      <!-- ---------------- SAVINGS RATE  ---------------- -->
+      <div class="summary" id="savings-summary">
+        <div class="month">Savings this month</div>
+        <div class="meta">Income this month: <span id="income-val">—</span></div>
+        <div class="meta">Expenses this month: <span id="expenses-val">—</span></div>
+        <div class="meta"><span id="savings-rate">Savings rate: —</span></div>
+      </div>
+
       <!-- ---------------- EXPENSES ---------------- -->
       <div class="card">
         <div class="ch">
