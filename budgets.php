@@ -717,6 +717,27 @@ if (menuToggle && menu && sidebar) {
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 }
+async function loadSavingsRate() {
+  const income = document.getElementById('income-val');
+  const expenses = document.getElementById('expenses-val');
+  const rate = document.getElementById('savings-rate');
+
+  try {
+    const res = await fetch('api/savings_rate.php', { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+    income.textContent = money(data.income);
+    expenses.textContent = money(data.expenses);
+    rate.textContent = data.savings_rate === null
+      ? 'Add your income to see your savings rate.'
+      : 'Savings rate: ' + data.savings_rate + '%';
+  } catch (err) {
+    rate.textContent = 'Savings rate is unavailable right now.';
+  }
+}
+loadSavingsRate();
 </script>
 </body>
 </html>
