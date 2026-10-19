@@ -422,7 +422,10 @@ $monthLbl = strtoupper(date('F Y'));
   .summary .total{font-size:36px;font-weight:600;letter-spacing:-.5px;
                   font-variant-numeric:tabular-nums}
   .summary .meta{color:var(--muted);font-size:13px;margin-top:6px}
-
+  .summary-row{display:grid;grid-template-columns:repeat(2,minmax(0,330px));gap:18px;margin-bottom:18px}
+  .summary-row .summary{margin-bottom:0}
+  .summary .total .rate-note{font-size:15px;font-weight:400;letter-spacing:0}
+  @media (max-width:560px){.summary-row{grid-template-columns:1fr}}
   /* ---------------- expenses table ---------------- */
   .exp-head,.exp{display:grid;grid-template-columns:1.1fr minmax(320px, 1.8fr) 1.2fr 0.9fr;
                  gap:14px;align-items:center}
@@ -560,14 +563,23 @@ $monthLbl = strtoupper(date('F Y'));
         <div class="err"><?= e($flashError) ?></div>
       <?php endif; ?>
 
-      <!-- ---------------- SUMMARY ---------------- -->
-      <div class="summary">
-        <div class="month"><?= e($monthLbl) ?></div>
-        <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
-        <div class="meta">
-          of <span data-money-sum="<?= e(json_encode(array_column($budgets, 'displayAmount'))) ?>">—</span> monthly budget<?php
-            if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
-            endif; ?>
+      <!-- ---------------- SUMMARY + SAVINGS RATE (card #228) ---------------- -->
+      <div class="summary-row">
+        <div class="summary">
+          <div class="month"><?= e($monthLbl) ?></div>
+          <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
+          <div class="meta">
+            of <span data-money-sum="<?= e(json_encode(array_column($budgets, 'displayAmount'))) ?>">—</span> monthly budget<?php
+              if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
+              endif; ?>
+          </div>
+        </div>
+
+        <div class="summary" id="savings-summary">
+          <div class="month">Savings rate</div>
+          <div class="total"><span id="savings-rate">—</span></div>
+          <div class="meta">Income this month: <span id="income-val">—</span></div>
+          <div class="meta">Expenses this month: <span id="expenses-val">—</span></div>
         </div>
       </div>
 
@@ -709,6 +721,31 @@ if (menuToggle && menu && sidebar) {
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 }
+async function loadSavingsRate() {
+  const income = document.getElementById('income-val');
+  const expenses = document.getElementById('expenses-val');
+  const rate = document.getElementById('savings-rate');
+
+  try {
+    const res = await fetch('api/savings_rate.php', { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+    income.textContent = money(data.income);
+    expenses.textContent = money(data.expenses);
+    if (data.savings_rate === null) {
+      rate.textContent = 'Add your income to see your savings rate.';
+      rate.classList.add('rate-note');
+    } else {
+      rate.textContent = data.savings_rate + '%';
+    }
+  } catch (err) {
+    rate.textContent = 'Savings rate is unavailable right now.';
+    rate.classList.add('rate-note');
+  }
+}
+loadSavingsRate();
 </script>
 </body>
 </html>
