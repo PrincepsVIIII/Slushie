@@ -145,5 +145,7 @@ function seed_database_pool(PDO $pdo): void
     // 6. Budget carryover test fixtures (card #87)
     require_once __DIR__ . '/../backend/budgets.php';
     budgets_seed_carryover($pdo);
-}
 
+    // 7. Income history test fixtures (card #207)
+    run_sql_file($pdo, __DIR__ . '/seed-income.sql');
+}
