@@ -154,14 +154,15 @@ try {
   .menu-close{margin-left:auto}
   .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .topbar .page-name{margin-right:auto}
-  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}
-  body:has(.mobile-menu[open]){overflow:hidden}
-  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0;overflow-y:visible}
+  html:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0;overflow-y:visible;padding:calc(18px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(18px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
   .mobile-menu .nav a,.mobile-menu .nav button{min-height:44px}
+  .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
-  @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.cats{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.head-row .btn{min-height:44px}.cats{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="frontend/income.css">
 </head>
@@ -217,6 +218,7 @@ try {
         </div>
       </div>
 
+      <p class="income-visually-hidden" id="income-widget-announcement" role="status" aria-atomic="true"></p>
       <div class="account-overview">
         <div class="card allocation-card" role="group" aria-label="Asset and liability allocation">
           <section id="asset-allocation" aria-labelledby="asset-title">
@@ -248,11 +250,11 @@ try {
               <span class="income-period">Last 3 months<span id="income-currency"></span></span>
             </div>
             <div class="income-state" id="income-state">
-              <p id="income-status" role="status">Loading income…</p>
+              <p id="income-status">Loading income…</p>
               <button type="button" class="btn income-retry" id="income-retry" hidden>Try again</button>
             </div>
             <div id="income-content" hidden>
-              <svg class="income-trend" id="income-trend" viewBox="0 0 420 68" role="img" aria-labelledby="income-trend-title income-trend-description">
+              <svg class="income-trend" id="income-trend" viewBox="0 0 420 68" role="img" aria-labelledby="income-trend-title" aria-describedby="income-trend-description">
                 <title id="income-trend-title">Monthly income trend</title>
                 <desc id="income-trend-description"></desc>
               </svg>
@@ -288,6 +290,7 @@ try {
       </button>
     </header>
 
+    <p class="income-visually-hidden" id="income-history-announcement" role="status" aria-atomic="true"></p>
     <form class="income-range-form" id="income-range-form" novalidate>
       <div class="field">
         <label for="income-start">Start date</label>
@@ -302,7 +305,7 @@ try {
     </form>
 
     <section id="income-history-panel" aria-label="Monthly income history" aria-busy="false">
-      <p class="income-history-status" id="income-history-status" role="status" hidden></p>
+      <p class="income-history-status" id="income-history-status" hidden></p>
       <button type="button" class="btn income-retry" id="income-history-retry" hidden>Try again</button>
       <div id="income-history-content" hidden>
         <div class="income-graph-heading">
@@ -384,20 +387,39 @@ try {
   var sidebar = document.querySelector('.side');
   var mobile = window.matchMedia('(max-width:980px)');
   menuToggle.addEventListener('click', function () {
+    if (menu.open) return;
     menu.append(sidebar);
     menu.showModal();
     menuToggle.setAttribute('aria-expanded', 'true');
     document.getElementById('menu-close').focus();
   });
   document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+  menu.addEventListener('keydown', function (event) {
+    if (event.key !== 'Tab') return;
+    var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
+      .filter(function (node) { return node.getClientRects().length > 0; });
+    var first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault(); first.focus();
+    }
+  });
   menu.addEventListener('close', function () {
+    if (menu.open) return;
     document.querySelector('.shell').prepend(sidebar);
     menuToggle.setAttribute('aria-expanded', 'false');
     (mobile.matches ? menuToggle : sidebar.querySelector('[aria-current="page"]')).focus();
   });
   menu.addEventListener('click', function (event) { if (event.target.closest('a')) menu.close(); });
   mobile.addEventListener('change', function () { if (!mobile.matches && menu.open) menu.close(); });
-  window.addEventListener('pageshow', function () { if (menu.open) menu.close(); });
+  window.addEventListener('pageshow', function () {
+    if (menu.open) menu.close();
+    else if (sidebar.parentElement === menu) {
+      document.querySelector('.shell').prepend(sidebar);
+      menuToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
 
   var USERNAME = <?= json_encode($username) ?>;
   var API = 'api/' + encodeURIComponent(USERNAME) + '/accounts';

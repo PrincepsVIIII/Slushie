@@ -39,6 +39,7 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
   let selected = null;
   let crosshair = null;
   let groups = [];
+  let tabMonth = null;
 
   function hideTooltip() {
     tooltip.hidden = true;
@@ -70,12 +71,13 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
     const bounds = svg.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
-    if (x < geometry.left || x > geometry.right || y < geometry.top || y > geometry.bottom) {
+    const padding = event.pointerType === 'touch' ? 22 : 0;
+    if (x < geometry.left - padding || x > geometry.right + padding || y < geometry.top - padding || y > geometry.bottom + padding) {
       if (!svg.contains(document.activeElement)) hideTooltip();
       return;
     }
     const index = rows.length === 1 ? 0
-      : Math.round((x - geometry.left) / (geometry.right - geometry.left) * (rows.length - 1));
+      : Math.max(0, Math.min(rows.length - 1, Math.round((x - geometry.left) / (geometry.right - geometry.left) * (rows.length - 1))));
     showTooltip(index);
   }
 
@@ -86,7 +88,14 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
     const focusedMonth = svg.contains(document.activeElement) ? document.activeElement.dataset.month : null;
     const scale = chartScale(rows);
     const tickLabels = scale.ticks.map(value => axisLabel(value, rows[0].currency));
-    const left = Math.max(46, ...tickLabels.map(label => label.length * 7 + 16));
+    // Measure the actual axis font so labels also fit after zooming or resizing.
+    const probe = element('text', {class: 'income-chart-axis', visibility: 'hidden', 'aria-hidden': 'true'});
+    svg.append(probe);
+    const measure = label => {
+      probe.textContent = label;
+      return probe.getComputedTextLength();
+    };
+    const left = Math.ceil(Math.max(46, ...tickLabels.map(label => measure(label) + 16)));
     const right = width - 18, top = 22, bottom = height - 42;
     geometry = {width, height, left, right, top, bottom};
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -96,7 +105,7 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
 
     const title = element('title', {id: 'income-history-chart-title'}, 'Monthly income');
     const description = element('desc', {id: 'income-history-chart-description'},
-      `Monthly income in ${Money.label(rows[0].currency)}. Focus a point to read its exact value. Use the left and right arrow keys to move between months, or view the monthly values table below.`);
+      `Monthly income in ${Money.label(rows[0].currency)}. Focus a point to read its exact value. Use the left and right arrow keys to move between months. Press Tab to continue to the monthly values table below.`);
     const definitions = element('defs');
     const gradient = element('linearGradient', {id: 'income-history-fill', x1: '0', y1: '0', x2: '0', y2: '1'});
     gradient.append(
@@ -112,18 +121,26 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
         element('text', {x: left - 12, y: y(value) + 4, 'text-anchor': 'end', class: 'income-chart-axis'}, tickLabels[index]),
       );
     });
-    const maxLabels = Math.max(2, Math.floor((right - left) / 76) + 1);
+    const labelWidth = Math.max(...rows.slice(0, 12).map(row => measure(monthLabel(row.month))), measure(monthLabel(rows.at(-1).month)));
+    const maxLabels = Math.max(2, Math.floor((right - left) / (labelWidth + 8)) + 1);
     const stride = Math.max(1, Math.ceil((rows.length - 1) / (maxLabels - 1)));
     const labelIndices = new Set([0, ...rows.map((_, i) => i).filter(i => i % stride === 0), rows.length - 1]);
-    // Drop the penultimate tick when it would crowd the final month label.
-    const indices = [...labelIndices].sort((a, b) => a - b);
-    if (indices.length > 2 && x(indices.at(-1)) - x(indices.at(-2)) < 65) indices.splice(-2, 1);
-    for (const index of indices) {
+    let previousRight = -Infinity;
+    const finalLeft = right - measure(monthLabel(rows.at(-1).month));
+    for (const index of [...labelIndices].sort((a, b) => a - b)) {
+      const width = measure(monthLabel(rows[index].month));
+      const labelLeft = rows.length === 1 ? x(index) - width / 2
+        : index === 0 ? x(index) : index === rows.length - 1 ? x(index) - width : x(index) - width / 2;
+      const labelRight = labelLeft + width;
+      if (rows.length > 1 && index < rows.length - 1 && labelRight + 8 > finalLeft) continue;
+      if (labelLeft < previousRight + 8) continue;
       grid.append(element('text', {
         x: x(index), y: height - 14, class: 'income-chart-axis',
         'text-anchor': rows.length === 1 ? 'middle' : index === 0 ? 'start' : index === rows.length - 1 ? 'end' : 'middle',
       }, monthLabel(rows[index].month)));
+      previousRight = labelRight;
     }
+    probe.remove();
 
     const coordinates = points.map(point => `${point.x},${point.y}`).join(' ');
     const area = element('path', {
@@ -134,8 +151,8 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
     crosshair = element('line', {y1: top, y2: bottom, class: 'income-chart-crosshair', visibility: 'hidden'});
     groups = rows.map((row, index) => {
       const group = element('g', {
-        class: 'income-chart-point', tabindex: '0', role: 'button', 'data-index': index, 'data-month': row.month,
-        'aria-label': `${monthLabel(row.month)}, ${formatIncome(row)}`, 'aria-describedby': tooltip.id,
+        class: 'income-chart-point', tabindex: row.month === tabMonth ? '0' : '-1', role: 'button', 'data-index': index, 'data-month': row.month,
+        'aria-label': `${monthLabel(row.month)}, ${formatIncome(row)}`,
       });
       group.append(
         element('circle', {cx: points[index].x, cy: points[index].y, r: 22, fill: 'transparent'}),
@@ -155,11 +172,18 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
     if (event.pointerType === 'touch') nearestPoint(event);
   });
   svg.addEventListener('pointerleave', event => {
-    if (event.pointerType !== 'touch' && !svg.contains(document.activeElement)) hideTooltip();
+    if (event.pointerType === 'touch') return;
+    if (svg.contains(document.activeElement) && document.activeElement.dataset.index !== undefined) {
+      showTooltip(Number(document.activeElement.dataset.index));
+    } else hideTooltip();
   });
   svg.addEventListener('focusin', event => {
     const group = event.target.closest('[data-index]');
-    if (group) showTooltip(Number(group.dataset.index));
+    if (group) {
+      tabMonth = group.dataset.month;
+      groups.forEach(node => node.setAttribute('tabindex', node === group ? '0' : '-1'));
+      showTooltip(Number(group.dataset.index));
+    }
   });
   svg.addEventListener('focusout', event => {
     if (!svg.contains(event.relatedTarget)) hideTooltip();
@@ -172,6 +196,7 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
     if (next !== undefined) {
       event.preventDefault();
       groups[next].focus();
+      showTooltip(next);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       showTooltip(index);
@@ -186,6 +211,7 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
     render(nextRows) {
       hideTooltip();
       rows = nextRows;
+      if (!rows.some(row => row.month === tabMonth)) tabMonth = rows[0].month;
       draw();
     },
     clear() {
@@ -194,6 +220,7 @@ export function createIncomeChart({svg, tooltip, monthLabel, formatIncome}) {
       points = [];
       geometry = null;
       groups = [];
+      tabMonth = null;
       svg.replaceChildren();
     },
   };

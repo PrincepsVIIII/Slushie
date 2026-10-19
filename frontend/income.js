@@ -19,6 +19,8 @@ const startInput = document.getElementById('income-start');
 const endInput = document.getElementById('income-end');
 const applyRange = document.getElementById('income-apply-range');
 const rangeError = document.getElementById('income-range-error');
+const widgetAnnouncement = document.getElementById('income-widget-announcement');
+const historyAnnouncement = document.getElementById('income-history-announcement');
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const incomeUrl = new URL('../api/income.php', import.meta.url);
 const monthFormatter = new Intl.DateTimeFormat('en-US', {
@@ -64,6 +66,7 @@ function clearRangeError() {
 }
 
 function showRangeError(message, invalidInputs = [startInput, endInput]) {
+  historyAnnouncement.textContent = '';
   rangeError.textContent = message;
   rangeError.hidden = false;
   invalidInputs.forEach(input => input.setAttribute('aria-invalid', 'true'));
@@ -192,6 +195,7 @@ function renderIncome(rows) {
   content.hidden = false;
   drawTrend(rows, labels);
   state.hidden = true;
+  widgetAnnouncement.textContent = `Income loaded. ${monthLabel(rows.at(-1).month)}: ${labels.at(-1)} month to date.`;
 }
 
 async function loadIncome() {
@@ -200,11 +204,13 @@ async function loadIncome() {
   widget.setAttribute('aria-busy', 'true');
   state.hidden = false;
   status.textContent = 'Loading income…';
+  widgetAnnouncement.textContent = status.textContent;
   retry.hidden = true;
   try {
     renderIncome(await requestIncome({expectedMonths: 3}));
   } catch {
     status.textContent = 'Income is temporarily unavailable.';
+    widgetAnnouncement.textContent = status.textContent;
     retry.hidden = false;
   } finally {
     loading = false;
@@ -253,12 +259,14 @@ async function loadHistory(range = null) {
   historyRetry.disabled = true;
   historyPanel.setAttribute('aria-busy', 'true');
   historyStatus.textContent = 'Loading income…';
+  historyAnnouncement.textContent = historyStatus.textContent;
   historyStatus.hidden = false;
   historyRetry.hidden = true;
   try {
     const rows = await requestIncome({signal: controller.signal, range: requestedRange});
     if (controller.signal.aborted || !dialog.open) return;
     renderHistory(rows, requestedRange);
+    historyAnnouncement.textContent = `Income updated. ${document.getElementById('income-history-period').textContent}. ${rows.length} monthly ${rows.length === 1 ? 'total' : 'totals'}.`;
     historyStatus.hidden = true;
   } catch (error) {
     if (controller.signal.aborted || !dialog.open) return;
@@ -267,6 +275,7 @@ async function loadHistory(range = null) {
       showRangeError(error.message);
     } else {
       historyStatus.textContent = 'Income is temporarily unavailable.';
+      historyAnnouncement.textContent = historyStatus.textContent;
       historyRetry.hidden = false;
     }
   } finally {
@@ -286,6 +295,7 @@ historyButton.addEventListener('click', () => {
   historyContent.hidden = true;
   historyChart.clear();
   dialog.showModal();
+  dialog.scrollTop = 0;
   // Show the widget's default history while the required fresh request loads.
   if (displayedIncome) renderHistory(displayedIncome.rows);
   loadHistory();
@@ -316,6 +326,7 @@ dialog.addEventListener('close', () => {
   historyRequest = null;
   applyRange.disabled = false;
   historyPanel.setAttribute('aria-busy', 'false');
+  historyAnnouncement.textContent = '';
   historyChart.clear();
   historyButton.focus({preventScroll: true});
 });
@@ -346,4 +357,7 @@ retry.addEventListener('click', loadIncome);
 new ResizeObserver(() => {
   if (displayedIncome) drawTrend(displayedIncome.rows, displayedIncome.labels);
 }).observe(trend);
+new ResizeObserver(([entry]) => {
+  dialog.style.setProperty('--income-header-height', `${entry.target.getBoundingClientRect().height}px`);
+}).observe(dialog.querySelector('.income-dialog-header'));
 loadIncome();
