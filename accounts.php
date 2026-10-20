@@ -120,18 +120,22 @@ try {
   .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
   .cats .card{margin-bottom:0}
   .acct-list{list-style:none}
-  .acct-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+  .acct-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
   .acct-list li:last-child{border-bottom:0}
-  .acct-list .bal{font-variant-numeric:tabular-nums;font-weight:600}
+  .acct-list .name{min-width:0;overflow-wrap:anywhere}
+  .acct-values{display:flex;align-items:center;gap:8px;flex-shrink:0;text-align:right}
+  .acct-list .bal{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .acct-list .rate{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .empty{color:var(--muted);font-size:13px}
 
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;
          justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
-             padding:22px 24px;width:100%;max-width:400px}
+             padding:22px 24px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto}
   .modal-box h2{font-size:17px;font-weight:600;margin-bottom:16px}
   .field{margin-bottom:14px}
+  .field[hidden]{display:none}
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field input,.field select{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
         border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
@@ -351,6 +355,14 @@ try {
     <div class="field"><label for="add-name">Name</label><input id="add-name" name="name" type="text" autocomplete="off"></div>
     <div class="field"><label for="add-type">Type</label><select id="add-type" name="type"></select></div>
     <div class="field"><label for="add-balance">Balance</label><input id="add-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="add-interest-rate-group" hidden>
+      <label for="add-interest-rate">Interest Rate</label>
+      <input id="add-interest-rate" name="interestRate" type="text" autocomplete="off">
+    </div>
+    <div class="field" id="add-due-date-group" hidden>
+      <label for="add-due-date">Payment Due Date</label>
+      <input id="add-due-date" name="dueDate" type="date" autocomplete="off">
+    </div>
     <div class="modal-error" id="add-error" role="alert" hidden></div>
     <div class="modal-actions">
       <button type="button" class="btn" id="add-cancel">Cancel</button>
@@ -365,6 +377,14 @@ try {
     <h2 id="edit-title">Edit account</h2>
     <div class="field"><label for="edit-account">Account</label><select id="edit-account" name="account"></select></div>
     <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="edit-interest-rate-group" hidden>
+      <label for="edit-interest-rate">Interest Rate</label>
+      <input id="edit-interest-rate" name="interestRate" type="text" autocomplete="off">
+    </div>
+    <div class="field" id="edit-due-date-group" hidden>
+      <label for="edit-due-date">Payment Due Date</label>
+      <input id="edit-due-date" name="dueDate" type="date" autocomplete="off">
+    </div>
     <div class="modal-error" id="edit-error" role="alert" hidden></div>
     <div class="modal-actions">
       <button type="button" class="btn danger spacer" id="edit-delete">Delete</button>
@@ -429,7 +449,7 @@ try {
   });
 
   var USERNAME = <?= json_encode($username) ?>;
-  var API = 'api/' + encodeURIComponent(USERNAME) + '/accounts';
+  var API = '/api/' + USERNAME + '/accounts';
 
   // kind: asset | liability. group = chart / category key.
   var CATS = [
@@ -450,14 +470,21 @@ try {
 
   // Sample data (matches the networthdev seed) used until the backend (#217) responds.
   var accounts = [
-    [1,'Everyday checking','bankAccounts','485000'],[2,'High-yield savings','bankAccounts','1840000'],
-    [3,'Index fund portfolio','investments','3260000'],[4,'Retirement account','investments','4820000'],
-    [5,'Car','assets','2100000'],[6,'Home equity','assets','6500000'],
-    [7,'HELOC','creditLine','800000'],[8,'Personal Line of Credit','creditLine','200000'],
-    [9,'Everyday rewards','creditCards','124000'],[10,'Travel card','creditCards','68000'],
-    [11,'Car loan','loans','1250000'],[12,'Student loan','loans','890000'],
-    [13,'Loan from Alex','informalLoans','50000'],[14,'Loan from Family','informalLoans','120000']
-  ].map(function (a) { return {id:a[0], name:a[1], cat:a[2], cents:BigInt(a[3])}; });
+    {id:1, name:'Everyday checking', cat:'bankAccounts', type:'bank', cents:485000n},
+    {id:2, name:'High-yield savings', cat:'bankAccounts', type:'bank', cents:1840000n},
+    {id:3, name:'Index fund portfolio', cat:'investments', type:'investment', cents:3260000n},
+    {id:4, name:'Retirement account', cat:'investments', type:'investment', cents:4820000n},
+    {id:5, name:'Car', cat:'assets', type:'asset', cents:2100000n},
+    {id:6, name:'Home equity', cat:'assets', type:'asset', cents:6500000n},
+    {id:7, name:'HELOC', cat:'creditLine', type:'creditLine', cents:800000n},
+    {id:8, name:'Personal Line of Credit', cat:'creditLine', type:'creditLine', cents:200000n},
+    {id:9, name:'Everyday rewards', cat:'creditCards', type:'creditCard', cents:124000n},
+    {id:10, name:'Travel card', cat:'creditCards', type:'creditCard', cents:68000n},
+    {id:11, name:'Car loan', cat:'loans', type:'loan', cents:1250000n, interestRate:6.5, dueDate:'2026-10-05'},
+    {id:12, name:'Student loan', cat:'loans', type:'loan', cents:890000n, interestRate:4.5, dueDate:'2026-10-15'},
+    {id:13, name:'Loan from Alex', cat:'informalLoans', type:'informalLoan', cents:50000n},
+    {id:14, name:'Loan from Family', cat:'informalLoans', type:'informalLoan', cents:120000n}
+  ];
   var nextLocalId = 1000;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -469,7 +496,18 @@ try {
     var neg = cents < 0n; if (neg) cents = -cents;
     var whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     var frac = (cents % 100n).toString().padStart(2, '0');
-    return (neg ? '-' : '') + '$' + whole + (frac === '00' ? '' : '.' + frac);
+    return (neg ? '-' : '') + '$' + whole + '.' + frac;
+  }
+  function fmtRate(rate) {
+    if (rate == null || rate === '') return '';
+    var clean = String(rate).replace(/%$/, '').trim();
+    var num = Number(clean);
+    if (isNaN(num)) return '';
+    var s = String(clean);
+    if (s.indexOf('.') === -1) {
+      return num.toFixed(1) + '%';
+    }
+    return s + '%';
   }
   function parse(text) {
     var m = /^\s*\$?\s*(\d[\d,]*)(?:\.(\d{1,2}))?\s*$/.exec(String(text));
@@ -527,7 +565,11 @@ try {
       else {
         out += '<ul class="acct-list">';
         list.forEach(function (a) {
-          out += '<li data-id="' + a.id + '"><span class="name"></span><span class="bal">' + fmt(a.cents) + '</span></li>';
+          var rateHtml = '';
+          if (c.key === 'loans' && a.interestRate != null && a.interestRate !== '') {
+            rateHtml = '<span class="rate interest-rate">' + fmtRate(a.interestRate) + '</span>';
+          }
+          out += '<li data-id="' + a.id + '"><span class="name"></span><div class="acct-values"><span class="bal">' + fmt(a.cents) + '</span>' + rateHtml + '</div></li>';
         });
         out += '</ul>';
       }
@@ -538,7 +580,8 @@ try {
     CATS.forEach(function (c) {
       var sec = document.querySelector('.category[data-cat="' + c.key + '"]');
       accounts.filter(function (a) { return a.cat === c.key; }).forEach(function (a) {
-        sec.querySelector('li[data-id="' + a.id + '"] .name').textContent = a.name;
+        var el = sec.querySelector('li[data-id="' + a.id + '"] .name');
+        if (el) el.textContent = a.name;
       });
     });
   }
@@ -554,8 +597,15 @@ try {
     var o = document.createElement('option'); o.value = c.key; o.textContent = c.label; typeSel.appendChild(o);
   });
 
+  function syncAddLoanFields() {
+    var isLoan = $('add-type').value === 'loans';
+    $('add-interest-rate-group').hidden = !isLoan;
+    $('add-due-date-group').hidden = !isLoan;
+  }
+  typeSel.addEventListener('change', syncAddLoanFields);
+
   $('add-account-button').addEventListener('click', function () {
-    $('add-form').reset(); hideErr('add-error'); openModal($('add-popup'), 'add-name');
+    $('add-form').reset(); hideErr('add-error'); syncAddLoanFields(); openModal($('add-popup'), 'add-name');
   });
   $('add-cancel').addEventListener('click', function () { closeModal($('add-popup')); });
 
@@ -564,13 +614,59 @@ try {
     var name = $('add-name').value.trim(), cents = parse($('add-balance').value), cat = $('add-type').value;
     if (!name) return showErr('add-error', 'Enter a name.');
     if (cents === null) return showErr('add-error', 'Enter a valid balance, like 500 or 500.00.');
-    var acct = {id: ++nextLocalId, name: name, cat: cat, cents: cents};
+
+    var payload = {
+      name: name,
+      type: CAT_TO_TYPE[cat],
+      balance: Number(plain(cents))
+    };
+
+    if (cat === 'loans') {
+      var rateRaw = $('add-interest-rate').value.trim();
+      var cleanRate = rateRaw.replace(/%$/, '').trim();
+      var numRate = parseFloat(cleanRate);
+      if (!cleanRate || isNaN(numRate) || numRate < 0) {
+        return showErr('add-error', 'Enter a valid positive interest rate.');
+      }
+      var dueDate = $('add-due-date').value.trim();
+      if (!dueDate) {
+        return showErr('add-error', 'Enter a payment due date.');
+      }
+      payload.interestRate = numRate;
+      payload.dueDate = dueDate;
+    }
+
+    var acct = {
+      id: ++nextLocalId,
+      name: name,
+      cat: cat,
+      type: CAT_TO_TYPE[cat],
+      cents: cents,
+      interestRate: payload.interestRate !== undefined ? payload.interestRate : null,
+      dueDate: payload.dueDate || null
+    };
     accounts.push(acct);
     render(); closeModal($('add-popup'));
-    send('POST', API, {name: name, type: CAT_TO_TYPE[cat], balance: plain(cents)}, function (j) {
+    send('POST', API, payload, function (j) {
       if (j && j.id != null) acct.id = j.id;
+      load();
     });
   });
+
+  function syncEditFields() {
+    var a = selectedAccount();
+    $('edit-balance').value = a ? plain(a.cents) : '';
+    var isLoan = a && (a.cat === 'loans' || a.type === 'loan');
+    $('edit-interest-rate-group').hidden = !isLoan;
+    $('edit-due-date-group').hidden = !isLoan;
+    if (isLoan) {
+      $('edit-interest-rate').value = a.interestRate != null ? String(a.interestRate) : '';
+      $('edit-due-date').value = a.dueDate ? String(a.dueDate) : '';
+    } else {
+      $('edit-interest-rate').value = '';
+      $('edit-due-date').value = '';
+    }
+  }
 
   function fillEditSelect(selectedId) {
     var sel = $('edit-account'); sel.innerHTML = '';
@@ -578,18 +674,17 @@ try {
       var o = document.createElement('option'); o.value = String(a.id); o.textContent = a.name; sel.appendChild(o);
     });
     if (selectedId != null) sel.value = String(selectedId);
-    syncEditBalance();
+    syncEditFields();
   }
   function selectedAccount() {
     var id = $('edit-account').value;
     return accounts.filter(function (a) { return String(a.id) === id; })[0];
   }
-  function syncEditBalance() { var a = selectedAccount(); $('edit-balance').value = a ? plain(a.cents) : ''; }
 
   $('edit-account-button').addEventListener('click', function () {
     hideErr('edit-error'); fillEditSelect(); openModal($('edit-popup'), 'edit-account');
   });
-  $('edit-account').addEventListener('change', syncEditBalance);
+  $('edit-account').addEventListener('change', syncEditFields);
   $('edit-cancel').addEventListener('click', function () { closeModal($('edit-popup')); });
 
   $('edit-form').addEventListener('submit', function (ev) {
@@ -597,9 +692,44 @@ try {
     var a = selectedAccount(), cents = parse($('edit-balance').value);
     if (!a) return showErr('edit-error', 'Choose an account.');
     if (cents === null) return showErr('edit-error', 'Enter a valid balance, like 500 or 500.00.');
+
+    var isLoan = a.cat === 'loans' || a.type === 'loan';
+    var patchData = {};
+    var balanceChanged = (cents !== a.cents);
+
+    if (isLoan) {
+      var rateRaw = $('edit-interest-rate').value.trim();
+      if (rateRaw !== '') {
+        var cleanRate = rateRaw.replace(/%$/, '').trim();
+        var numRate = parseFloat(cleanRate);
+        if (isNaN(numRate) || numRate < 0) {
+          return showErr('edit-error', 'Enter a valid positive interest rate.');
+        }
+        if (a.interestRate == null || numRate !== Number(a.interestRate)) {
+          patchData.interestRate = numRate;
+        }
+      }
+      var dueRaw = $('edit-due-date').value.trim();
+      if (dueRaw && dueRaw !== (a.dueDate || '')) {
+        patchData.dueDate = dueRaw;
+      }
+      if (balanceChanged) {
+        patchData.balance = Number(plain(cents));
+      }
+    } else {
+      if (balanceChanged) {
+        patchData.balance = Number(plain(cents));
+      }
+    }
+
     a.cents = cents;
+    if (patchData.interestRate !== undefined) a.interestRate = patchData.interestRate;
+    if (patchData.dueDate !== undefined) a.dueDate = patchData.dueDate;
+
     render(); closeModal($('edit-popup'));
-    send('PATCH', API + '/' + encodeURIComponent(a.id), {balance: plain(cents)});
+    send('PATCH', API + '/' + encodeURIComponent(a.id), patchData, function () {
+      load();
+    });
   });
 
   // Delete: the edit pop-up's Delete button opens a confirmation; Confirm removes the account.
@@ -649,7 +779,17 @@ try {
           list.forEach(function (a) {
             var cat = TYPE_TO_CAT[a.type] || (catOf(a.type) ? a.type : null);
             var c = parse(String(a.balance));
-            if (cat && c !== null) mapped.push({id: a.id, name: String(a.name), cat: cat, cents: c});
+            if (cat && c !== null) {
+              mapped.push({
+                id: a.id,
+                name: String(a.name),
+                type: a.type,
+                cat: cat,
+                cents: c,
+                interestRate: a.interestRate !== undefined ? a.interestRate : null,
+                dueDate: a.dueDate || null
+              });
+            }
           });
           if (mapped.length) { accounts = mapped; render(); }
         }).catch(function () {});
