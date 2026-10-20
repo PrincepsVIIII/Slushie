@@ -148,4 +148,7 @@ function seed_database_pool(PDO $pdo): void
 
     // 7. Income history test fixtures (card #207)
     run_sql_file($pdo, __DIR__ . '/seed-income.sql');
+
+    // 8. Loan balance tracking fixtures (test12@slushie.com)
+    accounts_seed_test12($pdo);
 }

@@ -25,6 +25,20 @@ if (preg_match('#^/api/([^/]+)/(?:networth|accounts)(?:/([^/]+))?/?$#', $uri)) {
     return true;
 }
 
+// Route /api/{username}/bills and /api/{username}/bills/{upcoming|id}
+if (preg_match('#^/api/([^/]+)/bills(?:/([^/]+))?/?$#', $uri, $matches)) {
+    $_GET['username'] = $matches[1];
+    if (isset($matches[2]) && $matches[2] !== '') {
+        if ($matches[2] === 'upcoming') {
+            $_GET['view'] = 'upcoming';
+        } else {
+            $_GET['id'] = $matches[2];
+        }
+    }
+    require __DIR__ . '/api/bills.php';
+    return true;
+}
+
 // If exact file exists (and not a directory), let PHP's built-in server handle it
 if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
     return false;

@@ -152,12 +152,14 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS accounts (
-    id         INT AUTO_INCREMENT PRIMARY KEY,
-    user_id    INT            NOT NULL,
-    name       VARCHAR(255)   NOT NULL,
-    type       VARCHAR(32)    NOT NULL,
-    balance    DECIMAL(14, 2) NOT NULL DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT            NOT NULL,
+    name          VARCHAR(255)   NOT NULL,
+    type          VARCHAR(32)    NOT NULL,
+    balance       DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    interest_rate DECIMAL(6, 2)  NULL,
+    due_date      DATE           NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_accounts_user (user_id),
     CONSTRAINT fk_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

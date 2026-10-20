@@ -218,14 +218,53 @@ function bills_next_due(array $row, DateTimeImmutable $today): ?string
     return ($next < $today ? bills_annual_date($start, $years + 1) : $next)->format('Y-m-d');
 }
 
+function bills_is_loan(PDO $connection, int $userId, array $row): bool
+{
+    if (stripos((string)($row['name'] ?? ''), 'loan') !== false) {
+        return true;
+    }
+    try {
+        $stmt = $connection->prepare("SELECT 1 FROM accounts WHERE user_id = ? AND LOWER(TRIM(name)) = LOWER(TRIM(?)) AND type = 'loan' LIMIT 1");
+        $stmt->execute([$userId, (string)($row['name'] ?? '')]);
+        return (bool) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 function bills_handle_request(string $method): void
 {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
 
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '';
+    $urlUser = null;
+    if (preg_match('#api/([^/]+)/bills(?:/([^/]+))?/?$#', $path, $m)) {
+        $urlUser = $m[1];
+        if (isset($m[2]) && $m[2] === 'upcoming') {
+            $_GET['view'] = 'upcoming';
+        } elseif (isset($m[2]) && $m[2] !== '') {
+            $_GET['id'] = $m[2];
+        }
+    } elseif (isset($_GET['username']) && $_GET['username'] !== '') {
+        $urlUser = (string) $_GET['username'];
+    }
+
     $userId = auth_user_id();
     if ($userId === null) {
         bills_error(401, 'Authentication required.');
+    }
+
+    if ($urlUser !== null) {
+        $stmt = db()->prepare('SELECT id FROM users WHERE LOWER(TRIM(username)) = ?');
+        $stmt->execute([strtolower(trim(rawurldecode($urlUser)))]);
+        $targetId = $stmt->fetchColumn();
+        if ($targetId === false) {
+            bills_error(404, 'User not found.');
+        }
+        if ((int) $targetId !== $userId) {
+            bills_error(403, 'Forbidden.');
+        }
     }
 
     if ($method === 'GET') {
@@ -258,18 +297,41 @@ function bills_handle_request(string $method): void
             $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
             $query->execute();
             $rows = $query->fetchAll();
+
+            // Include loan accounts that have a due date if not already present in bills
+            try {
+                $loanStmt = $connection->prepare(
+                    "SELECT id, name, balance AS amount, '{$currency}' AS currency, '{$currency}' AS displayCurrency, " .
+                    "balance AS displayAmount, due_date, 'none' AS recurrence, NULL AS custom_interval_days " .
+                    "FROM accounts WHERE user_id = :user_id AND type = 'loan' AND due_date IS NOT NULL"
+                );
+                $loanStmt->execute(['user_id' => $userId]);
+                $loanAccounts = $loanStmt->fetchAll();
+                $existingNames = array_map(fn($r) => strtolower(trim((string)$r['name'])), $rows);
+                foreach ($loanAccounts as $la) {
+                    if (!in_array(strtolower(trim((string)$la['name'])), $existingNames, true)) {
+                        $rows[] = $la;
+                    }
+                }
+            } catch (Throwable $e) {}
+
             if ($view === 'upcoming') {
                 $today = bills_date((new DateTimeImmutable('today', new DateTimeZone('America/New_York')))
                     ->format('Y-m-d'));
                 $bills = [];
                 foreach ($rows as $row) {
-                    $nextDueDate = bills_next_due($row, $today);
+                    $isLoan = bills_is_loan($connection, $userId, $row);
+                    if ($isLoan) {
+                        $nextDueDate = $row['due_date'];
+                    } else {
+                        $nextDueDate = bills_next_due($row, $today);
+                    }
                     if ($nextDueDate !== null) {
                         $bills[] = bills_row($row, $nextDueDate);
                     }
                 }
                 usort($bills, static fn (array $left, array $right): int =>
-                    strcmp($left['dueDate'], $right['dueDate']) ?: $left['id'] <=> $right['id']);
+                    strcmp($left['dueDate'], $right['dueDate']) ?: ($left['id'] ?? 0) <=> ($right['id'] ?? 0));
                 bills_json($limit === null ? $bills : array_slice($bills, 0, $limit));
             } else {
                 bills_json(array_map('bills_row', $rows));
