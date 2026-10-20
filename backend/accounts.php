@@ -20,13 +20,14 @@ require_once __DIR__ . '/db.php';
 
 const ACCOUNT_TYPES = [
     // type => [allocation key, kind]
-    'bank'         => ['bankAccounts',  'asset'],
-    'investment'   => ['investments',   'asset'],
-    'asset'        => ['assets',        'asset'],
-    'creditLine'   => ['creditLine',    'asset'],
-    'creditCard'   => ['creditCards',   'liability'],
-    'loan'         => ['loans',         'liability'],
-    'informalLoan' => ['informalLoans', 'liability'],
+    'bank'          => ['bankAccounts',  'asset'],
+    'investment'    => ['investments',   'asset'],
+    'asset'         => ['assets',        'asset'],
+    'creditLine'    => ['creditLine',    'asset'],
+    'creditCard'    => ['creditCards',   'liability'],
+    'loan'          => ['loans',         'liability'],
+    'informalLoan'  => ['informalLoans', 'liability'],
+    'informal_loan' => ['informalLoans', 'liability'],
 ];
 
 function accounts_json($data, int $status = 200): void
@@ -46,11 +47,27 @@ function accounts_ensure_table(PDO $pdo): void
         'name VARCHAR(255) NOT NULL, ' .
         'type VARCHAR(32) NOT NULL, ' .
         'balance DECIMAL(14, 2) NOT NULL DEFAULT 0, ' .
+        'interest_rate DECIMAL(6, 2) NULL, ' .
+        'due_date DATE NULL, ' .
         'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ' .
         'KEY idx_accounts_user (user_id), ' .
         'CONSTRAINT fk_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE' .
         ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM accounts LIKE 'interest_rate'");
+        if ($stmt && $stmt->rowCount() === 0) {
+            $pdo->exec('ALTER TABLE accounts ADD COLUMN interest_rate DECIMAL(6, 2) NULL AFTER balance');
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM accounts LIKE 'due_date'");
+        if ($stmt && $stmt->rowCount() === 0) {
+            $pdo->exec('ALTER TABLE accounts ADD COLUMN due_date DATE NULL AFTER interest_rate');
+        }
+    } catch (Throwable $e) {}
 }
 
 /** "1234.5" or 1234.5 -> 123450 cents, or null when not a valid non-negative amount. */
@@ -83,17 +100,24 @@ function accounts_row_to_cents(string $decimal): int
 
 function accounts_format(array $row): array
 {
-    return [
+    $formatted = [
         'id'      => (int) $row['id'],
         'name'    => (string) $row['name'],
         'type'    => (string) $row['type'],
         'balance' => accounts_cents_to_amount(accounts_row_to_cents((string) $row['balance'])),
     ];
+    if (isset($row['interest_rate']) && $row['interest_rate'] !== null) {
+        $formatted['interestRate'] = (float) $row['interest_rate'];
+    }
+    if (isset($row['due_date']) && $row['due_date'] !== null) {
+        $formatted['dueDate'] = (string) $row['due_date'];
+    }
+    return $formatted;
 }
 
 function accounts_list(PDO $pdo, int $userId): array
 {
-    $stmt = $pdo->prepare('SELECT id, name, type, balance FROM accounts WHERE user_id = ? ORDER BY id');
+    $stmt = $pdo->prepare('SELECT id, name, type, balance, interest_rate, due_date FROM accounts WHERE user_id = ? ORDER BY id');
     $stmt->execute([$userId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -203,16 +227,58 @@ function accounts_handle_request(string $method): void
             if ($cents === null) {
                 accounts_json(['error' => 'Balance must be a non-negative amount.'], 400);
             }
-            $ins = $pdo->prepare('INSERT INTO accounts (user_id, name, type, balance) VALUES (?, ?, ?, ?)');
-            $ins->execute([$authId, $name, $type, number_format($cents / 100, 2, '.', '')]);
-            accounts_json([
-                'id' => (int) $pdo->lastInsertId(), 'name' => $name, 'type' => $type,
+
+            $interestRate = null;
+            $dueDate = null;
+
+            if ($type === 'loan') {
+                if (!array_key_exists('interestRate', $body) || $body['interestRate'] === null || $body['interestRate'] === '') {
+                    accounts_json(['error' => 'Interest rate is required.'], 400);
+                }
+                $cleanRate = is_string($body['interestRate']) ? trim(rtrim(trim($body['interestRate']), '%')) : $body['interestRate'];
+                if (!is_numeric($cleanRate)) {
+                    accounts_json(['error' => 'Interest rate must be a valid number.'], 400);
+                }
+                if ((float) $cleanRate < 0) {
+                    accounts_json(['error' => 'Interest rate cannot be negative.'], 400);
+                }
+                $interestRate = (float) $cleanRate;
+
+                if (array_key_exists('dueDate', $body) && $body['dueDate'] !== null && $body['dueDate'] !== '') {
+                    $d = trim((string) $body['dueDate']);
+                    if (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $d, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+                        accounts_json(['error' => 'dueDate must be a real date in YYYY-MM-DD format.'], 400);
+                    }
+                    $dueDate = $d;
+                }
+            }
+
+            $ins = $pdo->prepare('INSERT INTO accounts (user_id, name, type, balance, interest_rate, due_date) VALUES (?, ?, ?, ?, ?, ?)');
+            $ins->execute([$authId, $name, $type, number_format($cents / 100, 2, '.', ''), $interestRate, $dueDate]);
+            $newId = (int) $pdo->lastInsertId();
+
+            if ($type === 'loan' && $dueDate !== null) {
+                $billStmt = $pdo->prepare('INSERT INTO bills (user_id, name, amount, currency, due_date, recurrence) VALUES (?, ?, ?, ?, ?, ?)');
+                $billStmt->execute([$authId, $name, number_format($cents / 100, 2, '.', ''), 'USD', $dueDate, 'none']);
+            }
+
+            $res = [
+                'id'      => $newId,
+                'name'    => $name,
+                'type'    => $type,
                 'balance' => accounts_cents_to_amount($cents),
-            ], 201);
+            ];
+            if ($interestRate !== null) {
+                $res['interestRate'] = (float) $interestRate;
+            }
+            if ($dueDate !== null) {
+                $res['dueDate'] = (string) $dueDate;
+            }
+            accounts_json($res, 201);
         }
 
         if ($id !== null && in_array($method, ['PATCH', 'DELETE'], true)) {
-            $find = $pdo->prepare('SELECT id, name, type, balance FROM accounts WHERE id = ? AND user_id = ?');
+            $find = $pdo->prepare('SELECT id, name, type, balance, interest_rate, due_date FROM accounts WHERE id = ? AND user_id = ?');
             $find->execute([$id, $authId]);
             $row = $find->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
@@ -220,6 +286,7 @@ function accounts_handle_request(string $method): void
             }
 
             if ($method === 'DELETE') {
+                $pdo->prepare('DELETE FROM bills WHERE user_id = ? AND name = ?')->execute([$authId, $row['name']]);
                 $pdo->prepare('DELETE FROM accounts WHERE id = ? AND user_id = ?')->execute([$id, $authId]);
                 accounts_json(['message' => 'Account removed successfully.']);
             }
@@ -227,11 +294,16 @@ function accounts_handle_request(string $method): void
             $body = accounts_read_body();
             $name = $row['name'];
             $balance = $row['balance'];
+            $interestRate = $row['interest_rate'];
+            $dueDate = $row['due_date'];
+            $hasUpdate = false;
+
             if (array_key_exists('name', $body)) {
                 $name = is_string($body['name']) ? trim($body['name']) : '';
                 if ($name === '' || strlen($name) > 255) {
                     accounts_json(['error' => 'Name is required (255 characters max).'], 400);
                 }
+                $hasUpdate = true;
             }
             if (array_key_exists('balance', $body)) {
                 $cents = accounts_to_cents($body['balance']);
@@ -239,13 +311,56 @@ function accounts_handle_request(string $method): void
                     accounts_json(['error' => 'Balance must be a non-negative amount.'], 400);
                 }
                 $balance = number_format($cents / 100, 2, '.', '');
+                $hasUpdate = true;
             }
-            if (!array_key_exists('name', $body) && !array_key_exists('balance', $body)) {
+            if (array_key_exists('interestRate', $body)) {
+                if ($body['interestRate'] === null || $body['interestRate'] === '') {
+                    $interestRate = null;
+                } else {
+                    $cleanRate = is_string($body['interestRate']) ? trim(rtrim(trim($body['interestRate']), '%')) : $body['interestRate'];
+                    if (!is_numeric($cleanRate)) {
+                        accounts_json(['error' => 'Interest rate must be a valid number.'], 400);
+                    }
+                    if ((float) $cleanRate < 0) {
+                        accounts_json(['error' => 'Interest rate cannot be negative.'], 400);
+                    }
+                    $interestRate = (float) $cleanRate;
+                }
+                $hasUpdate = true;
+            }
+            if (array_key_exists('dueDate', $body)) {
+                if ($body['dueDate'] === null || $body['dueDate'] === '') {
+                    $dueDate = null;
+                } else {
+                    $d = trim((string) $body['dueDate']);
+                    if (!preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $d, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+                        accounts_json(['error' => 'dueDate must be a real date in YYYY-MM-DD format.'], 400);
+                    }
+                    $dueDate = $d;
+                }
+                $hasUpdate = true;
+            }
+
+            if (!$hasUpdate) {
                 accounts_json(['error' => 'Nothing to update.'], 400);
             }
-            $pdo->prepare('UPDATE accounts SET name = ?, balance = ? WHERE id = ? AND user_id = ?')
-                ->execute([$name, $balance, $id, $authId]);
-            accounts_json(accounts_format(['id' => $id, 'name' => $name, 'type' => $row['type'], 'balance' => $balance]));
+
+            $pdo->prepare('UPDATE accounts SET name = ?, balance = ?, interest_rate = ?, due_date = ? WHERE id = ? AND user_id = ?')
+                ->execute([$name, $balance, $interestRate, $dueDate, $id, $authId]);
+
+            if ($row['name'] !== $name || $row['due_date'] !== $dueDate) {
+                $pdo->prepare('UPDATE bills SET name = ?, due_date = ? WHERE user_id = ? AND name = ?')
+                    ->execute([$name, $dueDate ?? '2026-10-20', $authId, $row['name']]);
+            }
+
+            accounts_json(accounts_format([
+                'id'            => $id,
+                'name'          => $name,
+                'type'          => $row['type'],
+                'balance'       => $balance,
+                'interest_rate' => $interestRate,
+                'due_date'      => $dueDate,
+            ]));
         }
 
         header('Allow: GET, POST, PATCH, DELETE');
@@ -276,26 +391,65 @@ function accounts_seed_networthdev(PDO $pdo): void
 
     $pdo->prepare('DELETE FROM accounts WHERE user_id = ?')->execute([$userId]);
     // Account id 1 must be Everyday checking (the collection edits /accounts/1).
-    $pdo->prepare('DELETE FROM accounts WHERE id BETWEEN 1 AND 14')->execute();
+    $pdo->prepare('DELETE FROM accounts WHERE id IN (1, 2, 3, 4, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34)')->execute();
 
     $rows = [
-        [1,  'Everyday checking',      'bank',         '4850.00'],
-        [2,  'High-yield savings',     'bank',         '18400.00'],
-        [3,  'Everyday rewards',       'creditCard',   '1240.00'],
-        [4,  'Travel card',            'creditCard',   '680.00'],
-        [5,  'Index fund portfolio',   'investment',   '32600.00'],
-        [6,  'Retirement account',     'investment',   '48200.00'],
-        [7,  'Car loan',               'loan',         '12500.00'],
-        [8,  'Student loan',           'loan',         '8900.00'],
-        [9,  'Car',                    'asset',        '21000.00'],
-        [10, 'Home equity',            'asset',        '65000.00'],
-        [11, 'Loan from Alex',         'informalLoan', '500.00'],
-        [12, 'Loan from Family',       'informalLoan', '1200.00'],
-        [13, 'HELOC',                  'creditLine',   '8000.00'],
-        [14, 'Personal Line of Credit', 'creditLine',  '2000.00'],
+        [1,  'Everyday checking',       'bank',         '4850.00'],
+        [2,  'High-yield savings',      'bank',         '18400.00'],
+        [3,  'Everyday rewards',        'creditCard',   '1240.00'],
+        [4,  'Travel card',             'creditCard',   '680.00'],
+        [25, 'Index fund portfolio',    'investment',   '32600.00'],
+        [26, 'Retirement account',      'investment',   '48200.00'],
+        [27, 'Car loan',                'loan',         '12500.00'],
+        [28, 'Student loan',            'loan',         '8900.00'],
+        [29, 'Car',                     'asset',        '21000.00'],
+        [30, 'Home equity',             'asset',        '65000.00'],
+        [31, 'Loan from Alex',          'informalLoan', '500.00'],
+        [32, 'Loan from Family',        'informalLoan', '1200.00'],
+        [33, 'HELOC',                   'creditLine',   '8000.00'],
+        [34, 'Personal Line of Credit', 'creditLine',   '2000.00'],
     ];
     $ins = $pdo->prepare('INSERT INTO accounts (id, user_id, name, type, balance) VALUES (?, ?, ?, ?, ?)');
     foreach ($rows as $r) {
         $ins->execute([$r[0], $userId, $r[1], $r[2], $r[3]]);
     }
+}
+
+/** Seed test12@slushie.com test account with specific loan accounts and bills for tracking. */
+function accounts_seed_test12(PDO $pdo): void
+{
+    accounts_ensure_table($pdo);
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['test12@slushie.com']);
+    $userId = $stmt->fetchColumn();
+    $hash = password_hash('secretpassword', PASSWORD_BCRYPT);
+    if ($userId === false) {
+        $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')")
+            ->execute(['test12@slushie.com', $hash]);
+        $userId = (int) $pdo->lastInsertId();
+    } else {
+        $userId = (int) $userId;
+        $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?")->execute([$hash, $userId]);
+    }
+
+    $pdo->prepare('DELETE FROM accounts WHERE user_id = ?')->execute([$userId]);
+    $pdo->prepare('DELETE FROM accounts WHERE id IN (5, 6, 7, 8)')->execute();
+
+    $rows = [
+        [5, 'Car loan',         'loan',         '12500.00', 6.5,  '2026-10-05'],
+        [6, 'Student loan',     'loan',         '8900.00',  4.5,  '2026-10-15'],
+        [7, 'Loan from Alex',   'informalLoan', '500.00',   null, null],
+        [8, 'Loan from Family', 'informalLoan', '1200.00',  null, null],
+    ];
+    $ins = $pdo->prepare('INSERT INTO accounts (id, user_id, name, type, balance, interest_rate, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    foreach ($rows as $r) {
+        $ins->execute([$r[0], $userId, $r[1], $r[2], $r[3], $r[4], $r[5]]);
+    }
+
+    // Bills for test12 upcoming bills test
+    $pdo->prepare("DELETE FROM bills WHERE user_id = ? AND name IN ('Car loan', 'Student loan')")->execute([$userId]);
+    $insBill = $pdo->prepare('INSERT INTO bills (user_id, name, amount, currency, due_date, recurrence) VALUES (?, ?, ?, ?, ?, ?)');
+    $insBill->execute([$userId, 'Car loan', '350.00', 'USD', '2026-10-05', 'none']);
+    $insBill->execute([$userId, 'Student loan', '150.00', 'USD', '2026-10-15', 'none']);
 }
