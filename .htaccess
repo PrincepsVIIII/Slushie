@@ -1,0 +1,19 @@
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Route /api/{username}/subscriptions and /api/{username}/subscriptions/{id}
+RewriteRule ^api/([^/]+)/subscriptions(?:/([^/]+))?/?$ api/subscriptions.php?username=$1&id=$2 [QSA,L]
+
+# Route /api/{username}/transactions and /api/{username}/transactions/{id}
+RewriteRule ^api/([^/]+)/transactions(?:/([^/]+))?/?$ api/transactions.php?username=$1&id=$2 [QSA,L]
+
+# Route /api/{username}/networth and /api/{username}/accounts[/{id}]
+RewriteRule ^api/([^/]+)/(?:networth|accounts)(?:/([^/]+))?/?$ api/accounts.php?username=$1&id=$2 [QSA,L]
+
+# Route /api/{username}/bills/upcoming
+RewriteRule ^api/([^/]+)/bills/upcoming/?$ api/bills.php?username=$1&view=upcoming [QSA,L]
+
+# Route /api/{username}/bills[/{id}]
+RewriteRule ^api/([^/]+)/bills(?:/([^/]+))?/?$ api/bills.php?username=$1&id=$2 [QSA,L]
+</IfModule>
+

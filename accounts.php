@@ -142,6 +142,10 @@ try {
   .field input:focus-visible,.field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
   .modal-error[hidden]{display:none}
+  .accounts-error-banner{background:#2a1717;border:1px solid #7a3a3a;color:#ff9d9d;border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .accounts-error-banner[hidden]{display:none}
+  .accounts-error-banner .btn{background:transparent;border-color:#7a3a3a;color:#ff9d9d}
+  .accounts-error-banner .btn:hover{background:#3a1f1f}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
@@ -282,6 +286,10 @@ try {
         </div>
       </div>
 
+      <div class="accounts-error-banner" id="accounts-error" role="alert" hidden>
+        <span id="accounts-error-text">Could not load accounts.</span>
+        <button type="button" class="btn" id="accounts-retry">Try again</button>
+      </div>
       <div class="cats" id="categories"></div>
     </div>
   </div>
@@ -468,26 +476,25 @@ try {
   Object.keys(TYPE_TO_CAT).forEach(function (t) { CAT_TO_TYPE[TYPE_TO_CAT[t]] = t; });
   var COLORS = ['#ff8968','#97cfb3','#e8b17a','#7fa8d6','#c79be0','#d6c27f','#8fd0d6'];
 
-  // Sample data (matches the networthdev seed) used until the backend (#217) responds.
-  var accounts = [
-    {id:1, name:'Everyday checking', cat:'bankAccounts', type:'bank', cents:485000n},
-    {id:2, name:'High-yield savings', cat:'bankAccounts', type:'bank', cents:1840000n},
-    {id:3, name:'Index fund portfolio', cat:'investments', type:'investment', cents:3260000n},
-    {id:4, name:'Retirement account', cat:'investments', type:'investment', cents:4820000n},
-    {id:5, name:'Car', cat:'assets', type:'asset', cents:2100000n},
-    {id:6, name:'Home equity', cat:'assets', type:'asset', cents:6500000n},
-    {id:7, name:'HELOC', cat:'creditLine', type:'creditLine', cents:800000n},
-    {id:8, name:'Personal Line of Credit', cat:'creditLine', type:'creditLine', cents:200000n},
-    {id:9, name:'Everyday rewards', cat:'creditCards', type:'creditCard', cents:124000n},
-    {id:10, name:'Travel card', cat:'creditCards', type:'creditCard', cents:68000n},
-    {id:11, name:'Car loan', cat:'loans', type:'loan', cents:1250000n, interestRate:6.5, dueDate:'2026-10-05'},
-    {id:12, name:'Student loan', cat:'loans', type:'loan', cents:890000n, interestRate:4.5, dueDate:'2026-10-15'},
-    {id:13, name:'Loan from Alex', cat:'informalLoans', type:'informalLoan', cents:50000n},
-    {id:14, name:'Loan from Family', cat:'informalLoans', type:'informalLoan', cents:120000n}
-  ];
+  // Real accounts loaded dynamically from the backend API
+  var accounts = [];
   var nextLocalId = 1000;
 
   var $ = function (id) { return document.getElementById(id); };
+
+  function setAccountsError(msg) {
+    var banner = $('accounts-error');
+    if (!banner) return;
+    if (msg) {
+      $('accounts-error-text').textContent = msg;
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  var retryBtn = $('accounts-retry');
+  if (retryBtn) retryBtn.addEventListener('click', function () { load(); });
 
   function catOf(key) { return CATS.filter(function (c) { return c.key === key; })[0]; }
 
@@ -769,12 +776,20 @@ try {
     } catch (e) {}
   }
   function load() {
+    setAccountsError(null);
     try {
       fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (!r.ok) {
+            throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load accounts.');
+          }
+          return r.json();
+        })
         .then(function (j) {
           var list = j && (Array.isArray(j) ? j : j.accounts);
-          if (!Array.isArray(list) || !list.length) return;
+          if (!Array.isArray(list)) {
+            throw new Error('Could not load accounts.');
+          }
           var mapped = [];
           list.forEach(function (a) {
             var cat = TYPE_TO_CAT[a.type] || (catOf(a.type) ? a.type : null);
@@ -791,9 +806,20 @@ try {
               });
             }
           });
-          if (mapped.length) { accounts = mapped; render(); }
-        }).catch(function () {});
-    } catch (e) {}
+          accounts = mapped;
+          setAccountsError(null);
+          render();
+        })
+        .catch(function (err) {
+          accounts = [];
+          setAccountsError(err.message || 'Could not load accounts.');
+          render();
+        });
+    } catch (e) {
+      accounts = [];
+      setAccountsError(e.message || 'Could not load accounts.');
+      render();
+    }
   }
 
   render();
