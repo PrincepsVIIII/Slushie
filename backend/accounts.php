@@ -6,7 +6,7 @@ require_once __DIR__ . '/db.php';
 
 /**
  * Slushie - Accounts and Net Worth (card #217).
- *
+ * 
  *   GET    /api/{username}/networth        totals, asset and liability allocation
  *   GET    /api/{username}/accounts        list of the user's accounts
  *   POST   /api/{username}/accounts        create {name, type, balance} -> 201 {id, ...}
