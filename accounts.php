@@ -369,7 +369,7 @@ try {
     </div>
     <div class="field" id="add-due-date-group" hidden>
       <label for="add-due-date">Payment Due Date</label>
-      <input id="add-due-date" name="dueDate" type="date" autocomplete="off">
+      <input id="add-due-date" name="dueDate" type="text" placeholder="YYYY-MM-DD or Month DD, YYYY" autocomplete="off">
     </div>
     <div class="modal-error" id="add-error" role="alert" hidden></div>
     <div class="modal-actions">
@@ -391,7 +391,7 @@ try {
     </div>
     <div class="field" id="edit-due-date-group" hidden>
       <label for="edit-due-date">Payment Due Date</label>
-      <input id="edit-due-date" name="dueDate" type="date" autocomplete="off">
+      <input id="edit-due-date" name="dueDate" type="text" placeholder="YYYY-MM-DD or Month DD, YYYY" autocomplete="off">
     </div>
     <div class="modal-error" id="edit-error" role="alert" hidden></div>
     <div class="modal-actions">
@@ -457,7 +457,22 @@ try {
   });
 
   var USERNAME = <?= json_encode($username) ?>;
-  var API = 'api/' + USERNAME + '/accounts';
+  var API = '/api/' + USERNAME + '/accounts';
+  function accountUrl(id) {
+    return API + (id != null ? '/' + encodeURIComponent(id) : '');
+  }
+
+  function parseDateInput(raw) {
+    if (!raw) return null;
+    var s = raw.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return null;
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
 
   // kind: asset | liability. group = chart / category key.
   var CATS = [
@@ -635,12 +650,16 @@ try {
       if (!cleanRate || isNaN(numRate) || numRate < 0) {
         return showErr('add-error', 'Enter a valid positive interest rate.');
       }
-      var dueDate = $('add-due-date').value.trim();
-      if (!dueDate) {
+      var dueRaw = $('add-due-date').value.trim();
+      if (!dueRaw) {
         return showErr('add-error', 'Enter a payment due date.');
       }
+      var parsedDue = parseDateInput(dueRaw);
+      if (!parsedDue) {
+        return showErr('add-error', 'Enter a valid payment due date (e.g. October 20, 2026 or 2026-10-20).');
+      }
       payload.interestRate = numRate;
-      payload.dueDate = dueDate;
+      payload.dueDate = parsedDue;
     }
 
     var acct = {
@@ -718,7 +737,10 @@ try {
       }
       var dueRaw = $('edit-due-date').value.trim();
       if (dueRaw && dueRaw !== (a.dueDate || '')) {
-        patchData.dueDate = dueRaw;
+        var parsedDue = parseDateInput(dueRaw);
+        if (parsedDue) {
+          patchData.dueDate = parsedDue;
+        }
       }
       if (balanceChanged) {
         patchData.balance = Number(plain(cents));

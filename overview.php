@@ -543,7 +543,7 @@ async function loadUpcomingBills() {
   try {
     let response;
     try {
-      response = await fetch('api/' + USERNAME + '/bills/upcoming', {credentials:'same-origin'});
+      response = await fetch('/api/' + USERNAME + '/bills/upcoming', {credentials:'same-origin'});
       if (!response.ok && response.status === 404) {
         response = await fetch('api/bills.php?view=upcoming', {credentials:'same-origin'});
       }
