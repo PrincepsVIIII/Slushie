@@ -767,24 +767,68 @@ try {
 
   // ---- backend (best effort until card #217 exists) ----
   function send(method, url, body, done) {
+    function trySend(targetUrl, isFallback) {
+      fetch(targetUrl, {
+        method: method,
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body)
+      })
+      .then(function (r) {
+        if (!r.ok && r.status === 404 && !isFallback) {
+          var fb = getFallbackUrl(url);
+          if (fb) return trySend(fb, true);
+        }
+        return r.ok ? r.json().catch(function () { return null; }) : null;
+      })
+      .then(function (j) { if (done) done(j); })
+      .catch(function () {
+        if (!isFallback) {
+          var fb = getFallbackUrl(url);
+          if (fb) trySend(fb, true);
+        }
+      });
+    }
+
+    function getFallbackUrl(rawUrl) {
+      var m = rawUrl.match(/(?:^|\/)api\/([^/]+)\/accounts(?:\/([^/?#]+))?/);
+      if (!m) return null;
+      var u = 'api/accounts.php?username=' + encodeURIComponent(m[1]);
+      if (m[2]) u += '&id=' + encodeURIComponent(m[2]);
+      return u;
+    }
+
     try {
-      fetch(url, {method: method, credentials: 'same-origin',
-                  headers: {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)})
-        .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
-        .then(function (j) { if (done) done(j); })
-        .catch(function () {});
+      trySend(url, false);
     } catch (e) {}
   }
+
   function load() {
     setAccountsError(null);
-    try {
-      fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    var primaryUrl = API;
+    var fallbackUrl = 'api/accounts.php?username=' + encodeURIComponent(USERNAME);
+
+    function fetchWithFallback(url, isFallback) {
+      return fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
         .then(function (r) {
           if (!r.ok) {
+            if (r.status === 404 && !isFallback) {
+              return fetchWithFallback(fallbackUrl, true);
+            }
             throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load accounts.');
           }
           return r.json();
         })
+        .catch(function (err) {
+          if (!isFallback) {
+            return fetchWithFallback(fallbackUrl, true);
+          }
+          throw err;
+        });
+    }
+
+    try {
+      fetchWithFallback(primaryUrl, false)
         .then(function (j) {
           var list = j && (Array.isArray(j) ? j : j.accounts);
           if (!Array.isArray(list)) {
