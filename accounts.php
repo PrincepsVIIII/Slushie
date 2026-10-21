@@ -449,7 +449,7 @@ try {
   });
 
   var USERNAME = <?= json_encode($username) ?>;
-  var API = '/api/' + USERNAME + '/accounts';
+  var API = 'api/' + USERNAME + '/accounts';
 
   // kind: asset | liability. group = chart / category key.
   var CATS = [
