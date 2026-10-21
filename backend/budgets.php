@@ -46,6 +46,7 @@ function budgets_current_date(PDO $pdo): DateTimeImmutable
  * displayAmount: baseAmount + carryover.
  * note: "Includes $[amount] carried over from last month" if carryover > 0, else null.
  */
+
 function budgets_calculate_category(
     PDO $pdo,
     int $userId,

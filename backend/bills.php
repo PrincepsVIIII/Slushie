@@ -388,4 +388,5 @@ function bills_handle_request(string $method): void
         error_log('Slushie bills database error: ' . $error->getMessage());
         bills_error(503, 'Bills are temporarily unavailable.');
     }
+    
 }
