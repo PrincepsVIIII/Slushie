@@ -525,17 +525,27 @@ menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 const billsDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
+const USERNAME = <?= json_encode($username) ?>;
+
+function formatBillAmount(val) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return '—';
+  const parts = Math.abs(n).toFixed(2).split('.');
+  const whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (n < 0 ? '-' : '') + '$' + whole + '.' + parts[1];
+}
+
 async function loadUpcomingBills() {
   const container = document.getElementById('upcoming-bills');
   const retry = document.getElementById('bills-retry');
   retry.hidden = true;
   container.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch('api/bills.php?view=upcoming&limit=3', {credentials:'same-origin'});
+    const response = await fetch('api/bills.php?view=upcoming', {credentials:'same-origin'});
     if (!response.ok) throw new Error(response.status === 401 ? 'Please log in again.' : 'Could not load upcoming bills.');
     const bills = await response.json();
     if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');
-    bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
+    bills.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || String(a.id || '').localeCompare(String(b.id || '')));
     const list = document.createElement('ul');
     const amounts = [];
     for (const bill of bills.slice(0, 3)) {
@@ -543,14 +553,17 @@ async function loadUpcomingBills() {
       row.className = 'bill-row';
       row.innerHTML = '<div><strong></strong><small></small></div><span class="amt"></span>';
       row.querySelector('strong').textContent = bill.name;
-      row.querySelector('small').textContent = 'Due ' + billsDate.format(new Date(bill.dueDate + 'T00:00:00Z'));
-      row.querySelector('.amt').textContent = Money.format(bill.displayAmount, bill.displayCurrency);
-      amounts.push(bill.displayAmount);
+      const d = bill.dueDate ? new Date(bill.dueDate.includes('T') ? bill.dueDate : bill.dueDate + 'T00:00:00Z') : null;
+      row.querySelector('small').textContent = d ? 'Due ' + billsDate.format(d) : '';
+      const amtVal = bill.displayAmount !== undefined ? bill.displayAmount : bill.amount;
+      row.querySelector('.amt').textContent = formatBillAmount(amtVal);
+      amounts.push(parseFloat(amtVal) || 0);
       list.append(row);
     }
     container.replaceChildren(list);
     if (!list.children.length) container.textContent = 'No upcoming bills.';
-    document.getElementById('bills-total').textContent = Money.format(Money.add(amounts));
+    const totalSum = amounts.reduce((sum, v) => sum + v, 0);
+    document.getElementById('bills-total').textContent = formatBillAmount(totalSum);
     document.getElementById('bills-caption').textContent = 'Total of ' + list.children.length + ' displayed ' + (list.children.length === 1 ? 'bill' : 'bills');
   } catch (error) {
     container.textContent = error.message;
