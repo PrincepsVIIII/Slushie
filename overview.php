@@ -541,15 +541,7 @@ async function loadUpcomingBills() {
   retry.hidden = true;
   container.setAttribute('aria-busy', 'true');
   try {
-    let response;
-    try {
-      response = await fetch('/api/' + USERNAME + '/bills/upcoming', {credentials:'same-origin'});
-      if (!response.ok && response.status === 404) {
-        response = await fetch('api/bills.php?view=upcoming', {credentials:'same-origin'});
-      }
-    } catch (e) {
-      response = await fetch('api/bills.php?view=upcoming', {credentials:'same-origin'});
-    }
+    const response = await fetch('api/bills.php?view=upcoming', {credentials:'same-origin'});
     if (!response.ok) throw new Error(response.status === 401 ? 'Please log in again.' : 'Could not load upcoming bills.');
     const bills = await response.json();
     if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');

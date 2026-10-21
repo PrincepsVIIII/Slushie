@@ -457,9 +457,9 @@ try {
   });
 
   var USERNAME = <?= json_encode($username) ?>;
-  var API = '/api/' + USERNAME + '/accounts';
+  var API = 'api/accounts.php?username=' + encodeURIComponent(USERNAME);
   function accountUrl(id) {
-    return API + (id != null ? '/' + encodeURIComponent(id) : '');
+    return API + (id != null ? '&id=' + encodeURIComponent(id) : '');
   }
 
   function parseDateInput(raw) {
@@ -673,7 +673,7 @@ try {
     };
     accounts.push(acct);
     render(); closeModal($('add-popup'));
-    send('POST', API, payload, function (j) {
+    send('POST', accountUrl(), payload, function (j) {
       if (j && j.id != null) acct.id = j.id;
       load();
     });
@@ -756,7 +756,7 @@ try {
     if (patchData.dueDate !== undefined) a.dueDate = patchData.dueDate;
 
     render(); closeModal($('edit-popup'));
-    send('PATCH', API + '/' + encodeURIComponent(a.id), patchData, function () {
+    send('PATCH', accountUrl(a.id), patchData, function () {
       load();
     });
   });
@@ -777,7 +777,7 @@ try {
     if (!a) return closeModal($('delete-popup'));
     accounts = accounts.filter(function (x) { return x !== a; });
     render(); closeModal($('delete-popup'));
-    send('DELETE', API + '/' + encodeURIComponent(a.id));
+    send('DELETE', accountUrl(a.id));
   });
 
   [$('add-popup'), $('edit-popup'), $('delete-popup')].forEach(function (m) {
@@ -789,68 +789,29 @@ try {
 
   // ---- backend (best effort until card #217 exists) ----
   function send(method, url, body, done) {
-    function trySend(targetUrl, isFallback) {
-      fetch(targetUrl, {
+    try {
+      fetch(url, {
         method: method,
         credentials: 'same-origin',
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)
       })
-      .then(function (r) {
-        if (!r.ok && r.status === 404 && !isFallback) {
-          var fb = getFallbackUrl(url);
-          if (fb) return trySend(fb, true);
-        }
-        return r.ok ? r.json().catch(function () { return null; }) : null;
-      })
+      .then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
       .then(function (j) { if (done) done(j); })
-      .catch(function () {
-        if (!isFallback) {
-          var fb = getFallbackUrl(url);
-          if (fb) trySend(fb, true);
-        }
-      });
-    }
-
-    function getFallbackUrl(rawUrl) {
-      var m = rawUrl.match(/(?:^|\/)api\/([^/]+)\/accounts(?:\/([^/?#]+))?/);
-      if (!m) return null;
-      var u = 'api/accounts.php?username=' + encodeURIComponent(m[1]);
-      if (m[2]) u += '&id=' + encodeURIComponent(m[2]);
-      return u;
-    }
-
-    try {
-      trySend(url, false);
+      .catch(function () {});
     } catch (e) {}
   }
 
   function load() {
     setAccountsError(null);
-    var primaryUrl = API;
-    var fallbackUrl = 'api/accounts.php?username=' + encodeURIComponent(USERNAME);
-
-    function fetchWithFallback(url, isFallback) {
-      return fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    try {
+      fetch(accountUrl(), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
         .then(function (r) {
           if (!r.ok) {
-            if (r.status === 404 && !isFallback) {
-              return fetchWithFallback(fallbackUrl, true);
-            }
             throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load accounts.');
           }
           return r.json();
         })
-        .catch(function (err) {
-          if (!isFallback) {
-            return fetchWithFallback(fallbackUrl, true);
-          }
-          throw err;
-        });
-    }
-
-    try {
-      fetchWithFallback(primaryUrl, false)
         .then(function (j) {
           var list = j && (Array.isArray(j) ? j : j.accounts);
           if (!Array.isArray(list)) {
