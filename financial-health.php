@@ -126,16 +126,55 @@ try {
   .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   .tile .lbl{font-size:10px;letter-spacing:.7px;color:var(--subtle);text-transform:uppercase;margin-bottom:9px}
-  .health-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
-  .health-grid .card{margin-bottom:0;min-width:0}
-  .ef-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 8px}
-  .ef-number{font-size:34px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.1}
-  .ef-unit{font-size:16px;font-weight:600;color:var(--muted)}
-  .ef-caption{color:var(--muted);font-size:13px;margin-top:6px}
+  .head h1{font-size:30px;line-height:40px;margin-bottom:4px}
+  .health-page{display:flex;flex-direction:column;gap:20px}
+  .score-row{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px}
+  .health-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .next-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:20px}
+  .side-stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .panel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:24px;border-radius:16px;margin-bottom:0}
+  .panel h2{font-size:18px;font-weight:600;line-height:26px}
+  .panel.tall{min-height:360px}
+  .panel.list{min-height:300px}
+  .panel.small{min-height:150px}
+  .pillar.todo{min-height:172px}
+  .todo-note{color:var(--subtle);font-size:12px;line-height:1.6}
+  .soon{display:inline-block;width:max-content;font-size:10px;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--accent-tint);color:var(--accent)}
+  .card.pillar.todo,.panel.list,.panel.small{border-color:var(--accent)}
+  .pillar{display:flex;flex-direction:column;gap:10px;min-width:0;padding:24px;border-radius:16px;margin-bottom:0}
+  .pillar-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .pillar-top h2{font-size:14px;font-weight:600;line-height:22px}
+  .chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;line-height:14px;white-space:nowrap}
+  .chip[hidden]{display:none}
+  .chip.good{background:#1d3028;color:#97cfb3}
+  .chip.building{background:#352b1d;color:#edc07b}
+  .chip.low{background:var(--accent-tint);color:var(--accent)}
+  .ef-value{font-size:28px;font-weight:800;line-height:34px;font-variant-numeric:tabular-nums}
+  .ef-caption{color:var(--subtle);font-size:11px;font-weight:500;line-height:16px}
+  .ef-track{height:8px;border-radius:999px;background:var(--canvas);overflow:hidden}
+  .ef-fill{height:100%;width:0;border-radius:999px;background:#edc07b}
+  .ef-fill.good{background:#97cfb3}
+  .ef-fill.low{background:var(--accent)}
   .ef-message{color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-  .ef-error{color:#ff9d9d;font-size:14px;margin-bottom:12px}
+  .ef-error{color:#ff9d9d;font-size:14px}
   .ef-state[hidden],.ef-error[hidden],#ef-retry[hidden]{display:none}
-  @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.ef-number{font-size:30px}}
+  #ef-retry{align-self:flex-start}
+  .state[hidden]{display:none}
+  .gauge{display:block;width:100%;max-width:320px;height:auto;margin:8px auto 0}
+  .gauge-track,.gauge-fill{fill:none;stroke-width:14;stroke-linecap:round}
+  .gauge-track{stroke:var(--raised)}
+  .gauge-fill{stroke:#97cfb3;transition:stroke-dasharray .4s ease}
+  .gauge.fair .gauge-fill{stroke:#edc07b}
+  .gauge.weak .gauge-fill{stroke:var(--accent)}
+  .gauge-number{font-size:46px;font-weight:700;fill:var(--text);font-variant-numeric:tabular-nums}
+  .gauge-sub{font-size:12px;fill:var(--muted)}
+  .score-note{color:var(--muted);font-size:12px;line-height:1.6;text-align:center}
+  .score-legend{color:var(--subtle);font-size:10px;text-align:center}
+  .trend{display:block;width:100%;height:auto}
+  .trend-months{display:flex}
+  .trend-months span{flex:1;text-align:center;color:var(--muted);font-size:11px;font-weight:500;line-height:16px}
+  @media (max-width:1100px){.health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.score-row,.next-row{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:600px){.trend-months span{font-size:10px}.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.pillar,.panel{padding:20px}.panel.tall{min-height:240px}}
 </style>
 </head>
 <body>
@@ -185,21 +224,100 @@ try {
     <div class="wrap">
       <div class="head">
         <h1>Financial Health</h1>
-        <p>See how your savings hold up.</p>
+        <p>One score for how your saving, spending and debt are tracking</p>
       </div>
 
-      <div class="health-grid">
-        <section class="card" id="emergency-fund" aria-labelledby="ef-title" aria-busy="true">
-          <div class="ch"><h2 id="ef-title">Emergency fund</h2></div>
+      <div class="health-page">
+        <div class="score-row">
+          <section class="card panel tall" id="score-card" aria-labelledby="score-title">
+            <h2 id="score-title">Financial health score</h2>
+            <p class="ef-message state" id="score-loading">Loading…</p>
+            <div class="state" id="score-body" hidden>
+              <svg class="gauge" id="gauge" viewBox="0 0 200 124" role="img" aria-label="">
+                <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100"/>
+                <path class="gauge-fill" id="gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100" stroke-dasharray="0 100"/>
+                <text class="gauge-number" id="gauge-number" x="100" y="92" text-anchor="middle"></text>
+                <text class="gauge-sub" id="gauge-sub" x="100" y="114" text-anchor="middle"></text>
+              </svg>
+              <p class="score-note">Based on your emergency fund for now. More factors are coming.</p>
+              <p class="score-legend">Weak 0-39 · Fair 40-69 · Good 70-100</p>
+            </div>
+            <p class="ef-message state" id="score-empty" hidden>Add your essential expenses to see your score.</p>
+            <p class="ef-error state" id="score-error" hidden>Could not load your score.</p>
+          </section>
+          <section class="card panel tall" id="trend-card" aria-labelledby="trend-title">
+            <h2 id="trend-title">Score over time</h2>
+            <p class="ef-message state" id="trend-loading">Loading…</p>
+            <div class="state" id="trend-body" hidden>
+              <svg class="trend" id="trend" viewBox="0 0 600 210" role="img" aria-label="Financial health score over the last 9 months"></svg>
+              <div class="trend-months" id="trend-months"></div>
+              <p class="score-legend" id="trend-caption" style="text-align:left;margin-top:12px"></p>
+            </div>
+            <p class="ef-message state" id="trend-empty" hidden>Add your essential expenses to see your score history.</p>
+            <p class="ef-error state" id="trend-error" hidden>Could not load your score history.</p>
+          </section>
+        </div>
+
+        <div class="health-grid">
+        <section class="card pillar todo" aria-label="Savings rate">
+          <div class="pillar-top"><h2>Savings rate</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar" id="emergency-fund" aria-labelledby="ef-title" aria-busy="true">
+          <div class="pillar-top">
+            <h2 id="ef-title">Emergency fund</h2>
+            <span class="chip" id="ef-chip" hidden></span>
+          </div>
           <p class="ef-message ef-state" id="ef-loading">Loading…</p>
           <div class="ef-error" id="ef-error" role="alert" hidden></div>
           <button type="button" class="btn" id="ef-retry" hidden>Try again</button>
           <div class="ef-state" id="ef-months" hidden>
-            <div class="ef-value"><span class="ef-number" id="ef-number"></span><span class="ef-unit">mo</span></div>
-            <div class="ef-caption">of expenses covered</div>
+            <p class="ef-value" id="ef-value"></p>
+            <p class="ef-caption">of expenses covered</p>
+            <div class="ef-track" id="ef-track" role="progressbar" aria-label="Progress toward a 6 month emergency fund" aria-valuemin="0" aria-valuemax="6" style="margin-top:10px">
+              <div class="ef-fill" id="ef-fill"></div>
+            </div>
           </div>
           <p class="ef-message ef-state" id="ef-empty" hidden>Add your essential expenses to see how long your savings will last.</p>
         </section>
+        <section class="card pillar todo" aria-label="Debt load">
+          <div class="pillar-top"><h2>Debt load</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar todo" aria-label="Bills on time">
+          <div class="pillar-top"><h2>Bills on time</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar todo" aria-label="Spending stability">
+          <div class="pillar-top"><h2>Spending stability</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar todo" aria-label="Credit score">
+          <div class="pillar-top"><h2>Credit score</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        </div>
+
+        <div class="next-row">
+          <section class="card panel list" aria-label="What will move your score most">
+          <h2>What will move your score most</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+          <div class="side-stack">
+            <section class="card panel small" aria-label="Risk watch">
+          <h2>Risk watch</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+            <section class="card panel small" aria-label="No-spend streak">
+          <h2>No-spend streak</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+            <section class="card panel small" aria-label="Slushie says">
+          <h2>Slushie says</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -257,8 +375,86 @@ try {
   // Months covered shown to one decimal, e.g. 3.2 (never 3.19 or 3.2000).
   function formatMonths(n) { return (Math.round(n * 10) / 10).toFixed(1); }
 
+  var GOAL_MONTHS = 6;   // a full emergency fund
+  var LOW_MONTHS = 3;    // below this the chip reads "Low"
+
+  function setProgress(months) {
+    var level = months >= GOAL_MONTHS ? 'good' : (months < LOW_MONTHS ? 'low' : 'building');
+    var chip = $('ef-chip');
+    chip.textContent = level === 'good' ? 'Strong' : (level === 'low' ? 'Low' : 'Building');
+    chip.className = 'chip ' + level;
+    chip.hidden = false;
+    $('ef-fill').className = 'ef-fill ' + (level === 'building' ? '' : level);
+    $('ef-fill').style.width = Math.min(months / GOAL_MONTHS, 1) * 100 + '%';
+    $('ef-track').setAttribute('aria-valuenow', String(Math.min(months, GOAL_MONTHS)));
+  }
+
+  // ---- Score ----
+  // The backend will send the overall score (and score_history) once it exists. Until then the page
+  // falls back to the emergency fund alone (6 months = 100).
+  function scoreFrom(months) { return Math.round(Math.min(months / GOAL_MONTHS, 1) * 100); }
+  function pickScore(j, months) {
+    var v = j && j.score !== null && j.score !== undefined ? Number(j.score) : NaN;
+    if (isFinite(v) && v >= 0 && v <= 100) return Math.round(v);
+    return months === null ? null : scoreFrom(months);
+  }
+  function scoreLevel(score) { return score >= 70 ? 'good' : (score >= 40 ? 'fair' : 'weak'); }
+  var LEVEL_LABEL = {good: 'Good', fair: 'Fair', weak: 'Weak'};
+
+  function showPanel(prefix, which) {
+    ['loading', 'body', 'empty', 'error'].forEach(function (name) { $(prefix + '-' + name).hidden = name !== which; });
+  }
+  function showScore(which) { showPanel('score', which); showPanel('trend', which); }
+
+  function renderGauge(score) {
+    var level = scoreLevel(score);
+    $('gauge').setAttribute('class', 'gauge ' + level);
+    $('gauge').setAttribute('aria-label', 'Financial health score ' + score + ' out of 100, ' + LEVEL_LABEL[level]);
+    $('gauge-fill').setAttribute('stroke-dasharray', score + ' 100');
+    $('gauge-fill').style.strokeOpacity = score === 0 ? '0' : '1';
+    $('gauge-number').textContent = String(score);
+    $('gauge-sub').textContent = 'out of 100 · ' + LEVEL_LABEL[level];
+  }
+
+  // Last 9 months ending this month. history (optional, from the backend later) is a list of {month: 'YYYY-MM', score}.
+  function renderTrend(score, history) {
+    var now = new Date(), W = 600, N = 9, keys = [], labels = [];
+    for (var i = 0; i < N; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth() - (N - 1 - i), 1);
+      keys.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2));
+      labels.push(d.toLocaleString('en-US', {month: 'short'}));
+    }
+    var byMonth = {};
+    (Array.isArray(history) ? history : []).forEach(function (h) {
+      var v = h && Number(h.score);
+      if (h && keys.indexOf(h.month) !== -1 && isFinite(v) && v >= 0 && v <= 100) byMonth[h.month] = v;
+    });
+    byMonth[keys[N - 1]] = score;   // this month always uses the live score
+
+    var x = function (i) { return (i + 0.5) * W / N; };
+    var y = function (v) { return 200 - v * 1.9; };
+    var pts = [];
+    keys.forEach(function (k, i) { if (byMonth[k] !== undefined) pts.push({i: i, v: byMonth[k]}); });
+
+    var svg = '<line x1="0" x2="' + W + '" y1="' + y(70) + '" y2="' + y(70) + '" stroke="#748087" stroke-dasharray="4 5" stroke-width="1"/>';
+    if (pts.length > 1) {
+      var line = pts.map(function (p) { return x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join(' ');
+      svg += '<polygon points="' + x(pts[0].i).toFixed(1) + ',200 ' + line + ' ' + x(pts[pts.length - 1].i).toFixed(1) + ',200" fill="#97cfb3" fill-opacity=".12"/>';
+      svg += '<polyline points="' + line + '" fill="none" stroke="#97cfb3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+    pts.forEach(function (p, n) {
+      var last = n === pts.length - 1;
+      svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (last ? 6 : 4) + '" fill="' + (last ? '#ff8968' : '#97cfb3') + '"/>';
+    });
+    $('trend').innerHTML = svg;
+    $('trend-months').innerHTML = labels.map(function (l) { return '<span>' + l + '</span>'; }).join('');
+    $('trend-caption').textContent = 'Dashed line is the 70 point threshold for Good.' +
+      (pts.length === 1 ? ' Your score history builds up month by month.' : '');
+  }
+
   function show(which, errorText) {
     ['ef-loading', 'ef-months', 'ef-empty'].forEach(function (id) { $(id).hidden = id !== which; });
+    if (which !== 'ef-months') $('ef-chip').hidden = true;
     $('ef-error').hidden = !errorText;
     $('ef-error').textContent = errorText || '';
     $('ef-retry').hidden = !errorText;
@@ -267,6 +463,7 @@ try {
 
   function load() {
     show('ef-loading');
+    showScore('loading');
     fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(function (r) {
         if (!r.ok) throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load your emergency fund.');
@@ -274,14 +471,26 @@ try {
       })
       .then(function (j) {
         var m = j && j.months_covered;
-        if (m === null || m === undefined) { show('ef-empty'); return; }
-        m = Number(m);
-        if (!isFinite(m) || m < 0) throw new Error('Could not load your emergency fund.');
-        $('ef-number').textContent = formatMonths(m);
-        show('ef-months');
+        m = (m === null || m === undefined) ? null : Number(m);
+        if (m !== null && (!isFinite(m) || m < 0)) throw new Error('Could not load your emergency fund.');
+
+        if (m === null) {
+          show('ef-empty');
+        } else {
+          $('ef-value').textContent = formatMonths(m) + ' mo';
+          setProgress(m);
+          show('ef-months');
+        }
+
+        var score = pickScore(j, m);
+        if (score === null) { showScore('empty'); return; }
+        renderGauge(score);
+        renderTrend(score, j.score_history);
+        showScore('body');
       })
       .catch(function (err) {
         show(null, err.message || 'Could not load your emergency fund.');
+        showScore('error');
       });
   }
 
