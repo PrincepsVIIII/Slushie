@@ -77,6 +77,8 @@
 .calendar-day { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 9px; border: 0; border-radius: 0; color: var(--text); text-align: left; }
 .calendar-day:hover { background: var(--raised); }
 .calendar-day[aria-pressed="true"] { background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent); }
+.calendar-day.is-budget-clear .calendar-day-amount { color: #b0dec6; }
+.calendar-day.is-budget-over .calendar-day-amount { color: #ffb5b9; }
 .calendar-day:focus-visible { position: relative; z-index: 1; outline-offset: -3px; }
 .calendar-day-number { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-variant-numeric: tabular-nums; }
 .calendar-day-amount { display: block; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
@@ -87,6 +89,9 @@
 .calendar-legend-item { display: inline-flex; align-items: center; gap: 7px; margin-right: 7px; }
 .calendar-today-key { width: 10px; height: 10px; border-radius: 50%; }
 .calendar-bills-key { width: 10px; height: 10px; border-radius: 2px; background: #f6d365; }
+.calendar-budget-over-key, .calendar-budget-clear-key { width: 10px; height: 10px; border-radius: 2px; }
+.calendar-budget-over-key { background: #e77d85; }
+.calendar-budget-clear-key { background: #79ba97; }
 .calendar-totals-note { margin-left: auto; }
 .day-details { min-height: 180px; padding: 20px; }
 .day-details-date { margin: 12px 0 0; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
@@ -101,6 +106,7 @@
 .calendar-detail-amount { margin-left: auto; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
 .calendar-detail-amount.is-credit { color: #97cfb3; }
 .calendar-bills-empty { margin: 0; color: var(--muted); line-height: 1.6; }
+.calendar-budget-empty { margin: 0; color: var(--muted); line-height: 1.6; }
 .calendar-bills-section .calendar-data-state { margin-bottom: 0; }
 
 .spending-calendar-page .menu-toggle, .spending-calendar-page .menu-close { display: none; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); }

@@ -1,5 +1,6 @@
 import * as Money from './money.js';
 import {billsDueOn} from './spending-calendar-bills.js';
+import {budgetOverages, categoryKey} from './spending-calendar-budgets.js';
 
 const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric', timeZone: 'UTC'});
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
@@ -66,8 +67,24 @@ function validateBills(rows) {
   return rows;
 }
 
+function validateBudgets(rows) {
+  if (!Array.isArray(rows)) throw new Error('Invalid budget response.');
+  const limits = new Map();
+  for (const row of rows) {
+    if (!row || typeof row.category !== 'string' || !row.category.trim()
+        || row.currency !== Money.currency || typeof row.displayAmount !== 'number'
+        || !Number.isFinite(row.displayAmount) || row.displayAmount < 0) {
+      throw new Error('Invalid budget response.');
+    }
+    const key = categoryKey(row.category);
+    if (limits.has(key)) throw new Error('Duplicate budget category.');
+    limits.set(key, {category: row.category, limit: Money.units(row.displayAmount), currency: row.currency});
+  }
+  return limits;
+}
+
 // Shared month renderer; padding cells do not represent dates in another month.
-export function renderMonth(container, month, selectedDate, today, spending = null, bills = null) {
+export function renderMonth(container, month, selectedDate, today, spending = null, bills = null, overages = null) {
   const year = month.getUTCFullYear();
   const monthIndex = month.getUTCMonth();
   const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
@@ -113,6 +130,13 @@ export function renderMonth(container, month, selectedDate, today, spending = nu
       button.append(tag);
     }
     if (due.length) button.setAttribute('aria-label', button.getAttribute('aria-label') + ', bills due: ' + due.map(bill => bill.name).join(', '));
+    if (overages !== null) {
+      const exceeded = overages.get(iso) ?? [];
+      button.classList.add(exceeded.length ? 'is-budget-over' : 'is-budget-clear');
+      button.setAttribute('aria-label', button.getAttribute('aria-label') + (exceeded.length
+        ? ', purchases in over-budget categories: ' + exceeded.map(budget => budget.category).join(', ')
+        : ', no purchases in an over-budget category'));
+    }
     fragment.append(button);
   }
 
@@ -180,6 +204,36 @@ function renderBills(container, bills) {
   container.append(list);
 }
 
+function renderBudgetDetails(container, overages, selectedDate) {
+  container.replaceChildren();
+  const exceeded = overages?.get(selectedDate) ?? [];
+  if (!exceeded.length) {
+    const message = document.createElement('p');
+    message.className = 'calendar-budget-empty';
+    message.textContent = overages === null ? 'Budget information is unavailable for this day.'
+      : 'No purchases in an over-budget category on this day.';
+    container.append(message);
+    return;
+  }
+  const list = document.createElement('ul');
+  list.className = 'calendar-budget-list calendar-detail-list';
+  for (const budget of exceeded) {
+    const row = document.createElement('li');
+    const description = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = budget.category;
+    const explanation = document.createElement('small');
+    explanation.textContent = 'Monthly purchases reached '
+      + formatCalendarAmount(Money.decimal(budget.spent), budget.currency)
+      + ', exceeding the ' + formatCalendarAmount(Money.decimal(budget.limit), budget.currency)
+      + ' limit including carryover.';
+    description.append(name, explanation);
+    row.append(description);
+    list.append(row);
+  }
+  container.append(list);
+}
+
 function initializeCalendar() {
   const grid = document.getElementById('calendar-days');
   const monthHeading = document.getElementById('calendar-month');
@@ -196,6 +250,13 @@ function initializeCalendar() {
   const billMessage = document.getElementById('calendar-bills-message');
   const billRetry = document.getElementById('calendar-bills-retry');
   const billLogin = document.getElementById('calendar-bills-login');
+  const budgetDetails = document.getElementById('calendar-budget-content');
+  const budgetState = document.getElementById('calendar-budget-state');
+  const budgetMessage = document.getElementById('calendar-budget-message');
+  const budgetRetry = document.getElementById('calendar-budget-retry');
+  const budgetLogin = document.getElementById('calendar-budget-login');
+  // Keep the selected month's limits when browsing a different month.
+  const budgetMonths = new Map();
   let bills = null;
   let billsLoading = false;
   let billsError = '';
@@ -213,14 +274,21 @@ function initializeCalendar() {
 
   function render() {
     const today = todayISO();
+    const monthKey = dateISO(month).slice(0, 7);
+    const budget = budgetMonths.get(monthKey);
+    const overages = budgetOverages(spending, budget?.limits ?? null, monthKey);
+    const selectedMonth = selectedDate.slice(0, 7);
+    const selectedBudget = budgetMonths.get(selectedMonth);
+    const selectedOverages = selectedMonth === monthKey ? overages
+      : budgetOverages(spending, selectedBudget?.limits ?? null, selectedMonth);
     monthHeading.textContent = monthFormat.format(month);
     grid.setAttribute('aria-label', monthFormat.format(month) + ' dates');
-    renderMonth(grid, month, selectedDate, today, spending, bills);
+    renderMonth(grid, month, selectedDate, today, spending, bills, overages);
     selectedHeading.dateTime = selectedDate;
     selectedHeading.textContent = dayFormat.format(parseCalendarDate(selectedDate));
     previous.disabled = month.getUTCFullYear() === 1000 && month.getUTCMonth() === 0;
     next.disabled = month.getUTCFullYear() === 9999 && month.getUTCMonth() === 11;
-    grid.setAttribute('aria-busy', String(loading || billsLoading));
+    grid.setAttribute('aria-busy', String(loading || billsLoading || budget?.loading || false));
     details.setAttribute('aria-busy', String(loading));
     renderTransactions(details, spending === null ? null : spending.get(selectedDate)?.transactions ?? []);
     if (loading) details.querySelector('.calendar-transactions-state').textContent = 'Loading transactions…';
@@ -238,6 +306,21 @@ function initializeCalendar() {
     billRetry.hidden = billsLoading || !billsError || billsSessionExpired;
     billRetry.textContent = billsReloadOnRetry ? 'Reload' : 'Retry';
     billLogin.hidden = !billsSessionExpired;
+    const noBudgets = budget?.limits?.size === 0;
+    budgetState.hidden = !budget?.loading && !budget?.error && !noBudgets;
+    budgetState.classList.toggle('is-error', Boolean(budget?.error));
+    budgetMessage.textContent = budget?.loading ? 'Loading budget colors…'
+      : budget?.error || (noBudgets ? 'Set a budget to see budget colors on the calendar.' : '');
+    budgetRetry.hidden = !budget?.error || budget.loading || budget.sessionExpired;
+    budgetRetry.textContent = budget?.reloadOnRetry ? 'Reload' : 'Retry';
+    budgetLogin.hidden = !budget?.sessionExpired;
+    budgetDetails.setAttribute('aria-busy', String(loading || selectedBudget?.loading || false));
+    renderBudgetDetails(budgetDetails, selectedOverages, selectedDate);
+    if (loading || selectedBudget?.loading) {
+      budgetDetails.querySelector('.calendar-budget-empty').textContent = 'Loading budget information…';
+    } else if (selectedBudget?.limits?.size === 0) {
+      budgetDetails.querySelector('.calendar-budget-empty').textContent = 'No budgets set.';
+    }
   }
 
   async function loadTransactions() {
@@ -316,13 +399,54 @@ function initializeCalendar() {
     }
   }
 
+  async function loadBudgets(monthKey) {
+    if (budgetMonths.get(monthKey)?.loading) return;
+    const state = {limits: null, loading: true, error: '', sessionExpired: false, reloadOnRetry: false};
+    budgetMonths.set(monthKey, state);
+    render();
+    let failureMessage = 'Could not load budget colors. Please try again.';
+    try {
+      if (!Money.currency) {
+        state.reloadOnRetry = true;
+        failureMessage = 'Currency settings are unavailable. Reload to try again.';
+        throw new Error();
+      }
+      const query = new URLSearchParams({current_date: monthKey + '-01'});
+      const response = await fetch('api/budgets.php?' + query, {
+        credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'},
+      });
+      if (response.status === 401) {
+        state.sessionExpired = true;
+        failureMessage = 'Your session expired. Please log in again.';
+      }
+      if (!response.ok) throw new Error();
+      const rows = await response.json();
+      // The budgets API returns original-currency limits, while transactions
+      // are converted. Never compare amounts in different currencies.
+      if (Array.isArray(rows) && rows.some(row => row && typeof row.currency === 'string' && row.currency !== Money.currency)) {
+        failureMessage = 'Budget colors are unavailable for budgets in another currency.';
+        throw new Error();
+      }
+      state.limits = validateBudgets(rows);
+    } catch {
+      state.error = failureMessage;
+    } finally {
+      state.loading = false;
+      render();
+    }
+  }
+
   function refreshData() {
     loadTransactions();
     loadBills();
+    const monthKey = dateISO(month).slice(0, 7);
+    loadBudgets(monthKey);
+    if (selectedDate.slice(0, 7) !== monthKey) loadBudgets(selectedDate.slice(0, 7));
   }
 
   function changeMonth(offset) {
     month.setUTCMonth(month.getUTCMonth() + offset);
+    loadBudgets(dateISO(month).slice(0, 7));
     render();
   }
 
@@ -342,6 +466,11 @@ function initializeCalendar() {
   billRetry.addEventListener('click', () => {
     if (billsReloadOnRetry) window.location.reload();
     else loadBills();
+  });
+  budgetRetry.addEventListener('click', () => {
+    const monthKey = dateISO(month).slice(0, 7);
+    if (budgetMonths.get(monthKey)?.reloadOnRetry) window.location.reload();
+    else loadBudgets(monthKey);
   });
   window.addEventListener('pageshow', event => {
     if (event.persisted) refreshData();

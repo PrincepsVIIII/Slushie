@@ -83,6 +83,11 @@ try {
         <button id="calendar-retry" type="button" hidden>Retry</button>
         <a id="calendar-login" href="frontend/login.php" hidden>Log in</a>
       </div>
+      <div class="calendar-data-state" id="calendar-budget-state">
+        <p id="calendar-budget-message" role="status">Loading budget colors&hellip;</p>
+        <button id="calendar-budget-retry" type="button" hidden>Retry</button>
+        <a id="calendar-budget-login" href="frontend/login.php" hidden>Log in</a>
+      </div>
       <div class="calendar-layout">
         <section class="calendar-card" aria-labelledby="calendar-month">
           <div class="calendar-heading">
@@ -99,6 +104,8 @@ try {
           <div class="calendar-legend">
             <span class="calendar-legend-item"><span class="calendar-today-key" aria-hidden="true"></span>Today</span>
             <span class="calendar-legend-item"><span class="calendar-bills-key" aria-hidden="true"></span>Bills due</span>
+            <span class="calendar-legend-item"><span class="calendar-budget-over-key" aria-hidden="true"></span>Over-budget spending</span>
+            <span class="calendar-legend-item"><span class="calendar-budget-clear-key" aria-hidden="true"></span>No over-budget spending</span>
             <span class="calendar-totals-note">Daily totals include purchases only.</span>
           </div>
         </section>
@@ -107,6 +114,10 @@ try {
           <p class="day-details-date" aria-live="polite" aria-atomic="true"><time id="calendar-selected-date"></time></p>
           <div id="day-details-content">
             <div id="calendar-transactions"></div>
+            <section aria-labelledby="calendar-budget-heading">
+              <h3 id="calendar-budget-heading">Budgets exceeded</h3>
+              <div id="calendar-budget-content"></div>
+            </section>
             <section class="calendar-bills-section" aria-labelledby="calendar-bills-heading">
               <h3 id="calendar-bills-heading">Bills due</h3>
               <div class="calendar-data-state" id="calendar-bills-state">

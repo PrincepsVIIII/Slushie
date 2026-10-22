@@ -1,7 +1,7 @@
 -- Spending Calendar test data. Run after schema.sql and any currency migration.
 -- Login: cal1 / Slushie2026!
 -- Safe to re-run on this dedicated test account: preserves its user ID, resets
--- its password/currency, and replaces only its transactions and bills.
+-- its password/currency, and replaces only its transactions, bills, and budgets.
 -- Other users and their data are unchanged. No database name or IDs are fixed.
 --
 -- November 2026 acceptance fixtures:
@@ -22,6 +22,13 @@ SET @calendar_seed_month = DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01');
 
 DELETE FROM transactions WHERE user_id = @calendar_seed_user_id;
 DELETE FROM bills WHERE user_id = @calendar_seed_user_id;
+DELETE FROM budgets WHERE user_id = @calendar_seed_user_id;
+
+-- Calendar thresholds come from these ordinary category budgets. Carryover is
+-- calculated by the budgets API for whichever month the calendar displays.
+INSERT INTO budgets (user_id, category, amount, currency) VALUES
+  (@calendar_seed_user_id, 'Groceries', 20.00, 'USD'),
+  (@calendar_seed_user_id, 'Shopping', 30.00, 'USD');
 
 INSERT INTO transactions
   (user_id, transaction_date, merchant, description, bank_category, category, amount, currency, source)
