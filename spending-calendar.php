@@ -10,7 +10,16 @@ if (auth_user_id() === null) {
     header('Location: ' . (getenv('SLUSHIE_LOGIN_PATH') ?: $base . '/frontend/login.php'), true, 303);
     exit;
 }
-auth_require_login();
+$userId = auth_require_login();
+
+require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/money.php';
+$moneyContext = null;
+try {
+    $moneyContext = money_context(db(), $userId);
+} catch (Throwable $error) {
+    error_log('Slushie calendar currency error: ' . $error->getMessage());
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -69,6 +78,11 @@ auth_require_login();
         <p>See your spending by day.</p>
       </header>
       <noscript><p>Enable JavaScript to view the calendar and select a date.</p></noscript>
+      <div class="calendar-data-state" id="calendar-data-state">
+        <p id="calendar-data-message" role="status">Loading your spending&hellip;</p>
+        <button id="calendar-retry" type="button" hidden>Retry</button>
+        <a id="calendar-login" href="frontend/login.php" hidden>Log in</a>
+      </div>
       <div class="calendar-layout">
         <section class="calendar-card" aria-labelledby="calendar-month">
           <div class="calendar-heading">
@@ -82,7 +96,7 @@ auth_require_login();
             <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
           </div>
           <div class="calendar-days" id="calendar-days" role="group" aria-label="Calendar dates"></div>
-          <div class="calendar-legend"><span class="calendar-today-key" aria-hidden="true"></span>Today</div>
+          <div class="calendar-legend"><span class="calendar-today-key" aria-hidden="true"></span>Today<span class="calendar-totals-note">Daily totals include purchases only.</span></div>
         </section>
         <section class="day-details" aria-labelledby="day-details-heading">
           <h2 id="day-details-heading">Day Details</h2>
@@ -94,6 +108,7 @@ auth_require_login();
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar.js"></script>
 </body>
 </html>

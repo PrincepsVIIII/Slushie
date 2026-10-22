@@ -1,3 +1,5 @@
+import * as Money from './money.js';
+
 const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric', timeZone: 'UTC'});
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 const todayFormat = new Intl.DateTimeFormat('en-US', {year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/New_York'});
@@ -19,14 +21,44 @@ function dateISO(date) {
   return date.toISOString().slice(0, 10);
 }
 
+export function formatCalendarAmount(amount, currency = Money.currency, signed = false) {
+  const rounded = Money.round(amount, currency);
+  const positive = signed && Money.units(rounded) > 0n;
+  if (currency !== 'USD') return (positive ? '+' : '') + Money.format(rounded, currency);
+  const negative = rounded.startsWith('-');
+  const digits = (negative ? rounded.slice(1) : rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (negative ? '-' : positive ? '+' : '') + '$' + digits;
+}
+
+export function groupTransactions(rows) {
+  if (!Array.isArray(rows)) throw new Error('Invalid transaction response.');
+  const days = new Map();
+  for (const row of rows) {
+    if (!row || !parseCalendarDate(row.date) || typeof row.merchant !== 'string'
+        || typeof row.category !== 'string' || typeof row.amount !== 'string'
+        || row.currency !== Money.currency) {
+      throw new Error('Invalid transaction response.');
+    }
+    const units = Money.units(row.amount);
+    const income = row.category.trim().toLowerCase() === 'income';
+    if (!days.has(row.date)) days.set(row.date, {transactions: [], purchases: 0n});
+    const day = days.get(row.date);
+    day.transactions.push({...row, units, income});
+    // The API cannot distinguish refunds from card payments. Neither reduces purchases.
+    if (units > 0n && !income) day.purchases += units;
+  }
+  return days;
+}
+
 // Shared month renderer; padding cells do not represent dates in another month.
-export function renderMonth(container, month, selectedDate, today) {
+export function renderMonth(container, month, selectedDate, today, spending = null) {
   const year = month.getUTCFullYear();
   const monthIndex = month.getUTCMonth();
   const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
   const fragment = document.createDocumentFragment();
+  const focusedDate = container.contains(document.activeElement) ? document.activeElement.dataset.date : null;
 
   for (let cell = 0; cell < cellCount; cell++) {
     const day = cell - firstWeekday + 1;
@@ -51,10 +83,50 @@ export function renderMonth(container, month, selectedDate, today) {
     number.className = 'calendar-day-number';
     number.textContent = String(day);
     button.append(number);
+    const amount = document.createElement('span');
+    amount.className = 'calendar-day-amount';
+    amount.textContent = spending === null ? '—' : formatCalendarAmount(Money.decimal(spending.get(iso)?.purchases ?? 0n));
+    amount.title = amount.textContent;
+    button.append(amount);
+    if (spending !== null) button.setAttribute('aria-label', dayFormat.format(date) + ', purchases ' + amount.textContent);
     fragment.append(button);
   }
 
   container.replaceChildren(fragment);
+  if (focusedDate) container.querySelector(`[data-date="${focusedDate}"]`)?.focus({preventScroll: true});
+}
+
+function renderTransactions(container, transactions) {
+  const heading = document.createElement('h3');
+  heading.textContent = 'Transactions';
+  container.replaceChildren(heading);
+  if (transactions === null || transactions.length === 0) {
+    const message = document.createElement('p');
+    message.className = 'calendar-transactions-state';
+    message.textContent = transactions === null ? 'Transactions are unavailable.' : 'No transactions for this day.';
+    container.append(message);
+    return;
+  }
+
+  const list = document.createElement('ul');
+  list.className = 'calendar-transactions';
+  for (const transaction of transactions) {
+    const row = document.createElement('li');
+    const description = document.createElement('div');
+    const merchant = document.createElement('strong');
+    merchant.textContent = transaction.merchant;
+    const category = document.createElement('small');
+    category.textContent = transaction.income ? 'Income'
+      : transaction.units < 0n ? 'Credit · ' + transaction.category : transaction.category;
+    description.append(merchant, category);
+    const amount = document.createElement('span');
+    const displayUnits = transaction.income ? transaction.units : -transaction.units;
+    amount.className = 'calendar-transaction-amount' + (displayUnits > 0n ? ' is-credit' : '');
+    amount.textContent = formatCalendarAmount(Money.decimal(displayUnits), transaction.currency, true);
+    row.append(description, amount);
+    list.append(row);
+  }
+  container.append(list);
 }
 
 function initializeCalendar() {
@@ -63,6 +135,16 @@ function initializeCalendar() {
   const selectedHeading = document.getElementById('calendar-selected-date');
   const previous = document.getElementById('calendar-previous');
   const next = document.getElementById('calendar-next');
+  const details = document.getElementById('day-details-content');
+  const dataState = document.getElementById('calendar-data-state');
+  const dataMessage = document.getElementById('calendar-data-message');
+  const retry = document.getElementById('calendar-retry');
+  const login = document.getElementById('calendar-login');
+  let spending = null;
+  let loading = false;
+  let error = '';
+  let sessionExpired = false;
+  let reloadOnRetry = false;
   const linkedDate = parseCalendarDate(new URLSearchParams(window.location.search).get('date'));
   let selectedDate = linkedDate ? dateISO(linkedDate) : todayISO();
   const month = parseCalendarDate(selectedDate);
@@ -72,11 +154,59 @@ function initializeCalendar() {
     const today = todayISO();
     monthHeading.textContent = monthFormat.format(month);
     grid.setAttribute('aria-label', monthFormat.format(month) + ' dates');
-    renderMonth(grid, month, selectedDate, today);
+    renderMonth(grid, month, selectedDate, today, spending);
     selectedHeading.dateTime = selectedDate;
     selectedHeading.textContent = dayFormat.format(parseCalendarDate(selectedDate));
     previous.disabled = month.getUTCFullYear() === 1000 && month.getUTCMonth() === 0;
     next.disabled = month.getUTCFullYear() === 9999 && month.getUTCMonth() === 11;
+    grid.setAttribute('aria-busy', String(loading));
+    details.setAttribute('aria-busy', String(loading));
+    renderTransactions(details, spending === null ? null : spending.get(selectedDate)?.transactions ?? []);
+    if (loading) details.querySelector('.calendar-transactions-state').textContent = 'Loading transactions…';
+    dataState.hidden = !loading && !error;
+    dataState.classList.toggle('is-error', Boolean(error));
+    dataMessage.textContent = loading ? 'Loading your spending…' : error;
+    retry.hidden = loading || !error || sessionExpired;
+    retry.textContent = reloadOnRetry ? 'Reload' : 'Retry';
+    login.hidden = !sessionExpired;
+  }
+
+  async function loadTransactions() {
+    if (loading) return;
+    loading = true;
+    spending = null;
+    error = '';
+    sessionExpired = false;
+    reloadOnRetry = false;
+    render();
+    let failureMessage = 'Could not load your spending. Please try again.';
+    try {
+      if (!Money.currency) {
+        reloadOnRetry = true;
+        failureMessage = 'Currency settings are unavailable. Reload to try again.';
+        throw new Error();
+      }
+      const response = await fetch('api/transactions.php', {
+        credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'},
+      });
+      if (response.status === 401) {
+        sessionExpired = true;
+        failureMessage = 'Your session expired. Please log in again.';
+      }
+      if (!response.ok) throw new Error();
+      const rows = await response.json();
+      if (Array.isArray(rows) && rows.some(row => row && typeof row.currency === 'string' && row.currency !== Money.currency)) {
+        reloadOnRetry = true;
+        failureMessage = 'Your currency settings changed. Reload to try again.';
+        throw new Error();
+      }
+      spending = groupTransactions(rows);
+    } catch {
+      error = failureMessage;
+    } finally {
+      loading = false;
+      render();
+    }
   }
 
   function changeMonth(offset) {
@@ -93,10 +223,20 @@ function initializeCalendar() {
     render();
     grid.querySelector(`[data-date="${selectedDate}"]`).focus();
   });
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) render();
+  retry.addEventListener('click', () => {
+    if (reloadOnRetry) window.location.reload();
+    else loadTransactions();
   });
-  render();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) loadTransactions();
+  });
+  window.addEventListener('focus', () => {
+    if (document.visibilityState === 'visible') loadTransactions();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') loadTransactions();
+  });
+  loadTransactions();
 }
 
 function initializeNavigation() {

@@ -17,6 +17,7 @@
 }
 
 .spending-calendar-page * { box-sizing: border-box; }
+.spending-calendar-page [hidden] { display: none !important; }
 .spending-calendar-page a { color: inherit; text-decoration: none; }
 .spending-calendar-page button { font: inherit; touch-action: manipulation; cursor: pointer; }
 .spending-calendar-page :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -53,6 +54,11 @@
 .spending-calendar-page .page-head { margin-bottom: 24px; }
 .spending-calendar-page h1 { margin: 0 0 6px; font-size: 25px; font-weight: 600; }
 .spending-calendar-page .page-head p { margin: 0; color: var(--muted); }
+.calendar-data-state { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; color: var(--muted); }
+.calendar-data-state p { margin: 0; line-height: 1.6; }
+.calendar-data-state.is-error { color: var(--accent); }
+.calendar-data-state button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 7px; background: var(--raised); color: var(--text); }
+.calendar-data-state a { text-decoration: underline; text-underline-offset: 3px; }
 .spending-calendar-page .calendar-layout { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(220px, 1fr); align-items: start; gap: 20px; }
 
 .calendar-card, .day-details { min-width: 0; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
@@ -73,12 +79,24 @@
 .calendar-day[aria-pressed="true"] { background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent); }
 .calendar-day:focus-visible { position: relative; z-index: 1; outline-offset: -3px; }
 .calendar-day-number { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-variant-numeric: tabular-nums; }
+.calendar-day-amount { display: block; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-day[aria-current="date"] .calendar-day-number, .calendar-today-key { background: var(--accent); color: #1a0f0a; font-weight: 600; }
 .calendar-blank { background: var(--canvas); }
-.calendar-legend { display: flex; align-items: center; gap: 7px; padding: 13px 18px; color: var(--muted); font-size: 12px; }
+.calendar-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 13px 18px; color: var(--muted); font-size: 12px; }
 .calendar-today-key { width: 10px; height: 10px; border-radius: 50%; }
+.calendar-totals-note { margin-left: auto; }
 .day-details { min-height: 180px; padding: 20px; }
 .day-details-date { margin: 12px 0 0; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
+.day-details h3 { margin: 22px 0 10px; font-size: 13px; font-weight: 600; }
+.calendar-transactions-state { margin: 0; color: var(--muted); line-height: 1.6; }
+.calendar-transactions { margin: 0; padding: 0; list-style: none; }
+.calendar-transactions li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.calendar-transactions li:last-child { border-bottom: 0; padding-bottom: 0; }
+.calendar-transactions li > div { flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; }
+.calendar-transactions strong { font-size: 13px; font-weight: 500; }
+.calendar-transactions small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.calendar-transaction-amount { margin-left: auto; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
+.calendar-transaction-amount.is-credit { color: #97cfb3; }
 
 .spending-calendar-page .menu-toggle, .spending-calendar-page .menu-close { display: none; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); }
 .spending-calendar-page .menu-toggle svg, .spending-calendar-page .menu-close svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -114,4 +132,6 @@
   .calendar-day, .calendar-blank { min-height: 72px; }
   .calendar-day { padding: 6px 3px; }
   .calendar-day-number { width: 28px; height: 28px; }
+  .calendar-day-amount { font-size: 10px; }
+  .calendar-totals-note { width: 100%; margin: 4px 0 0; }
 }
