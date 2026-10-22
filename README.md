@@ -157,3 +157,15 @@ goals.php                       Goals page (overview, goals list, edit goal pop-
 Existing databases need `php db/migrate-currency.php` before currency-aware seeds or endpoints are used. Goals also add missing edit columns when accessed, including a separate currency for monthly contributions. Goal responses retain original amounts and include `currency`, `displayCurrency`, `displaySavedAmount`, `displayTargetAmount`, `monthlyContributionCurrency`, and `displayMonthlyContribution`. Unchanged edit prefills preserve the original amounts; saved-total edits add adjustments without rewriting previous contributions.
 
 Settings, shared frontend money helpers, and future Accounts/import integration are documented in [docs/frontend-currency-guide.md](docs/frontend-currency-guide.md).
+
+## Spending Calendar test data
+
+After applying the schema and currency migration, import [db/seed-spending-calendar.sql](db/seed-spending-calendar.sql) using phpMyAdmin's SQL tab or the MySQL client:
+
+~~~bash
+mysql -h HOST -u USER -p DATABASE < db/seed-spending-calendar.sql
+~~~
+
+Sign in as **cal1** with password **Slushie2026!**. Re-running this standalone seed preserves the account ID, resets its password and currency to the test defaults, and replaces only its transactions and bills. Other accounts are unaffected. The shared `db/db-seed.php` command does not automatically run this file.
+
+Navigate to **November 2026** for the acceptance fixtures: November 25 has Wegmans ($13.20), Tim Hortons ($6.72), and NFTA Bus ($3.00), totaling $22.92. Phone bill is $45.00 on November 16; Water bill is $60.00 on November 27. Both bills repeat monthly, and none is due November 25. Additional rows cover refunds, a card payment, and income. Three sample purchases populate the database's current month when it differs from November 2026.
