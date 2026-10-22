@@ -263,6 +263,7 @@ $monthLbl = strtoupper(date('F Y'));
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
+<link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 </head>
 <body>
 <div class="shell">
@@ -493,19 +494,35 @@ $monthLbl = strtoupper(date('F Y'));
           </div>
 
           <!-- Spending calendar -->
-          <div class="card" data-owner="spending-calendar-story">
+          <section class="card spending-calendar-widget" data-spending-calendar-widget aria-labelledby="calendar-widget-title">
             <div class="ch">
-              <div>
-                <h2>Spending calendar</h2>
-                <div class="sub2"><?= e(date('F Y')) ?></div>
+              <h2 id="calendar-widget-title">Spending calendar</h2>
+              <a id="calendar-widget-open" href="spending-calendar.php">Open</a>
+            </div>
+            <div class="calendar-widget-heading">
+              <h3 id="calendar-widget-month" aria-live="polite" aria-atomic="true">Calendar</h3>
+              <div class="calendar-widget-navigation" role="group" aria-label="Spending calendar month">
+                <button id="calendar-widget-previous" type="button" aria-label="Previous calendar month" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6"/></svg></button>
+                <button id="calendar-widget-next" type="button" aria-label="Next calendar month" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button>
               </div>
-              <a href="spending-calendar.php">Open</a>
             </div>
-            <div class="stub">
-              <span class="soon">Not built yet</span><br><br>
-              A month grid with each day marked under budget, over, bill, or payday.
+            <div class="calendar-widget-weekdays" aria-hidden="true">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
             </div>
-          </div>
+            <div class="calendar-days" id="calendar-widget-days" role="group" aria-label="Spending calendar dates"></div>
+            <div class="calendar-widget-legend">
+              <span><i class="calendar-widget-today-key" aria-hidden="true"></i>Today</span>
+              <span><i class="calendar-widget-bills-key" aria-hidden="true"></i>Bills due</span>
+              <span><i class="calendar-widget-over-key" aria-hidden="true"></i>Over-budget spending</span>
+            </div>
+            <p class="calendar-widget-note">Daily totals include purchases only.</p>
+            <div class="calendar-widget-state" id="calendar-widget-state">
+              <p id="calendar-widget-message" role="status">Loading calendar data&hellip;</p>
+              <button class="btn" id="calendar-widget-retry" type="button" hidden>Retry</button>
+              <a id="calendar-widget-login" href="frontend/login.php" hidden>Log in</a>
+            </div>
+            <noscript><p class="calendar-widget-note">Enable JavaScript to view the calendar.</p></noscript>
+          </section>
 
         </div>
       </div>
@@ -514,6 +531,7 @@ $monthLbl = strtoupper(date('F Y'));
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module" src="frontend/spending-calendar-widget.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');

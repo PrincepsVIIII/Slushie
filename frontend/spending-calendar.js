@@ -52,7 +52,7 @@ export function groupTransactions(rows) {
   return days;
 }
 
-function validateBills(rows) {
+export function validateBills(rows) {
   if (!Array.isArray(rows)) throw new Error('Invalid bill response.');
   for (const row of rows) {
     if (!row || typeof row.name !== 'string' || !row.name.trim() || !parseCalendarDate(row.startDate)
@@ -67,7 +67,7 @@ function validateBills(rows) {
   return rows;
 }
 
-function validateBudgets(rows) {
+export function validateBudgets(rows) {
   if (!Array.isArray(rows)) throw new Error('Invalid budget response.');
   const limits = new Map();
   for (const row of rows) {
@@ -84,7 +84,7 @@ function validateBudgets(rows) {
 }
 
 // Shared month renderer; padding cells do not represent dates in another month.
-export function renderMonth(container, month, selectedDate, today, spending = null, bills = null, overages = null) {
+export function renderMonth(container, month, selectedDate, today, spending = null, bills = null, overages = null, compact = false) {
   const year = month.getUTCFullYear();
   const monthIndex = month.getUTCMonth();
   const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
@@ -105,12 +105,13 @@ export function renderMonth(container, month, selectedDate, today, spending = nu
 
     const date = new Date(Date.UTC(year, monthIndex, day));
     const iso = dateISO(date);
-    const button = document.createElement('button');
-    button.type = 'button';
+    const button = document.createElement(compact ? 'a' : 'button');
+    if (compact) button.href = 'spending-calendar.php?date=' + iso;
+    else button.type = 'button';
     button.className = 'calendar-day';
     button.dataset.date = iso;
     button.setAttribute('aria-label', dayFormat.format(date));
-    button.setAttribute('aria-pressed', String(iso === selectedDate));
+    if (!compact) button.setAttribute('aria-pressed', String(iso === selectedDate));
     if (iso === today) button.setAttribute('aria-current', 'date');
     const number = document.createElement('span');
     number.className = 'calendar-day-number';
@@ -123,13 +124,20 @@ export function renderMonth(container, month, selectedDate, today, spending = nu
     button.append(amount);
     if (spending !== null) button.setAttribute('aria-label', dayFormat.format(date) + ', purchases ' + amount.textContent);
     const due = billsDueOn(bills, iso) ?? [];
-    for (const bill of due) {
+    if (compact && due.length) {
+      const dot = document.createElement('span');
+      dot.className = 'calendar-bill-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      button.append(dot);
+      button.setAttribute('aria-label', button.getAttribute('aria-label') + ', ' + due.length + (due.length === 1 ? ' bill due' : ' bills due'));
+    }
+    for (const bill of compact ? [] : due) {
       const tag = document.createElement('span');
       tag.className = 'calendar-bill-tag';
       tag.textContent = bill.name;
       button.append(tag);
     }
-    if (due.length) button.setAttribute('aria-label', button.getAttribute('aria-label') + ', bills due: ' + due.map(bill => bill.name).join(', '));
+    if (!compact && due.length) button.setAttribute('aria-label', button.getAttribute('aria-label') + ', bills due: ' + due.map(bill => bill.name).join(', '));
     if (overages !== null) {
       const exceeded = overages.get(iso) ?? [];
       button.classList.add(exceeded.length ? 'is-budget-over' : 'is-budget-clear');
