@@ -89,9 +89,8 @@
 .calendar-legend-item { display: inline-flex; align-items: center; gap: 7px; margin-right: 7px; }
 .calendar-today-key { width: 10px; height: 10px; border-radius: 50%; }
 .calendar-bills-key { width: 10px; height: 10px; border-radius: 2px; background: #f6d365; }
-.calendar-budget-over-key, .calendar-budget-clear-key { width: 10px; height: 10px; border-radius: 2px; }
+.calendar-budget-over-key { width: 10px; height: 10px; border-radius: 2px; }
 .calendar-budget-over-key { background: #e77d85; }
-.calendar-budget-clear-key { background: #79ba97; }
 .calendar-totals-note { margin-left: auto; }
 .day-details { min-height: 180px; padding: 20px; }
 .day-details-date { margin: 12px 0 0; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }

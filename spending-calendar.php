@@ -105,7 +105,6 @@ try {
             <span class="calendar-legend-item"><span class="calendar-today-key" aria-hidden="true"></span>Today</span>
             <span class="calendar-legend-item"><span class="calendar-bills-key" aria-hidden="true"></span>Bills due</span>
             <span class="calendar-legend-item"><span class="calendar-budget-over-key" aria-hidden="true"></span>Over-budget spending</span>
-            <span class="calendar-legend-item"><span class="calendar-budget-clear-key" aria-hidden="true"></span>No over-budget spending</span>
             <span class="calendar-totals-note">Daily totals include purchases only.</span>
           </div>
         </section>
