@@ -12,6 +12,9 @@ declare(strict_types=1);
  *   months_covered    = savings / essential_monthly rounded to one decimal, or
  *                       null when essential_monthly is 0 so the page can ask the
  *                       user to add their essential expenses
+ *   score             = financial health score out of 100, or null when there is
+ *                       nothing to score. Only the emergency fund counts for now;
+ *                       see monthscovered_score() for how to add more factors.
  * Every query is a prepared statement scoped to the logged-in user.
  */
 
@@ -21,6 +24,7 @@ require_once __DIR__ . '/money.php';
 
 const MONTHSCOVERED_CATEGORIES = ['Housing and bills', 'Groceries', 'Transport'];
 const MONTHSCOVERED_WINDOW_MONTHS = 3;
+const MONTHSCOVERED_GOAL_MONTHS = 6;   // a full emergency fund scores 100
 
 function monthscovered_json(mixed $data, int $status = 200): never
 {
@@ -85,6 +89,36 @@ function monthscovered_months(float $savings, float $essentialMonthly): ?float
     return round($savings / $essentialMonthly, 1);
 }
 
+/** Emergency fund factor: 0-100 (6 months covered = 100), or null with no months figure. */
+function monthscovered_emergency_fund_score(?float $monthsCovered): ?int
+{
+    if ($monthsCovered === null) {
+        return null;
+    }
+    return (int) round(min($monthsCovered / MONTHSCOVERED_GOAL_MONTHS, 1) * 100);
+}
+
+/**
+ * Overall financial health score: the weighted average of the factors that have a score.
+ * Each factor is ['score' => 0-100|null, 'weight' => positive number]; a factor with a null
+ * score is skipped so it neither helps nor hurts. Returns null when no factor has a score.
+ * To add a factor (savings rate, debt load, ...), write a function that returns its 0-100
+ * score and add it to the list passed in from monthscovered_handle_request().
+ */
+function monthscovered_score(array $factors): ?int
+{
+    $total = 0.0;
+    $weights = 0.0;
+    foreach ($factors as $factor) {
+        if ($factor['score'] === null || $factor['weight'] <= 0) {
+            continue;
+        }
+        $total += $factor['score'] * $factor['weight'];
+        $weights += $factor['weight'];
+    }
+    return $weights > 0 ? (int) round($total / $weights) : null;
+}
+
 function monthscovered_handle_request(string $method): void
 {
     if ($method !== 'GET') {
@@ -119,10 +153,15 @@ function monthscovered_handle_request(string $method): void
         $savings = monthscovered_savings_cents($pdo, $authId) / 100;
         $essential = monthscovered_essential_monthly($pdo, $authId, $start, $end);
 
+        $months = monthscovered_months($savings, $essential);
+
         monthscovered_json([
             'savings' => round($savings, 2),
             'essential_monthly' => $essential,
-            'months_covered' => monthscovered_months($savings, $essential),
+            'months_covered' => $months,
+            'score' => monthscovered_score([
+                ['score' => monthscovered_emergency_fund_score($months), 'weight' => 1],
+            ]),
         ]);
     } catch (Throwable $error) {
         error_log('Slushie months covered error: ' . $error->getMessage());
