@@ -157,3 +157,19 @@ goals.php                       Goals page (overview, goals list, edit goal pop-
 Existing databases need `php db/migrate-currency.php` before currency-aware seeds or endpoints are used. Goals also add missing edit columns when accessed, including a separate currency for monthly contributions. Goal responses retain original amounts and include `currency`, `displayCurrency`, `displaySavedAmount`, `displayTargetAmount`, `monthlyContributionCurrency`, and `displayMonthlyContribution`. Unchanged edit prefills preserve the original amounts; saved-total edits add adjustments without rewriting previous contributions.
 
 Settings, shared frontend money helpers, and future Accounts/import integration are documented in [docs/frontend-currency-guide.md](docs/frontend-currency-guide.md).
+
+## Spending Calendar test data
+
+After applying the schema and currency migration, import [db/seed-spending-calendar.sql](db/seed-spending-calendar.sql) using phpMyAdmin's SQL tab or the MySQL client:
+
+~~~bash
+mysql -h HOST -u USER -p DATABASE < db/seed-spending-calendar.sql
+~~~
+
+Sign in as **cal1** with password **Slushie2026!**. Re-running this standalone seed preserves the account ID, resets its password and currency to the test defaults, and replaces only its transactions, bills, and budgets. Other accounts are unaffected. The shared `db/db-seed.php` command does not automatically run this file.
+
+Navigate to **November 2026** for the acceptance fixtures: November 25 has Wegmans ($13.20), Tim Hortons ($6.72), and NFTA Bus ($3.00), totaling $22.92. Phone bill is $45.00 on November 16; Water bill is $60.00 on November 27. Both bills repeat monthly, and none is due November 25. Additional rows cover refunds, a card payment, and income. Three sample purchases populate the database's current month when it differs from November 2026.
+
+The seed also supplies monthly Groceries ($20.00) and Shopping ($30.00) budgets. A date's dollar amount is red when it includes purchases in a category whose cumulative monthly purchases exceed its limit including carryover as of that day. Later purchases in that category also make the amount red. Dates without purchases in an over-budget category have green amounts, including empty dates and days with purchases only in categories within budget. Calendar backgrounds do not change with budget status. Day Details names each exceeded budget with purchases that day and shows the monthly purchase total and limit. Refunds, card payments, income, and bill schedules do not reduce or increase these purchase totals. Colors depend on the server's transactions and carryover for the displayed month. Amounts stay neutral while budgets or transactions are unavailable, when no budgets exist, or when a budget uses a different currency from the account. The existing budgets API does not convert limits or historical spending across currencies.
+
+Overview includes a miniature Spending Calendar at the bottom of its right column. It opens on the current New York month, supports previous/next month navigation, and shows the same daily purchase totals and budget colors as the full page. One yellow dot marks any date with one or more bills due, including recurring bills; bill names appear on the full calendar. Select a date to open its Day Details, or use Open to view the displayed month. Calendar data loads through authenticated, read-only API requests; loading and failed requests keep unavailable totals or colors neutral and offer Retry or Log in as appropriate.
