@@ -80,6 +80,7 @@
 .calendar-day:focus-visible { position: relative; z-index: 1; outline-offset: -3px; }
 .calendar-day-number { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-variant-numeric: tabular-nums; }
 .calendar-day-amount { display: block; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-bill-tag { display: block; align-self: stretch; min-width: 0; padding: 3px 5px; border-radius: 4px; background: #f6d365; color: #322708; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .calendar-day[aria-current="date"] .calendar-day-number, .calendar-today-key { background: var(--accent); color: #1a0f0a; font-weight: 600; }
 .calendar-blank { background: var(--canvas); }
 .calendar-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 13px 18px; color: var(--muted); font-size: 12px; }
@@ -89,14 +90,16 @@
 .day-details-date { margin: 12px 0 0; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
 .day-details h3 { margin: 22px 0 10px; font-size: 13px; font-weight: 600; }
 .calendar-transactions-state { margin: 0; color: var(--muted); line-height: 1.6; }
-.calendar-transactions { margin: 0; padding: 0; list-style: none; }
-.calendar-transactions li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
-.calendar-transactions li:last-child { border-bottom: 0; padding-bottom: 0; }
-.calendar-transactions li > div { flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; }
-.calendar-transactions strong { font-size: 13px; font-weight: 500; }
-.calendar-transactions small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
-.calendar-transaction-amount { margin-left: auto; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
-.calendar-transaction-amount.is-credit { color: #97cfb3; }
+.calendar-detail-list { margin: 0; padding: 0; list-style: none; }
+.calendar-detail-list li { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.calendar-detail-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.calendar-detail-list li > div { flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; }
+.calendar-detail-list strong { font-size: 13px; font-weight: 500; }
+.calendar-detail-list small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.calendar-detail-amount { margin-left: auto; overflow-wrap: anywhere; font-size: 13px; font-variant-numeric: tabular-nums; }
+.calendar-detail-amount.is-credit { color: #97cfb3; }
+.calendar-bills-empty { margin: 0; color: var(--muted); line-height: 1.6; }
+.calendar-bills-section .calendar-data-state { margin-bottom: 0; }
 
 .spending-calendar-page .menu-toggle, .spending-calendar-page .menu-close { display: none; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); }
 .spending-calendar-page .menu-toggle svg, .spending-calendar-page .menu-close svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

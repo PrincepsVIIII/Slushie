@@ -1,4 +1,5 @@
 import * as Money from './money.js';
+import {billsDueOn} from './spending-calendar-bills.js';
 
 const monthFormat = new Intl.DateTimeFormat('en-US', {month: 'long', year: 'numeric', timeZone: 'UTC'});
 const dayFormat = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
@@ -50,8 +51,23 @@ export function groupTransactions(rows) {
   return days;
 }
 
+function validateBills(rows) {
+  if (!Array.isArray(rows)) throw new Error('Invalid bill response.');
+  for (const row of rows) {
+    if (!row || typeof row.name !== 'string' || !row.name.trim() || !parseCalendarDate(row.startDate)
+        || typeof row.displayAmount !== 'string' || row.displayCurrency !== Money.currency
+        || !['none', 'biweekly', 'monthly', 'annual', 'custom'].includes(row.recurrence)
+        || (row.recurrence === 'custom' && (!Number.isInteger(row.customIntervalDays)
+          || row.customIntervalDays < 1 || row.customIntervalDays > 3650))
+        || Money.units(row.displayAmount) < 0n) {
+      throw new Error('Invalid bill response.');
+    }
+  }
+  return rows;
+}
+
 // Shared month renderer; padding cells do not represent dates in another month.
-export function renderMonth(container, month, selectedDate, today, spending = null) {
+export function renderMonth(container, month, selectedDate, today, spending = null, bills = null) {
   const year = month.getUTCFullYear();
   const monthIndex = month.getUTCMonth();
   const firstWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
@@ -89,6 +105,14 @@ export function renderMonth(container, month, selectedDate, today, spending = nu
     amount.title = amount.textContent;
     button.append(amount);
     if (spending !== null) button.setAttribute('aria-label', dayFormat.format(date) + ', purchases ' + amount.textContent);
+    const due = billsDueOn(bills, iso) ?? [];
+    for (const bill of due) {
+      const tag = document.createElement('span');
+      tag.className = 'calendar-bill-tag';
+      tag.textContent = bill.name;
+      button.append(tag);
+    }
+    if (due.length) button.setAttribute('aria-label', button.getAttribute('aria-label') + ', bills due: ' + due.map(bill => bill.name).join(', '));
     fragment.append(button);
   }
 
@@ -109,7 +133,7 @@ function renderTransactions(container, transactions) {
   }
 
   const list = document.createElement('ul');
-  list.className = 'calendar-transactions';
+  list.className = 'calendar-transactions calendar-detail-list';
   for (const transaction of transactions) {
     const row = document.createElement('li');
     const description = document.createElement('div');
@@ -121,8 +145,35 @@ function renderTransactions(container, transactions) {
     description.append(merchant, category);
     const amount = document.createElement('span');
     const displayUnits = transaction.income ? transaction.units : -transaction.units;
-    amount.className = 'calendar-transaction-amount' + (displayUnits > 0n ? ' is-credit' : '');
+    amount.className = 'calendar-transaction-amount calendar-detail-amount' + (displayUnits > 0n ? ' is-credit' : '');
     amount.textContent = formatCalendarAmount(Money.decimal(displayUnits), transaction.currency, true);
+    row.append(description, amount);
+    list.append(row);
+  }
+  container.append(list);
+}
+
+function renderBills(container, bills) {
+  container.replaceChildren();
+  if (bills === null) return;
+  if (!bills.length) {
+    const message = document.createElement('p');
+    message.className = 'calendar-bills-empty';
+    message.textContent = 'None due';
+    container.append(message);
+    return;
+  }
+  const list = document.createElement('ul');
+  list.className = 'calendar-bills-list calendar-detail-list';
+  for (const bill of bills) {
+    const row = document.createElement('li');
+    const description = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = bill.name;
+    description.append(name);
+    const amount = document.createElement('span');
+    amount.className = 'calendar-detail-amount';
+    amount.textContent = formatCalendarAmount(bill.displayAmount, bill.displayCurrency);
     row.append(description, amount);
     list.append(row);
   }
@@ -135,11 +186,21 @@ function initializeCalendar() {
   const selectedHeading = document.getElementById('calendar-selected-date');
   const previous = document.getElementById('calendar-previous');
   const next = document.getElementById('calendar-next');
-  const details = document.getElementById('day-details-content');
+  const details = document.getElementById('calendar-transactions');
   const dataState = document.getElementById('calendar-data-state');
   const dataMessage = document.getElementById('calendar-data-message');
   const retry = document.getElementById('calendar-retry');
   const login = document.getElementById('calendar-login');
+  const billDetails = document.getElementById('calendar-bills-content');
+  const billState = document.getElementById('calendar-bills-state');
+  const billMessage = document.getElementById('calendar-bills-message');
+  const billRetry = document.getElementById('calendar-bills-retry');
+  const billLogin = document.getElementById('calendar-bills-login');
+  let bills = null;
+  let billsLoading = false;
+  let billsError = '';
+  let billsSessionExpired = false;
+  let billsReloadOnRetry = false;
   let spending = null;
   let loading = false;
   let error = '';
@@ -154,12 +215,12 @@ function initializeCalendar() {
     const today = todayISO();
     monthHeading.textContent = monthFormat.format(month);
     grid.setAttribute('aria-label', monthFormat.format(month) + ' dates');
-    renderMonth(grid, month, selectedDate, today, spending);
+    renderMonth(grid, month, selectedDate, today, spending, bills);
     selectedHeading.dateTime = selectedDate;
     selectedHeading.textContent = dayFormat.format(parseCalendarDate(selectedDate));
     previous.disabled = month.getUTCFullYear() === 1000 && month.getUTCMonth() === 0;
     next.disabled = month.getUTCFullYear() === 9999 && month.getUTCMonth() === 11;
-    grid.setAttribute('aria-busy', String(loading));
+    grid.setAttribute('aria-busy', String(loading || billsLoading));
     details.setAttribute('aria-busy', String(loading));
     renderTransactions(details, spending === null ? null : spending.get(selectedDate)?.transactions ?? []);
     if (loading) details.querySelector('.calendar-transactions-state').textContent = 'Loading transactions…';
@@ -169,6 +230,14 @@ function initializeCalendar() {
     retry.hidden = loading || !error || sessionExpired;
     retry.textContent = reloadOnRetry ? 'Reload' : 'Retry';
     login.hidden = !sessionExpired;
+    billDetails.setAttribute('aria-busy', String(billsLoading));
+    renderBills(billDetails, billsDueOn(bills, selectedDate));
+    billState.hidden = !billsLoading && !billsError;
+    billState.classList.toggle('is-error', Boolean(billsError));
+    billMessage.textContent = billsLoading ? 'Loading bills…' : billsError;
+    billRetry.hidden = billsLoading || !billsError || billsSessionExpired;
+    billRetry.textContent = billsReloadOnRetry ? 'Reload' : 'Retry';
+    billLogin.hidden = !billsSessionExpired;
   }
 
   async function loadTransactions() {
@@ -209,6 +278,49 @@ function initializeCalendar() {
     }
   }
 
+  async function loadBills() {
+    if (billsLoading) return;
+    billsLoading = true;
+    bills = null;
+    billsError = '';
+    billsSessionExpired = false;
+    billsReloadOnRetry = false;
+    render();
+    let failureMessage = 'Could not load your bills. Please try again.';
+    try {
+      if (!Money.currency) {
+        billsReloadOnRetry = true;
+        failureMessage = 'Currency settings are unavailable. Reload to try again.';
+        throw new Error();
+      }
+      const response = await fetch('api/bills.php', {
+        credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'},
+      });
+      if (response.status === 401) {
+        billsSessionExpired = true;
+        failureMessage = 'Your session expired. Please log in again.';
+      }
+      if (!response.ok) throw new Error();
+      const rows = await response.json();
+      if (Array.isArray(rows) && rows.some(row => row && typeof row.displayCurrency === 'string' && row.displayCurrency !== Money.currency)) {
+        billsReloadOnRetry = true;
+        failureMessage = 'Your currency settings changed. Reload to try again.';
+        throw new Error();
+      }
+      bills = validateBills(rows);
+    } catch {
+      billsError = failureMessage;
+    } finally {
+      billsLoading = false;
+      render();
+    }
+  }
+
+  function refreshData() {
+    loadTransactions();
+    loadBills();
+  }
+
   function changeMonth(offset) {
     month.setUTCMonth(month.getUTCMonth() + offset);
     render();
@@ -227,16 +339,20 @@ function initializeCalendar() {
     if (reloadOnRetry) window.location.reload();
     else loadTransactions();
   });
+  billRetry.addEventListener('click', () => {
+    if (billsReloadOnRetry) window.location.reload();
+    else loadBills();
+  });
   window.addEventListener('pageshow', event => {
-    if (event.persisted) loadTransactions();
+    if (event.persisted) refreshData();
   });
   window.addEventListener('focus', () => {
-    if (document.visibilityState === 'visible') loadTransactions();
+    if (document.visibilityState === 'visible') refreshData();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') loadTransactions();
+    if (document.visibilityState === 'visible') refreshData();
   });
-  loadTransactions();
+  refreshData();
 }
 
 function initializeNavigation() {

@@ -101,7 +101,18 @@ try {
         <section class="day-details" aria-labelledby="day-details-heading">
           <h2 id="day-details-heading">Day Details</h2>
           <p class="day-details-date" aria-live="polite" aria-atomic="true"><time id="calendar-selected-date"></time></p>
-          <div id="day-details-content"></div>
+          <div id="day-details-content">
+            <div id="calendar-transactions"></div>
+            <section class="calendar-bills-section" aria-labelledby="calendar-bills-heading">
+              <h3 id="calendar-bills-heading">Bills due</h3>
+              <div class="calendar-data-state" id="calendar-bills-state">
+                <p id="calendar-bills-message" role="status">Loading bills&hellip;</p>
+                <button id="calendar-bills-retry" type="button" hidden>Retry</button>
+                <a id="calendar-bills-login" href="frontend/login.php" hidden>Log in</a>
+              </div>
+              <div id="calendar-bills-content"></div>
+            </section>
+          </div>
         </section>
       </div>
     </main>
