@@ -81,8 +81,6 @@ function initializeCalendar() {
 
   function changeMonth(offset) {
     month.setUTCMonth(month.getUTCMonth() + offset);
-    const today = todayISO();
-    selectedDate = today.slice(0, 7) === dateISO(month).slice(0, 7) ? today : dateISO(month);
     render();
   }
 

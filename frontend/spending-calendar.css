@@ -59,7 +59,8 @@
 .calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; }
 .calendar-heading h2, .day-details h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .calendar-navigation { display: flex; gap: 6px; }
-.calendar-navigation button { width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--raised); color: var(--text); font-size: 20px; }
+.calendar-navigation button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--raised); color: var(--text); }
+.calendar-navigation svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .calendar-navigation button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .calendar-navigation button:disabled { opacity: .4; cursor: default; }
 .calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }

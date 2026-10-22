@@ -74,8 +74,8 @@ auth_require_login();
           <div class="calendar-heading">
             <h2 id="calendar-month" aria-live="polite" aria-atomic="true">Calendar</h2>
             <div class="calendar-navigation" role="group" aria-label="Calendar month">
-              <button id="calendar-previous" type="button" aria-label="Previous month" disabled><span aria-hidden="true">&lt;</span></button>
-              <button id="calendar-next" type="button" aria-label="Next month" disabled><span aria-hidden="true">&gt;</span></button>
+              <button id="calendar-previous" type="button" aria-label="Previous month" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+              <button id="calendar-next" type="button" aria-label="Next month" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
             </div>
           </div>
           <div class="calendar-weekdays" aria-hidden="true">
