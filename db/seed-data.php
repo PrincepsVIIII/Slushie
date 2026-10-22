@@ -9,6 +9,7 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
 require_once __DIR__ . '/../backend/accounts.php';
+require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
@@ -151,4 +152,7 @@ function seed_database_pool(PDO $pdo): void
 
     // 8. Loan balance tracking fixtures (test12@slushie.com)
     accounts_seed_test12($pdo);
+
+    // 9. Months covered fixtures (card #272)
+    monthscovered_seed($pdo);
 }
