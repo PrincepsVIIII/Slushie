@@ -6,7 +6,7 @@
  * Same sidebar, tokens and top bar as accounts.php, with Financial Health active.
  * Gated with auth_require_login().
  *
- * DATA: the card loads GET api/monthscovered.php?username=<username>, which returns
+ * DATA: the card loads GET api/months_covered.php?username=<username>, which returns
  * {savings, essential_monthly, months_covered} (backend card #272). months_covered
  * is a number (shown to one decimal) or null when there is no essential spending.
  */
@@ -251,7 +251,7 @@ try {
 
 
   var USERNAME = <?= json_encode($username) ?>;
-  var API = 'api/monthscovered.php?username=' + encodeURIComponent(USERNAME);
+  var API = 'api/months_covered.php?username=' + encodeURIComponent(USERNAME);
   function $(id) { return document.getElementById(id); }
 
   // Months covered shown to one decimal, e.g. 3.2 (never 3.19 or 3.2000).
