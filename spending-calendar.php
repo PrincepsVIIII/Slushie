@@ -96,7 +96,11 @@ try {
             <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
           </div>
           <div class="calendar-days" id="calendar-days" role="group" aria-label="Calendar dates"></div>
-          <div class="calendar-legend"><span class="calendar-today-key" aria-hidden="true"></span>Today<span class="calendar-totals-note">Daily totals include purchases only.</span></div>
+          <div class="calendar-legend">
+            <span class="calendar-legend-item"><span class="calendar-today-key" aria-hidden="true"></span>Today</span>
+            <span class="calendar-legend-item"><span class="calendar-bills-key" aria-hidden="true"></span>Bills due</span>
+            <span class="calendar-totals-note">Daily totals include purchases only.</span>
+          </div>
         </section>
         <section class="day-details" aria-labelledby="day-details-heading">
           <h2 id="day-details-heading">Day Details</h2>
