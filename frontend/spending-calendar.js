@@ -183,7 +183,7 @@ function renderBills(container, bills) {
   if (!bills.length) {
     const message = document.createElement('p');
     message.className = 'calendar-bills-empty';
-    message.textContent = 'None due';
+    message.textContent = 'No bills due.';
     container.append(message);
     return;
   }
@@ -211,7 +211,7 @@ function renderBudgetDetails(container, overages, selectedDate) {
     const message = document.createElement('p');
     message.className = 'calendar-budget-empty';
     message.textContent = overages === null ? 'Budget information is unavailable for this day.'
-      : 'No purchases in an over-budget category on this day.';
+      : 'No budgets exceeded.';
     container.append(message);
     return;
   }
@@ -319,7 +319,7 @@ function initializeCalendar() {
     if (loading || selectedBudget?.loading) {
       budgetDetails.querySelector('.calendar-budget-empty').textContent = 'Loading budget information…';
     } else if (selectedBudget?.limits?.size === 0) {
-      budgetDetails.querySelector('.calendar-budget-empty').textContent = 'No budgets set.';
+      budgetDetails.querySelector('.calendar-budget-empty').textContent = 'No budgets exceeded.';
     }
   }
 
