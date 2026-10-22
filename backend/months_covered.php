@@ -129,3 +129,98 @@ function monthscovered_handle_request(string $method): void
         monthscovered_json(['error' => 'Months covered is temporarily unavailable.'], 500);
     }
 }
+
+/**
+ * Seed the months covered test users (card #272). Transactions are dated relative to
+ * today so the last 3 full months always line up. Each user's accounts and
+ * transactions are cleared and re-created, so re-seeding is safe.
+ */
+function monthscovered_seed(PDO $pdo): void
+{
+    $today = new DateTimeImmutable('today', new DateTimeZone('America/New_York'));
+    $firstOfMonth = $today->modify('first day of this month');
+    // Day 10 of the month that was $n months ago (0 = today).
+    $date = static fn(int $n): string => $n === 0
+        ? $today->format('Y-m-d')
+        : $firstOfMonth->modify("-{$n} months")->format('Y-m-10');
+
+    $users = [
+        'runway75' => [
+            'password' => 'Runway75Budget!',
+            'accounts' => [['Everyday checking', 'bank', '4000.00'], ['High-yield savings', 'bank', '2000.00']],
+            'transactions' => [
+                [1, 'Rent', 'Housing and bills', '1800.00'],
+                [2, 'Rent', 'Housing and bills', '1900.00'],
+                [3, 'Rent', 'Housing and bills', '1925.00'],
+            ],
+        ],
+        'mixdev75' => [
+            'password' => 'Mixdev75Budget!',
+            'accounts' => [['Everyday checking', 'bank', '3000.00'], ['Index fund', 'investment', '50000.00'], ['Travel card', 'creditCard', '1000.00']],
+            'transactions' => [
+                [1, 'Wegmans', 'Groceries', '1000.00'],
+                [2, 'NFTA Metro', 'Transport', '1000.00'],
+                [3, 'Rent', 'Housing and bills', '1000.00'],
+                [1, 'Chipotle', 'Eating out', '500.00'],
+                [2, 'Chipotle', 'Eating out', '500.00'],
+                [3, 'Amazon', 'Other', '500.00'],
+                [1, 'Paycheck', 'Income', '2000.00'],
+                [2, 'Paycheck', 'Income', '2000.00'],
+                [3, 'Paycheck', 'Income', '2000.00'],
+            ],
+        ],
+        'broke75' => [
+            'password' => 'Broke75Budget!',
+            'accounts' => [],
+            'transactions' => [
+                [1, 'Rent', 'Housing and bills', '1000.00'],
+                [2, 'Rent', 'Housing and bills', '1000.00'],
+                [3, 'Rent', 'Housing and bills', '1000.00'],
+            ],
+        ],
+        'nospend75' => [
+            'password' => 'NoSpend75Budget!',
+            'accounts' => [['Everyday checking', 'bank', '5000.00']],
+            'transactions' => [],
+        ],
+        'window75' => [
+            'password' => 'Window75Budget!',
+            'accounts' => [['Everyday checking', 'bank', '3000.00']],
+            'transactions' => [
+                [0, 'Rent', 'Housing and bills', '9000.00'],
+                [1, 'Rent', 'Housing and bills', '1000.00'],
+                [2, 'Rent', 'Housing and bills', '1000.00'],
+                [3, 'Rent', 'Housing and bills', '1000.00'],
+                [4, 'Rent', 'Housing and bills', '9000.00'],
+            ],
+        ],
+    ];
+
+    $find = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $addAccount = $pdo->prepare('INSERT INTO accounts (user_id, name, type, balance) VALUES (?, ?, ?, ?)');
+    $addTransaction = $pdo->prepare(
+        "INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, currency, source) VALUES (?, ?, ?, ?, ?, 'USD', 'manual')"
+    );
+
+    foreach ($users as $username => $fixture) {
+        $hash = password_hash($fixture['password'], PASSWORD_BCRYPT);
+        $find->execute([$username]);
+        $userId = $find->fetchColumn();
+        if ($userId === false) {
+            $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')")->execute([$username, $hash]);
+            $userId = (int) $pdo->lastInsertId();
+        } else {
+            $userId = (int) $userId;
+            $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?")->execute([$hash, $userId]);
+        }
+
+        $pdo->prepare('DELETE FROM accounts WHERE user_id = ?')->execute([$userId]);
+        $pdo->prepare('DELETE FROM transactions WHERE user_id = ?')->execute([$userId]);
+        foreach ($fixture['accounts'] as [$name, $type, $balance]) {
+            $addAccount->execute([$userId, $name, $type, $balance]);
+        }
+        foreach ($fixture['transactions'] as [$monthsAgo, $merchant, $category, $amount]) {
+            $addTransaction->execute([$userId, $date($monthsAgo), $merchant, $category, $amount]);
+        }
+    }
+}
