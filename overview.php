@@ -64,6 +64,7 @@ try {
               AND b.category = t.category
         WHERE   t.user_id = :uid
           AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
+          AND   LOWER(TRIM(t.category)) <> 'income'
           AND   MONTH(t.transaction_date) = MONTH(CURDATE())
           AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
         GROUP BY t.category, b.amount, b.currency
@@ -79,6 +80,7 @@ try {
         $stmt = $pdo->prepare("SELECT {$totalUsd} AS spent, {$totalDisplay} AS displaySpent
             FROM transactions WHERE user_id = ?
             AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')
+            AND LOWER(TRIM(category)) <> 'income'
             AND MONTH(transaction_date) = MONTH(CURDATE()) AND YEAR(transaction_date) = YEAR(CURDATE())");
         $stmt->execute([$userId]);
         $totals = $stmt->fetch();

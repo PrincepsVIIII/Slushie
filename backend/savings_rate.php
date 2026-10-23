@@ -42,7 +42,7 @@ function savings_rate_total(PDO $connection, int $userId, bool $isIncome, DateTi
     $sum = money_sql_sum('amount', 'currency', $currency);
     $filter = $isIncome
         ? "category = 'Income'"
-        : "category <> 'Income' AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')";
+        : "LOWER(TRIM(category)) <> 'income' AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')";
 
     $query = $connection->prepare(
         "SELECT COUNT(*) AS rows_found, {$sum} AS total
