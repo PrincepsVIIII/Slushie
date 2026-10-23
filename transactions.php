@@ -307,6 +307,9 @@ try {
           <h1>Transactions</h1>
           <p>Personal workspace · <?= e($username) ?></p>
         </div>
+        <div class="btns">
+          <button type="button" class="btn primary" data-add-transaction-open>+ Add Transaction</button>
+        </div>
       </div>
 
       <div class="card">
@@ -411,6 +414,20 @@ try {
     <div class="modal-actions">
       <button type="button" class="btn" id="modify-cancel">Cancel</button>
       <button type="submit" class="btn primary">Save changes</button>
+    </div>
+  </form>
+</div>
+
+<!-- ==================== #278: Add Transaction dialog ==================== -->
+<div class="modal" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-title" hidden>
+  <form class="modal-box" id="add-form" method="POST" action="api/transactions.php" data-add-transaction-dialog>
+    <h2 id="add-title">Add Transaction</h2>
+    <p class="modal-sub">Log something you spent or received.</p>
+    <div class="modal-error" role="alert" data-add-error hidden></div>
+<?php require __DIR__ . '/partials/add_transaction_form.php'; ?>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-add-transaction-cancel>Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
     </div>
   </form>
 </div>
@@ -806,6 +823,13 @@ const setMenu = open => {
 };
 menuToggle.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
 backdrop.addEventListener('click', () => setMenu(false));
+
+// #278: after Add Transaction saves, reload the total, the list and Earnings by Source.
+// income_by_source.js loads on import, so a fresh copy of it reloads that card.
+document.addEventListener('transaction-added', () => {
+  load();
+  import('./frontend/income_by_source.js?reload=' + Date.now());
+});
 
 load();
 </script>
