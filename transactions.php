@@ -685,8 +685,7 @@ function render() {
   $('tx-empty').hidden = rows.length > 0;
   $('tx-table').hidden = rows.length === 0;
   $('tx-actions-head').hidden = !editing;
-  // #274: income is not spending
-  $('total-spent').textContent = Money.format(Money.add(rows.filter(row => row.category.trim().toLowerCase() !== 'income').map(row => row.amount).concat('0')));
+  $('total-spent').textContent = Money.format(Money.add(rows.map(row => row.amount).concat('0')));
   $('tx-count').textContent = 'Showing ' + rows.length + ' of ' + rows.length + ' transactions';
 }
 
