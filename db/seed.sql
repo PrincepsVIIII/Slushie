@@ -205,3 +205,30 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
   ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'amazon', 'amazon', NULL, 'Shopping',  42.13, 'imported'),
   ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'nike',   'nike',   NULL, 'Clothing',  50.00, 'imported'),
   ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'apple',  'apple',  NULL, 'Shopping',  50.00, 'imported');
+
+-- ===========================================================================
+-- Card #274 (income by source, backend) story account.
+-- The user story's acceptance tests log in on cattle as worker99@slushie.com
+-- with password 'secretpassword' (bcrypt hash made with PHP password_hash).
+-- Every account above is left exactly as it was. Safe to re-run: this account
+-- is deleted (its transactions go with it, ON DELETE CASCADE) and recreated.
+-- Income uses the 'Income' category and positive amounts, the same as the
+-- rest of Slushie (Add Transaction always saves positive amounts).
+--   Acme Corp         1600.00 + 1600.00 = 3200.00
+--   DoorDash           300.00 +  350.00 =  650.00
+--   Freelance Design   450.00           =  450.00
+--   Wegmans Groceries   85.20 is Groceries, not income
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'worker99@slushie.com';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('worker99@slushie.com', '$2y$12$GHMmCknNVkuuOs/Iepge1eKKvrfih6xUYub8xtUVs84exAd4hiWta', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-01', NULL, NULL, 'Acme Corp',         'Acme Corp',         NULL, 'Income',    1600.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-15', NULL, NULL, 'Acme Corp',         'Acme Corp',         NULL, 'Income',    1600.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-05', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-12', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     350.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-08', NULL, NULL, 'Freelance Design',  'Freelance Design',  NULL, 'Income',     450.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-03', NULL, NULL, 'Wegmans Groceries', 'Wegmans Groceries', NULL, 'Groceries',   85.20, 'imported', 'USD');

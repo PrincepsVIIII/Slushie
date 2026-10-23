@@ -1,0 +1,468 @@
+{
+  "info": {
+    "_postman_id": "c4a1e274-7b3d-4f2a-9e61-274274274274",
+    "name": "Income by source",
+    "description": "Card #274. Run the setup SQL from the card first (incomedev / incomedev2, password Income2026!). This collection deletes incomedev's income rows in f, so run the setup SQL again before re-running it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "a - Login as incomedev",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"login redirects (session established)\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([302, 303]);",
+              "});",
+              "pm.test(\"redirect goes to overview, not login\", function () {",
+              "    var loc = pm.response.headers.get(\"Location\") || \"\";",
+              "    pm.expect(loc).to.include(\"overview.php\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/login.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "incomedev"
+            },
+            {
+              "key": "password",
+              "value": "Income2026!"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "b - Three groups, largest first (tests 1-3)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"JSON, no-store headers\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.eql(\"application/json; charset=utf-8\");",
+              "    pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\");",
+              "});",
+              "var data = pm.response.json();",
+              "pm.test(\"1. three groups in order with totals\", function () {",
+              "    pm.expect(data).to.be.an(\"array\").with.lengthOf(3);",
+              "    pm.expect(data.map(function (g) { return g.source; })).to.eql([\"Acme Corp\", \"DoorDash\", \"Freelance Design\"]);",
+              "    pm.expect(data.map(function (g) { return g.total; })).to.eql([\"3200.00\", \"650.00\", \"450.00\"]);",
+              "});",
+              "pm.test(\"2. Acme Corp and DoorDash payouts, oldest first\", function () {",
+              "    var pick = function (p) { return [p.amount, p.date]; };",
+              "    pm.expect(data[0].payouts.map(pick)).to.eql([[\"1600.00\", \"2026-10-01\"], [\"1600.00\", \"2026-10-15\"]]);",
+              "    pm.expect(data[1].payouts.map(pick)).to.eql([[\"300.00\", \"2026-10-05\"], [\"350.00\", \"2026-10-12\"]]);",
+              "    data.forEach(function (g) { g.payouts.forEach(function (p) { pm.expect(p.id).to.be.a(\"number\"); }); });",
+              "});",
+              "pm.test(\"3. Wegmans Groceries and Secret Employer are nowhere\", function () {",
+              "    var text = pm.response.text();",
+              "    pm.expect(text).to.not.include(\"Wegmans\");",
+              "    pm.expect(text).to.not.include(\"Secret Employer\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/income_by_source.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "income_by_source.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "c - Add Transaction: doordash 150.00 on 2026-10-19",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 201\", function () { pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set(\"newId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/transactions.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"merchant\":\"doordash \",\"amount\":\"150.00\",\"transaction_date\":\"2026-10-19\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Add Transaction always saves category Other (and trims the merchant), so the next request edits the new row to Income. The setup SQL variant with a trailing space (\"doordash \") can be run by hand instead of c and d."
+      },
+      "response": []
+    },
+    {
+      "name": "d - Mark the new row as Income",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"category is Income\", function () { pm.expect(pm.response.json().category).to.eql(\"Income\"); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/transactions.php?id={{newId}}",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{newId}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\":\"Income\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "e - doordash joins DoorDash (test 4)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "var data = pm.response.json();",
+              "var dd = data.filter(function (g) { return g.source.trim().toLowerCase() === \"doordash\"; });",
+              "pm.test(\"4. one DoorDash group, total 800.00, three payouts\", function () {",
+              "    pm.expect(dd).to.have.lengthOf(1);",
+              "    pm.expect(dd[0].source).to.eql(\"DoorDash\");",
+              "    pm.expect(dd[0].total).to.eql(\"800.00\");",
+              "    pm.expect(dd[0].payouts).to.have.lengthOf(3);",
+              "    pm.expect(dd[0].payouts[2].amount).to.eql(\"150.00\");",
+              "    pm.expect(dd[0].payouts[2].date).to.eql(\"2026-10-19\");",
+              "});",
+              "// Remember every income row id so f can delete them all.",
+              "var ids = [];",
+              "data.forEach(function (g) { g.payouts.forEach(function (p) { ids.push(p.id); }); });",
+              "pm.collectionVariables.set(\"deleteIds\", JSON.stringify(ids));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/income_by_source.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "income_by_source.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "f - Delete one income row (repeats until none left)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var ids = JSON.parse(pm.collectionVariables.get(\"deleteIds\") || \"[]\");",
+              "pm.collectionVariables.set(\"deleteId\", ids.length ? ids.shift() : 0);",
+              "pm.collectionVariables.set(\"deleteIds\", JSON.stringify(ids));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 204\", function () { pm.response.to.have.status(204); });",
+              "var left = JSON.parse(pm.collectionVariables.get(\"deleteIds\") || \"[]\");",
+              "if (left.length) { postman.setNextRequest(\"f - Delete one income row (repeats until none left)\"); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/transactions.php?id={{deleteId}}",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{deleteId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "g - No income left (test 5)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"5. empty array\", function () { pm.expect(pm.response.json()).to.eql([]); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/income_by_source.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "income_by_source.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "h - Log out",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"logout redirects\", function () { pm.expect(pm.response.code).to.be.oneOf([302, 303]); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/logout.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "i - Logged out (test 6)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"JSON, no-store headers\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.eql(\"application/json; charset=utf-8\");",
+              "    pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\");",
+              "});",
+              "pm.test(\"6. error is Not logged in.\", function () {",
+              "    pm.expect(pm.response.json()).to.eql({ error: \"Not logged in.\" });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/income_by_source.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "income_by_source.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "j - POST is not allowed (405)",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"status 405\", function () { pm.response.to.have.status(405); });",
+              "pm.test(\"Allow: GET\", function () { pm.expect(pm.response.headers.get(\"Allow\")).to.eql(\"GET\"); });",
+              "pm.test(\"error body\", function () { pm.expect(pm.response.json()).to.eql({ error: \"Method not allowed.\" }); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/income_by_source.php",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "income_by_source.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q"
+    },
+    {
+      "key": "newId",
+      "value": ""
+    },
+    {
+      "key": "deleteIds",
+      "value": "[]"
+    },
+    {
+      "key": "deleteId",
+      "value": ""
+    }
+  ]
+}
