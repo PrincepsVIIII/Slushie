@@ -241,6 +241,7 @@ try {
     .tx-table td.tx-actions{text-align:left;padding-top:8px}
   }
 </style>
+<link rel="stylesheet" href="frontend/income_by_source.css">
 </head>
 <body>
 <div class="shell">
@@ -358,6 +359,19 @@ try {
           </thead>
           <tbody id="tx-body"></tbody>
         </table>
+      </section>
+
+      <!-- ==================== #275: earnings by source ==================== -->
+      <section class="card" aria-labelledby="income-sources-title">
+        <div class="list-head">
+          <div>
+            <h2 id="income-sources-title">Earnings by Source</h2>
+            <p>Your income, grouped by employer or source</p>
+          </div>
+        </div>
+        <div id="income-sources" aria-live="polite">
+          <p class="ibs-msg">Loading income…</p>
+        </div>
       </section>
 
     </div>
@@ -794,5 +808,6 @@ backdrop.addEventListener('click', () => setMenu(false));
 
 load();
 </script>
+<script type="module" src="frontend/income_by_source.js"></script>
 </body>
 </html>
