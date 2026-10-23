@@ -5,6 +5,10 @@ require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/money.php';
 
+// #274: categories Add Transaction accepts (the Modify dialog's list on transactions.php, plus Income)
+const TRANSACTIONS_CATEGORIES = ['Shopping', 'Groceries', 'Eating out', 'Transport', 'Housing and bills', 'Bills',
+                                 'Streaming', 'Subscriptions', 'Entertainment', 'Other', 'Income'];
+
 // Send the user back to the add form with a short code saying what happened
 function transactions_back(string $query): never
 {
@@ -56,10 +60,16 @@ function transactions_handle_create(): void
     $merchant    = trim((string) ($input['merchant'] ?? ''));
     $description = trim((string) ($input['description'] ?? ''));
 
+    // #274: an optional `date` (YYYY-MM-DD) is used instead of transaction_date when sent
+    $hasDate = ($input['date'] ?? null) !== null;
+    if ($hasDate) {
+        $date = is_string($input['date']) ? trim($input['date']) : '';
+    }
+
     // Date must be a real YYYY-MM-DD date
     $parsed = DateTime::createFromFormat('!Y-m-d', $date);
     if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
-        transactions_error('date');
+        transactions_error('date', 400, $hasDate ? 'Please enter a valid date.' : null);
     }
 
     // Merchant is required and must fit the column
@@ -73,6 +83,19 @@ function transactions_handle_create(): void
     }
     $description = $description === '' ? null : $description;
 
+    // #274: optional category, matched case-insensitively and saved with the list's spelling; blank saves 'Other'
+    $rawCategory = $input['category'] ?? '';
+    $rawCategory = is_string($rawCategory) ? trim($rawCategory) : null;
+    $category = $rawCategory === '' ? 'Other' : null;
+    foreach (TRANSACTIONS_CATEGORIES as $choice) {
+        if ($rawCategory !== null && strcasecmp($choice, $rawCategory) === 0) {
+            $category = $choice;
+        }
+    }
+    if ($category === null) {
+        transactions_error('category', 400, 'Please choose a valid category.');
+    }
+
     try {
         $connection = db();
         $currency = money_user_currency($connection, $userId);
@@ -83,9 +106,9 @@ function transactions_handle_create(): void
         // Prepared statement: the ? placeholders keep input as plain data, so O'BRIENS and DROP TABLE text are safe
         $stmt = $connection->prepare(
             "INSERT INTO transactions (user_id, transaction_date, merchant, description, amount, currency, category, source)
-             VALUES (?, ?, ?, ?, ?, ?, 'Other', 'manual')"
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')"
         );
-        $stmt->execute([$userId, $date, $merchant, $description, $money['amount'], $currency]);
+        $stmt->execute([$userId, $date, $merchant, $description, $money['amount'], $currency, $category]);
         if (transactions_wants_json()) {
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');

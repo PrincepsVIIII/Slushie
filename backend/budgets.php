@@ -71,6 +71,7 @@ function budgets_calculate_category(
          WHERE user_id = ?
            AND category = ?
            AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')
+           AND LOWER(TRIM(category)) <> 'income'
            AND transaction_date >= ?
            AND transaction_date < ?"
     );
@@ -87,6 +88,7 @@ function budgets_calculate_category(
          WHERE user_id = ?
            AND category = ?
            AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')
+           AND LOWER(TRIM(category)) <> 'income'
            AND transaction_date < ?
          GROUP BY ym
          ORDER BY ym ASC"
