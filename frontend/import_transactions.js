@@ -1,7 +1,9 @@
 // Import transactions from a bank CSV (KeyBank, Chase) on the Transactions page.
-// Backend: api/transaction_import.php (card #247). GET returns a CSRF token, then
-// POST sends it in X-CSRF-Token with a multipart body: file (the CSV) and bank.
+// Backend (card #247): GET api/csrf.php returns a CSRF token, then POST
+// api/transaction_import.php sends it in X-CSRF-Token with a multipart body: file (the CSV) and bank.
+const CSRF_URL = 'api/csrf.php';
 const IMPORT_URL = 'api/transaction_import.php';
+const MAX_BYTES = 5 * 1024 * 1024; // same 5 MiB limit the backend enforces
 const DEFAULT_ERROR = 'The file could not be imported. Check that it is a CSV from the bank you selected.';
 
 const $ = id => document.getElementById(id);
@@ -41,15 +43,20 @@ $('import-error-okay').addEventListener('click', () => { errorModal.hidden = tru
 
 $('import-finish').addEventListener('click', async () => {
   const file = fileInput.files[0];
-  if (!bankSelect.value || !file) { showInvalid(); return; }
+  // Quick checks only; the backend still validates everything
+  if (!bankSelect.value || !file || file.size === 0 || file.size > MAX_BYTES || !/\.csv$/i.test(file.name)) {
+    showInvalid();
+    return;
+  }
 
   const button = $('import-finish');
   button.disabled = true;
   try {
     // The backend needs a fresh CSRF token for this session before it accepts an upload
-    const tokenResponse = await fetch(IMPORT_URL, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const tokenResponse = await fetch(CSRF_URL, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
     if (!tokenResponse.ok) { showInvalid(); return; }
     const { csrfToken } = await tokenResponse.json();
+    if (typeof csrfToken !== 'string' || !/^[0-9a-f]{64}$/.test(csrfToken)) { showInvalid(); return; }
 
     const body = new FormData();
     body.append('bank', bankSelect.value);
@@ -58,12 +65,14 @@ $('import-finish').addEventListener('click', async () => {
     const response = await fetch(IMPORT_URL, {
       method: 'POST',
       credentials: 'same-origin',
+      cache: 'no-store',
       headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
       body,
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      showInvalid(response.status === 400 ? data.error : '');
+    // Success is an OK status and a numeric "imported" count; anything else is a failed import
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || typeof data.imported !== 'number') {
+      showInvalid(typeof data.error === 'string' && data.error.length <= 200 ? data.error : '');
       return;
     }
     closeImport();
