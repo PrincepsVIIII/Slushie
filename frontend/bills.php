@@ -91,7 +91,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
       <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
-    <div class="who"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></div>
+    <a class="who" href="profile.php" style="color:inherit;text-decoration:none"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></a>
     <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form>
   </div>
 </aside>
@@ -270,5 +270,6 @@ editor.oncancel = event => { event.preventDefault(); closeEditor(); };
 editor.onclick = event => { const bounds = editor.getBoundingClientRect(); if (event.target === editor && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) closeEditor(); };
 window.addEventListener('pageshow',load);
 </script>
+<script type="module" src="avatar.js"></script>
 </body>
 </html>

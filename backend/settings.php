@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/auth/session.php';
+require_once __DIR__ . '/auth/csrf.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/money.php';
 
@@ -23,16 +23,14 @@ if (!in_array($method, ['GET', 'PATCH'], true)) {
     header('Allow: GET, PATCH');
     settings_reply(['error' => 'Method not allowed.'], 405);
 }
-$_SESSION['csrf_settings'] ??= bin2hex(random_bytes(32));
-
 try {
     $connection = db();
     money_user_currency($connection, $userId);
     if ($method === 'GET') {
-        settings_reply(money_context($connection, $userId) + ['csrfToken' => $_SESSION['csrf_settings']]);
+        // Preserve the existing settings frontend contract with the shared token.
+        settings_reply(money_context($connection, $userId) + ['csrfToken' => auth_csrf_token()]);
     }
-    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if (!is_string($token) || !hash_equals($_SESSION['csrf_settings'], $token)) {
+    if (!auth_csrf_valid_request()) {
         settings_reply(['error' => 'Invalid settings CSRF token.'], 403);
     }
     if (!preg_match('~^application/json(?:\s*;|$)~i', trim($_SERVER['CONTENT_TYPE'] ?? ''))) {

@@ -283,13 +283,13 @@ function pct(int $saved, int $target): int
         <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <div class="who">
+      <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
           <?= e($username) ?>
           <small>Personal account</small>
         </div>
-      </div>
+      </a>
       <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
@@ -933,5 +933,6 @@ import * as Money from './frontend/money.js';
   });
 })();
 </script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

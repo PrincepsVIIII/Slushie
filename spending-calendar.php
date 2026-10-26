@@ -63,13 +63,13 @@ try {
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <div class="who">
+      <a class="who" href="frontend/profile.php">
         <span class="av"><?= htmlspecialchars(strtoupper(substr($username, 0, 2)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span>
         <div>
           <?= htmlspecialchars($username, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
           <small>Personal account</small>
         </div>
-      </div>
+      </a>
       <form class="nav logout-form" method="post" action="api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
@@ -146,5 +146,6 @@ try {
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar.js"></script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
