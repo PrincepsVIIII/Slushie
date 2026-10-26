@@ -4,6 +4,7 @@ const API = '../api/profile_picture.php';
 const MAX_BYTES = 2 * 1024 * 1024;
 const GENERIC = 'Something went wrong. Please try again.';
 const box = $('pfp-box'), pencil = $('pfp-pencil'), menu = $('pfp-menu'), option = $('pfp-option'), file = $('pfp-file'), status = $('pfp-status');
+const placeholder = box.querySelector('.pfp-blank');
 let blobUrl = null;
 
 function say(text) { status.textContent = text; }
@@ -20,10 +21,10 @@ function showPicture(blob) {
     blobUrl = URL.createObjectURL(blob);
     const img = document.createElement('img');
     img.src = blobUrl; img.alt = 'Your profile picture';
-    box.append(img); box.removeAttribute('role'); box.removeAttribute('aria-label');
+    box.append(img);
   } else {
     blobUrl = null;
-    box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'No profile picture');
+    box.append(placeholder);
   }
   option.textContent = blob ? 'Change photo' : 'Upload photo';
 }
