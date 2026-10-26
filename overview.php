@@ -641,10 +641,24 @@ async function loadBillReminders() {
   const container = document.getElementById('bill-reminders-list');
   if (!container) return;
   try {
-    const response = await fetch('/api/' + USERNAME + '/bills/reminders', {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' }
-    });
+    let response;
+    try {
+      response = await fetch('api/' + USERNAME + '/bills/reminders', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) {
+        response = await fetch('api/bills.php?view=reminders', {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' }
+        });
+      }
+    } catch {
+      response = await fetch('api/bills.php?view=reminders', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      });
+    }
     if (!response.ok) {
       container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
       return;

@@ -159,23 +159,32 @@ const formatDate = value => date.format(new Date(value + 'T00:00:00Z'));
 const sort = bills => bills.slice().sort((a,b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
 
 async function request(path = '', method = 'GET', data) {
-  let url;
+  let primaryUrl;
+  let fallbackUrl;
+
   if (path.startsWith('/api/') || path.startsWith('../api/')) {
-    url = path;
+    primaryUrl = path.startsWith('/api/') ? '..' + path : path;
+    fallbackUrl = '../api/bills.php';
   } else if (path.startsWith('?id=')) {
     const id = path.slice(4);
-    url = `/api/${USERNAME}/bills/${id}`;
+    primaryUrl = `../api/${USERNAME}/bills/${id}`;
+    fallbackUrl = `../api/bills.php?id=${id}`;
   } else if (path.startsWith('?view=upcoming') || path === '/upcoming') {
-    url = `/api/${USERNAME}/bills/upcoming`;
+    primaryUrl = `../api/${USERNAME}/bills/upcoming`;
+    fallbackUrl = '../api/bills.php?view=upcoming';
   } else if (path === '' || path === '/') {
-    url = `/api/${USERNAME}/bills`;
+    primaryUrl = `../api/${USERNAME}/bills`;
+    fallbackUrl = '../api/bills.php';
   } else if (path.startsWith('/')) {
-    url = `/api/${USERNAME}/bills${path}`;
+    const sub = path.slice(1);
+    primaryUrl = `../api/${USERNAME}/bills/${sub}`;
+    fallbackUrl = `../api/bills.php?id=${sub}`;
   } else {
-    url = `/api/${USERNAME}/bills/${path}`;
+    primaryUrl = `../api/${USERNAME}/bills/${path}`;
+    fallbackUrl = `../api/bills.php?id=${path}`;
   }
 
-  const response = await fetch(url, {
+  const fetchOpts = {
     method,
     credentials: 'same-origin',
     headers: {
@@ -183,7 +192,22 @@ async function request(path = '', method = 'GET', data) {
       ...(data ? { 'Content-Type': 'application/json' } : {})
     },
     body: data ? JSON.stringify(data) : undefined
-  });
+  };
+
+  let response;
+  try {
+    response = await fetch(primaryUrl, fetchOpts);
+    if (!response.ok && fallbackUrl && response.status === 404) {
+      response = await fetch(fallbackUrl, fetchOpts);
+    }
+  } catch (error) {
+    if (fallbackUrl) {
+      response = await fetch(fallbackUrl, fetchOpts);
+    } else {
+      throw error;
+    }
+  }
+
   if (response.status === 204) return null;
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(response.status === 401 ? 'Your session expired. Please log in again.' : result?.error || 'The request failed. Please try again.');

@@ -689,8 +689,20 @@ def test_user_story_3(browser):
 # MAIN TEST HARNESS
 # ==============================================================================
 def main():
+    global BASE_URL
+    target_url = None
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "--url" and len(sys.argv) > 2:
+            target_url = sys.argv[2]
+        elif not sys.argv[1].startswith("-"):
+            target_url = sys.argv[1]
+
+    if target_url:
+        BASE_URL = target_url.rstrip("/")
+
     print("=" * 80)
-    print("STARTING SLUSHIE FRONTEND E2E TEST SUITE FOR BILL REMINDERS NOTIFICATION")
+    print(f"STARTING SLUSHIE FRONTEND E2E TEST SUITE FOR BILL REMINDERS NOTIFICATION")
+    print(f"Target URL: {BASE_URL}")
     print("=" * 80)
 
     db_proc = None
@@ -698,7 +710,10 @@ def main():
     results = {}
 
     try:
-        db_proc, php_proc = setup_environment()
+        if not target_url:
+            db_proc, php_proc = setup_environment()
+        else:
+            print(f"--- Running tests against live server: {BASE_URL} ---")
 
         with sync_playwright() as p:
             browser = p.chromium.launch(
@@ -788,7 +803,8 @@ def main():
             browser.close()
 
     finally:
-        teardown_environment(db_proc, php_proc)
+        if not target_url:
+            teardown_environment(db_proc, php_proc)
 
     print("\n" + "=" * 80)
     print("FINAL TEST EXECUTION SUMMARY:")
