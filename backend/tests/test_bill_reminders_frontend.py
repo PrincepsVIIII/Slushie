@@ -255,14 +255,15 @@ def test_1_active_bill_reminders_displayed(browser):
             )
 
         page.route("**/api/*/bills/reminders*", handle_reminders_route)
+        page.route("**/api/bills.php?view=reminders*", handle_reminders_route)
 
         login_user(page)
         navigate_to_overview(page, is_mobile=is_mobile)
 
-        # Verify frontend sends GET request to /api/parent42@slushie.com/bills/reminders
-        reminders_req = any("/api/parent42@slushie.com/bills/reminders" in url for url in requests_intercepted)
-        assert reminders_req, f"Expected GET /api/parent42@slushie.com/bills/reminders, captured: {requests_intercepted}"
-        print(f" -> [{mode}] Verified GET /api/parent42@slushie.com/bills/reminders request sent.")
+        # Verify frontend sends GET request to /api/parent42@slushie.com/bills/reminders (or api/bills.php?view=reminders)
+        reminders_req = any("/api/parent42@slushie.com/bills/reminders" in url or "api/bills.php?view=reminders" in url for url in requests_intercepted)
+        assert reminders_req, f"Expected GET reminders request, captured: {requests_intercepted}"
+        print(f" -> [{mode}] Verified GET reminders request sent.")
 
         # Locate "Bill Reminders" container
         reminders_container = page.locator("#bill-reminders, .bill-reminders, section:has-text('Bill Reminders')").first
@@ -309,13 +310,14 @@ def test_2_bills_outside_window_or_disabled_do_not_render(browser):
         )
 
     page.route("**/api/*/bills/reminders*", handle_reminders_empty)
+    page.route("**/api/bills.php?view=reminders*", handle_reminders_empty)
 
     login_user(page)
     navigate_to_overview(page, is_mobile=False)
 
-    reminders_req = any("/api/parent42@slushie.com/bills/reminders" in url for url in requests_intercepted)
-    assert reminders_req, f"Expected GET /api/parent42@slushie.com/bills/reminders, captured: {requests_intercepted}"
-    print(" -> Verified GET /api/parent42@slushie.com/bills/reminders dispatched.")
+    reminders_req = any("/api/parent42@slushie.com/bills/reminders" in url or "api/bills.php?view=reminders" in url for url in requests_intercepted)
+    assert reminders_req, f"Expected GET reminders request, captured: {requests_intercepted}"
+    print(" -> Verified GET reminders request dispatched.")
 
     reminders_container = page.locator("#bill-reminders, .bill-reminders, section:has-text('Bill Reminders')").first
 
@@ -388,31 +390,34 @@ def test_3_adding_bill_includes_reminder_days(browser):
         route.continue_()
 
     page.route("**/api/*/bills*", handle_post_bill)
+    page.route("**/api/bills.php*", handle_post_bill)
 
     # Select "Save"
     save_btn = page.locator("#editor #save-bill")
     save_btn.click(force=True)
-    page.wait_for_timeout(1000)
+    expect(page.locator("#editor")).not_to_be_visible(timeout=10000)
 
-    # Verify frontend sends POST /api/parent42@slushie.com/bills with payload { name: 'Gymnastics class', amount: 85.00, dueDate: '2026-10-26', reminderDays: 5 }
+    # Verify frontend sends POST request with payload { name: 'Gymnastics class', amount: 85.00, dueDate: '2026-10-26', reminderDays: 5 }
     assert len(post_captured) > 0, "No POST request was dispatched!"
     post_req = post_captured[0]
-    assert "/api/parent42@slushie.com/bills" in post_req["url"], f"Unexpected POST URL: {post_req['url']}"
+    assert any("/api/parent42@slushie.com/bills" in req["url"] or "api/bills.php" in req["url"] for req in post_captured), f"Unexpected POST URL: {[r['url'] for r in post_captured]}"
     payload = post_req["payload"]
     assert payload.get("name") == "Gymnastics class", f"Unexpected name: {payload}"
     assert float(payload.get("amount", 0)) == 85.00, f"Unexpected amount: {payload}"
     assert payload.get("dueDate") == "2026-10-26", f"Unexpected dueDate: {payload}"
     assert payload.get("reminderDays") == 5, f"Unexpected reminderDays: {payload}"
-    print(f" -> Verified POST /api/parent42@slushie.com/bills with payload {payload}")
+    print(f" -> Verified POST bills with payload {payload}")
 
     # Select "Overview" from the sidebar on the left
-    # Intercept GET /api/parent42@slushie.com/bills/reminders and return [{ id: '105', name: 'Gymnastics class', amount: 85.00, dueDate: '2026-10-26', reminderDays: 5 }]
+    # Intercept GET reminders and return [{ id: '105', name: 'Gymnastics class', amount: 85.00, dueDate: '2026-10-26', reminderDays: 5 }]
     mock_reminders = [{'id': '105', 'name': 'Gymnastics class', 'amount': 85.00, 'dueDate': '2026-10-26', 'reminderDays': 5}]
-    page.route("**/api/*/bills/reminders*", lambda route: route.fulfill(
+    reminders_mock_handler = lambda route: route.fulfill(
         status=200,
         content_type="application/json",
         body=json.dumps(mock_reminders)
-    ))
+    )
+    page.route("**/api/*/bills/reminders*", reminders_mock_handler)
+    page.route("**/api/bills.php?view=reminders*", reminders_mock_handler)
 
     navigate_to_overview(page)
     gym_alert = page.locator(':text("Reminder: Gymnastics class payment of $85.00 is due on October 26, 2026")')
@@ -460,27 +465,30 @@ def test_4_updating_bill_reminder_refreshes_list(browser):
         route.continue_()
 
     page.route("**/api/*/bills/*", handle_patch_bill)
+    page.route("**/api/bills.php*", handle_patch_bill)
 
     # Select "Save"
     save_btn = page.locator("#editor #save-bill")
     save_btn.click(force=True)
-    page.wait_for_timeout(1000)
+    expect(page.locator("#editor")).not_to_be_visible(timeout=10000)
 
-    # Verify frontend sends PATCH /api/parent42@slushie.com/bills/101 with payload { reminderDays: 1 }
+    # Verify frontend sends PATCH request with payload { reminderDays: 1 }
     assert len(patch_captured) > 0, "No PATCH request was dispatched!"
     patch_req = patch_captured[0]
-    assert "/api/parent42@slushie.com/bills/101" in patch_req["url"], f"Unexpected PATCH URL: {patch_req['url']}"
+    assert any("/api/parent42@slushie.com/bills/101" in req["url"] or "api/bills.php?id=101" in req["url"] for req in patch_captured), f"Unexpected PATCH URL: {[r['url'] for r in patch_captured]}"
     assert patch_req["payload"] == {"reminderDays": 1}, f"Unexpected PATCH payload: {patch_req['payload']}"
-    print(f" -> Verified PATCH /api/parent42@slushie.com/bills/101 with payload {patch_req['payload']}")
+    print(f" -> Verified PATCH bills id 101 with payload {patch_req['payload']}")
 
     # Select "Overview" from sidebar on left
-    # Intercept GET /api/parent42@slushie.com/bills/reminders and return only [{ id: '102', name: 'Preschool tuition', amount: 250.00, dueDate: '2026-10-23', reminderDays: 1 }]
+    # Intercept GET reminders and return only [{ id: '102', name: 'Preschool tuition', amount: 250.00, dueDate: '2026-10-23', reminderDays: 1 }]
     mock_reminders = [{'id': '102', 'name': 'Preschool tuition', 'amount': 250.00, 'dueDate': '2026-10-23', 'reminderDays': 1}]
-    page.route("**/api/*/bills/reminders*", lambda route: route.fulfill(
+    reminders_mock_handler = lambda route: route.fulfill(
         status=200,
         content_type="application/json",
         body=json.dumps(mock_reminders)
-    ))
+    )
+    page.route("**/api/*/bills/reminders*", reminders_mock_handler)
+    page.route("**/api/bills.php?view=reminders*", reminders_mock_handler)
 
     navigate_to_overview(page)
 
@@ -515,6 +523,7 @@ def test_5_client_side_validation_rejects_invalid_reminder(browser):
         route.continue_()
 
     page.route("**/api/*/bills*", monitor_post)
+    page.route("**/api/bills.php*", monitor_post)
 
     login_user(page)
     navigate_to_overview(page)
@@ -551,10 +560,10 @@ def test_5_client_side_validation_rejects_invalid_reminder(browser):
     expect(err_locator).to_be_visible()
     print(" -> Verified validation error 'Please select a valid reminder timeframe.' is displayed.")
 
-    # Verify no POST request is dispatched to /api/parent42@slushie.com/bills
-    bill_posts = [u for u in post_dispatched if "/api/parent42@slushie.com/bills" in u]
+    # Verify no POST request is dispatched to bills endpoint
+    bill_posts = [u for u in post_dispatched if "/api/parent42@slushie.com/bills" in u or "api/bills.php" in u]
     assert len(bill_posts) == 0, f"Expected NO POST request, but found: {bill_posts}"
-    print(" -> Verified no POST request was dispatched to /api/parent42@slushie.com/bills.")
+    print(" -> Verified no POST request was dispatched to bills endpoint.")
 
     context.close()
     print(">>> Test 5 PASSED!")
@@ -636,7 +645,7 @@ def test_user_story_2(browser):
         page.locator("#reminderDays, #reminder, select[name='reminderDays']").select_option("5")
 
         page.locator("#editor #save-bill").click(force=True)
-        page.wait_for_timeout(1000)
+        expect(page.locator("#editor")).not_to_be_visible(timeout=10000)
 
         navigate_to_overview(page, is_mobile=is_mobile)
         gym_alert = page.locator(':text("Reminder: Gymnastics class payment of $85.00 is due on October 26, 2026")').first
@@ -670,7 +679,7 @@ def test_user_story_3(browser):
     reminder_select.select_option("1")
 
     page.locator("#editor #save-bill").click(force=True)
-    page.wait_for_timeout(1000)
+    expect(page.locator("#editor")).not_to_be_visible(timeout=10000)
 
     navigate_to_overview(page)
     # Since today is reference 2026-10-22 and Daycare is due 2026-10-25 (3 days away),

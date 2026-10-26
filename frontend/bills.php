@@ -197,7 +197,7 @@ async function request(path = '', method = 'GET', data) {
   let response;
   try {
     response = await fetch(primaryUrl, fetchOpts);
-    if (!response.ok && fallbackUrl && response.status === 404) {
+    if (!response.ok && fallbackUrl) {
       response = await fetch(fallbackUrl, fetchOpts);
     }
   } catch (error) {
