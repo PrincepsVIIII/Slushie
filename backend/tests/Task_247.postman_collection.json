@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task 247",
-    "description": "KeyBank CSV import API checks. Run all 16 requests in order with the cookie jar enabled. The setup logs out any prior session; login uses the existing trnscur1 account with transactions_password (default: tester). Use USD display currency for this account. Set base_url to the app URL with no /api and no trailing slash. After login, request 02a fetches a fresh session-bound token from GET /api/transaction_import.php; every authenticated import sends it in X-CSRF-Token. The anonymous import deliberately has no token and must return 401. Place KB_TestValid3.csv, KB_TestInvalid.csv and TestEmpty.csv in Postman's working directory. The valid fixture contains amazon -42.13 on 09/20/2026, nike -50.00 on 09/21/2026 and apple -25.75 on 09/22/2026 in native Date,Amount,Description,Ref.# format. Each run appends three transactions and compares counts before/after; rejected imports must leave the count unchanged. Login/logout already disable redirect following.",
+    "description": "KeyBank CSV import API checks. Run all 16 requests in order with the cookie jar enabled. The setup logs out any prior session; login uses the existing trnscur1 account with transactions_password (default: tester). Use USD display currency for this account. Set base_url to the app URL with no /api and no trailing slash. After login, request 02a fetches a fresh session-bound token from GET /api/csrf.php; every authenticated import sends it in X-CSRF-Token. The anonymous import deliberately has no token and must return 401. Place KB_TestValid3.csv, KB_TestInvalid.csv and TestEmpty.csv in Postman's working directory. The valid fixture contains amazon -42.13 on 09/20/2026, nike -50.00 on 09/21/2026 and apple -25.75 on 09/22/2026 in native Date,Amount,Description,Ref.# format. Each run appends three transactions and compares counts before/after; rejected imports must leave the count unchanged. Login/logout already disable redirect following.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -14,7 +14,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
-              "['task247_import_csrf_token', 'tx_before', 'tx_before_ids', 'tx_after'].forEach(key => pm.collectionVariables.unset(key));",
+              "['task247_csrf_token', 'tx_before', 'tx_before_ids', 'tx_after'].forEach(key => pm.collectionVariables.unset(key));",
               "if (pm.response.code !== 303) pm.execution.setNextRequest(null);"
             ]
           }
@@ -120,7 +120,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.collectionVariables.unset('task247_import_csrf_token');"
+              "pm.collectionVariables.unset('task247_csrf_token');"
             ]
           }
         },
@@ -169,7 +169,7 @@
       }
     },
     {
-      "name": "02a - Fetch the import CSRF token after login",
+      "name": "02a - Fetch the shared CSRF token after login",
       "event": [
         {
           "listen": "test",
@@ -181,9 +181,9 @@
               "const valid = pm.response.code === 200 && typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);",
               "pm.test('Session-bound CSRF token returned', () => pm.expect(valid).to.be.true);",
               "if (valid) {",
-              "  pm.collectionVariables.set('task247_import_csrf_token', token);",
+              "  pm.collectionVariables.set('task247_csrf_token', token);",
               "} else {",
-              "  pm.collectionVariables.unset('task247_import_csrf_token');",
+              "  pm.collectionVariables.unset('task247_csrf_token');",
               "  pm.execution.setNextRequest(null);",
               "}"
             ]
@@ -194,13 +194,13 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/transaction_import.php",
+          "raw": "{{base_url}}/api/csrf.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
-            "transaction_import.php"
+            "csrf.php"
           ]
         }
       },
@@ -263,7 +263,7 @@
         "header": [
           {
             "key": "X-CSRF-Token",
-            "value": "{{task247_import_csrf_token}}"
+            "value": "{{task247_csrf_token}}"
           }
         ],
         "url": {
@@ -356,7 +356,7 @@
         "header": [
           {
             "key": "X-CSRF-Token",
-            "value": "{{task247_import_csrf_token}}"
+            "value": "{{task247_csrf_token}}"
           }
         ],
         "url": {
@@ -406,7 +406,7 @@
         "header": [
           {
             "key": "X-CSRF-Token",
-            "value": "{{task247_import_csrf_token}}"
+            "value": "{{task247_csrf_token}}"
           }
         ],
         "url": {
@@ -456,7 +456,7 @@
         "header": [
           {
             "key": "X-CSRF-Token",
-            "value": "{{task247_import_csrf_token}}"
+            "value": "{{task247_csrf_token}}"
           }
         ],
         "url": {
@@ -506,7 +506,7 @@
         "header": [
           {
             "key": "X-CSRF-Token",
-            "value": "{{task247_import_csrf_token}}"
+            "value": "{{task247_csrf_token}}"
           }
         ],
         "url": {
@@ -551,7 +551,7 @@
         "header": [
           {
             "key": "X-CSRF-Token",
-            "value": "{{task247_import_csrf_token}}"
+            "value": "{{task247_csrf_token}}"
           }
         ],
         "url": {
@@ -622,7 +622,7 @@
             "exec": [
               "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
               "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));",
-              "pm.collectionVariables.unset('task247_import_csrf_token');"
+              "pm.collectionVariables.unset('task247_csrf_token');"
             ]
           }
         }
@@ -694,7 +694,7 @@
       "value": ""
     },
     {
-      "key": "task247_import_csrf_token",
+      "key": "task247_csrf_token",
       "value": "",
       "type": "string"
     },

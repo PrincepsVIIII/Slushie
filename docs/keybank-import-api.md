@@ -8,10 +8,10 @@ or account/balance linking is included.
 ## Request flow
 
 1. Sign in through `POST /api/login.php` and retain the `PHPSESSID` cookie.
-2. Send `GET /api/transaction_import.php` with that cookie. The response is
-   `200 {"csrfToken":"<64 hex characters>"}`. The token is scoped to this session
-   and import endpoint; login/logout invalidates it. Fetching a token does not
-   connect to the database.
+2. Send `GET /api/csrf.php` with that cookie. The response is
+   `200 {"csrfToken":"<64 hex characters>"}`. The token is shared by imports and
+   Settings within this session; login/logout invalidates it. Fetching a token
+   does not connect to the database.
 3. Send `POST /api/transaction_import.php` with the same cookie, the token in
    `X-CSRF-Token`, and a `multipart/form-data` body containing one file part named
    `file`. The optional text field `bank` must be `keybank`; omission defaults to
@@ -19,6 +19,17 @@ or account/balance linking is included.
 4. A successful upload returns `201 {"imported":N}`. Read the results through
    `GET /api/transactions.php`. Every successful upload appends again, including
    repeated files and duplicate rows. There is no deduplication or replacement.
+
+The import endpoint is now POST-only: `GET /api/transaction_import.php` returns
+`405` with `Allow: POST`. Update existing clients to fetch their token from
+`/api/csrf.php`. The shared endpoint accepts GET only and requires authentication;
+anonymous token requests receive `401` and cross-site Fetch Metadata requests
+receive `403`. Token responses use `Cache-Control: no-store` and `nosniff`.
+
+Shared token issuance and validation live in `backend/auth/csrf.php`. Settings
+continues returning `csrfToken` in its GET response for its existing frontend,
+using the same session token. Its PATCH handler accepts the token fetched from
+`/api/csrf.php`. Other write endpoints are not changed by this extraction.
 
 The original eight manual test scenarios need native KeyBank fixtures and the
 token-fetch/header step above. Ordinary purchases now expect `category: "Other"`
@@ -40,7 +51,7 @@ because native exports do not supply categories. Renaming a valid file to
 | 400 | `{"error":"File must have a .csv extension."}` |
 | 401 | `{"error":"Authentication required."}` |
 | 403 | `{"error":"Invalid CSRF token."}` for missing/wrong tokens or cross-site Fetch Metadata |
-| 405 | `{"error":"Method not allowed."}`, with `Allow: GET, POST` |
+| 405 | `{"error":"Method not allowed."}`, with `Allow: POST` |
 | 413 | `{"error":"Import limit exceeded."}` |
 | 415 | `{"error":"Content-Type must be multipart/form-data."}` |
 | 503 | `{"error":"Import temporarily unavailable."}` |
@@ -91,18 +102,25 @@ read only from PHP's verified temporary upload and are not retained or executed.
 Use `display_errors=Off` and `log_errors=On` in production so PHP-level upload
 diagnostics are logged rather than included in the API response.
 
-Existing databases need no migration. Deploy the new API/handler alongside the
-KeyBank parser and the updated transaction backend. Do not rerun the schema's
-category backfill to enable imports; it would overwrite existing categories.
+Existing databases need no migration. Deploy `api/csrf.php`, the shared auth CSRF
+helper, and the updated import/Settings handlers together. Refresh client tokens
+through the shared endpoint after deployment; old resource-specific tokens are
+not accepted. Do not rerun the schema's category backfill to enable imports; it
+would overwrite existing categories.
 
 ## Automated verification
 
-Run `python3 backend/tests/test_transaction_import.py`. It requires PHP with
-`pdo_mysql` and `mbstring`, Python 3.9+, and a local MySQL/MariaDB installation.
-It initializes an isolated database, runs PHP from a temporary application copy,
-and stops/removes its own processes/data afterwards. It does not use the shared
-reset/seed login paths or change the repository's `config.php`.
+Run `python3 backend/tests/test_csrf.py`. It requires PHP with `mbstring` and
+Python 3, uses a temporary app copy and isolated PHP sessions, and verifies token
+issuance, method restrictions, session binding, logout, and rejected imports.
+It needs permission to bind a loopback port; no database or configuration changes
+are needed.
 
-Set `KEYBANK_TEST_MYSQLD` and optionally `KEYBANK_TEST_MYSQL` to choose database
-binaries. By default it uses MariaDB from PATH, macOS XAMPP if installed, or MySQL
-from PATH. The tests need permission to bind loopback ports.
+For end-to-end CSV checks, import
+[Task_247.postman_collection.json](../backend/tests/Task_247.postman_collection.json),
+set `base_url`, and run the collection in order with cookies enabled. It fetches
+the shared token after login. The collection uses the existing `trnscur1` account
+(`transactions_password` defaults to `tester`) in USD and expects
+`KB_TestValid3.csv`, `KB_TestInvalid.csv`, and `TestEmpty.csv` in Postman's working
+directory. It adds three transactions per run and verifies that rejected imports
+do not change the transaction count.

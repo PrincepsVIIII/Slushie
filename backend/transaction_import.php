@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/auth/session.php';
+require_once __DIR__ . '/auth/csrf.php';
 require_once __DIR__ . '/import/keybank.php';
 
 const TRANSACTION_IMPORT_MAX_REQUEST_BYTES = 6 * 1024 * 1024;
@@ -120,32 +120,21 @@ function transaction_import_insert(PDO $connection, int $userId, array $rows): i
 
 function transaction_import_handle_request(string $method): never
 {
-    if (!in_array($method, ['GET', 'POST'], true)) {
-        header('Allow: GET, POST');
+    if ($method !== 'POST') {
+        header('Allow: POST');
         transaction_import_json(['error' => 'Method not allowed.'], 405);
     }
     $userId = auth_user_id();
     if ($userId === null) {
         transaction_import_json(['error' => 'Authentication required.'], 401);
     }
-    // Tokens remain mandatory when Fetch Metadata is absent (including Postman).
-    if (($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'cross-site') {
-        transaction_import_json(['error' => 'Invalid CSRF token.'], 403);
-    }
-
     try {
-        if ($method === 'GET') {
-            $_SESSION['csrf_transaction_import'] ??= bin2hex(random_bytes(32));
-            transaction_import_json(['csrfToken' => $_SESSION['csrf_transaction_import']]);
-        }
-        $expected = $_SESSION['csrf_transaction_import'] ?? null;
-        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
-        if (!is_string($expected) || !is_string($token) || !hash_equals($expected, $token)) {
+        if (!auth_csrf_valid_request()) {
             transaction_import_json(['error' => 'Invalid CSRF token.'], 403);
         }
 
         $rows = transaction_import_uploaded_rows();
-        // Token issuance and rejected uploads never need a database connection.
+        // Rejected uploads never need a database connection.
         if (!is_file(__DIR__ . '/../config.php')) {
             throw new RuntimeException('Database configuration unavailable.');
         }
