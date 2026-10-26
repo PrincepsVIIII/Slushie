@@ -155,4 +155,42 @@ function seed_database_pool(PDO $pdo): void
 
     // 9. Months covered fixtures (card #272)
     monthscovered_seed($pdo);
+
+    // 10. Bill reminders test fixtures (parent42@slushie.com)
+    require_once __DIR__ . '/../backend/bills.php';
+    bills_ensure_table($pdo);
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['parent42@slushie.com']);
+    $parentId = $stmt->fetchColumn();
+
+    $parentHash = password_hash('secretpassword', PASSWORD_BCRYPT);
+    if (!$parentId) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['parent42@slushie.com', $parentHash]);
+        $parentId = (int) $pdo->lastInsertId();
+    } else {
+        $parentId = (int) $parentId;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$parentHash, $parentId]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM bills WHERE user_id = ?');
+    $stmt->execute([$parentId]);
+    $stmt = $pdo->prepare('DELETE FROM bills WHERE id IN (101, 102, 103, 104)');
+    $stmt->execute();
+
+    $parentBills = [
+        [101, 'Daycare', '450.00', '2026-10-25', 3],
+        [102, 'Preschool tuition', '250.00', '2026-10-23', 1],
+        [103, 'Auto insurance', '120.00', '2026-11-15', 3],
+        [104, 'Internet', '60.00', '2026-10-23', 0],
+    ];
+    $stmt = $pdo->prepare(
+        'INSERT INTO bills (id, user_id, name, amount, due_date, recurrence, custom_interval_days, currency, reminder_days) ' .
+        "VALUES (?, ?, ?, ?, ?, 'none', NULL, 'USD', ?)"
+    );
+    foreach ($parentBills as [$bId, $bName, $bAmt, $bDueDate, $bRemDays]) {
+        $stmt->execute([$bId, $parentId, $bName, $bAmt, $bDueDate, $bRemDays]);
+    }
 }
