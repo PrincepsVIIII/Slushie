@@ -91,7 +91,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
       <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
-    <div class="who"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></div>
+    <a class="who" href="profile.php" style="color:inherit;text-decoration:none"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></a>
     <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form>
   </div>
 </aside>
