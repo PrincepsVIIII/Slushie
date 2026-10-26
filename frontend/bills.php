@@ -270,5 +270,6 @@ editor.oncancel = event => { event.preventDefault(); closeEditor(); };
 editor.onclick = event => { const bounds = editor.getBoundingClientRect(); if (event.target === editor && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) closeEditor(); };
 window.addEventListener('pageshow',load);
 </script>
+<script type="module" src="avatar.js"></script>
 </body>
 </html>

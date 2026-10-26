@@ -319,5 +319,6 @@ async function loadTrends() {
 }
 loadTrends();
 </script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

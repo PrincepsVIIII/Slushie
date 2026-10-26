@@ -856,5 +856,6 @@ try {
 </script>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/income.js"></script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

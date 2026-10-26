@@ -179,5 +179,6 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 <?php require __DIR__ . '/../partials/money.php'; ?>
 <script type="module" src="settings.js"></script>
 <script type="module" src="change_password.js"></script>
+<script type="module" src="avatar.js"></script>
 </body>
 </html>

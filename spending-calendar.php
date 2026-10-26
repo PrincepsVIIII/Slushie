@@ -146,5 +146,6 @@ try {
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar.js"></script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
