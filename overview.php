@@ -253,6 +253,16 @@ $monthLbl = strtoupper(date('F Y'));
   #bills-retry{margin:0 19px 17px;min-height:44px}
   #bills-retry[hidden]{display:none}
   .bills-widget a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .bill-reminders{margin-bottom:24px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;box-sizing:border-box;width:100%;max-width:100%}
+  .bill-reminders-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .bill-reminders-header h2{font-size:16px;font-weight:600;margin:0;color:var(--text)}
+  .bill-reminders-list{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:100%}
+  .bill-reminder-alert{display:flex;align-items:center;padding:12px 16px;border-radius:8px;background:rgba(255,137,104,0.12);border:1px solid rgba(255,137,104,0.35);color:var(--text);font-size:14px;line-height:1.5;box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+  .bill-reminders-empty{color:var(--muted);font-size:14px;margin:0;padding:4px 0}
+  @media(max-width:760px){
+    .bill-reminders{padding:14px 16px;margin-bottom:20px}
+    .bill-reminder-alert{padding:10px 12px;font-size:13px}
+  }
   .topbar{gap:12px}.topbar .page-name{margin-right:auto}
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
@@ -333,6 +343,16 @@ $monthLbl = strtoupper(date('F Y'));
       <?php if ($error): ?>
         <div class="err"><?= e($error) ?></div>
       <?php endif; ?>
+
+      <!-- ---------------- BILL REMINDERS ---------------- -->
+      <section class="card bill-reminders" id="bill-reminders" aria-label="Bill Reminders" data-owner="bill-reminders">
+        <div class="bill-reminders-header">
+          <h2>Bill Reminders</h2>
+        </div>
+        <div class="bill-reminders-list" id="bill-reminders-list" role="region" aria-label="Active Reminders" aria-live="polite">
+          <p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>
+        </div>
+      </section>
 
       <!-- ---------------- STAT TILES ---------------- -->
       <div class="tiles">
@@ -598,6 +618,74 @@ async function loadUpcomingBills() {
 }
 document.getElementById('bills-retry').addEventListener('click', loadUpcomingBills);
 window.addEventListener('pageshow', loadUpcomingBills);
+
+const reminderDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
+function formatReminderDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00Z');
+  return reminderDateFormatter.format(d);
+}
+
+function formatReminderAmount(amt) {
+  const n = parseFloat(amt);
+  if (isNaN(n)) return '0.00';
+  return n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+async function loadBillReminders() {
+  const container = document.getElementById('bill-reminders-list');
+  if (!container) return;
+  try {
+    let response;
+    try {
+      response = await fetch('api/' + USERNAME + '/bills/reminders', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) {
+        response = await fetch('api/bills.php?view=reminders', {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' }
+        });
+      }
+    } catch {
+      response = await fetch('api/bills.php?view=reminders', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      });
+    }
+    if (!response.ok) {
+      container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
+      return;
+    }
+    const reminders = await response.json();
+    if (!Array.isArray(reminders) || reminders.length === 0) {
+      container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
+      return;
+    }
+    container.replaceChildren();
+    for (const reminder of reminders) {
+      const alertItem = document.createElement('div');
+      alertItem.className = 'bill-reminder-alert';
+      alertItem.setAttribute('role', 'alert');
+      alertItem.textContent = `Reminder: ${reminder.name} payment of $${formatReminderAmount(reminder.amount)} is due on ${formatReminderDate(reminder.dueDate)}`;
+      container.append(alertItem);
+    }
+  } catch (err) {
+    container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
+  }
+}
+loadBillReminders();
+window.addEventListener('pageshow', loadBillReminders);
 </script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
