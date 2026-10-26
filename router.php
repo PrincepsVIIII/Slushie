@@ -25,12 +25,14 @@ if (preg_match('#^/api/([^/]+)/(?:networth|accounts)(?:/([^/]+))?/?$#', $uri)) {
     return true;
 }
 
-// Route /api/{username}/bills and /api/{username}/bills/{upcoming|id}
+// Route /api/{username}/bills and /api/{username}/bills/{upcoming|reminders|id}
 if (preg_match('#^/api/([^/]+)/bills(?:/([^/]+))?/?$#', $uri, $matches)) {
     $_GET['username'] = $matches[1];
     if (isset($matches[2]) && $matches[2] !== '') {
         if ($matches[2] === 'upcoming') {
             $_GET['view'] = 'upcoming';
+        } elseif ($matches[2] === 'reminders') {
+            $_GET['view'] = 'reminders';
         } else {
             $_GET['id'] = $matches[2];
         }

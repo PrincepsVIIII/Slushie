@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS bills (
     due_date             DATE           NOT NULL,
     recurrence           VARCHAR(16)    NOT NULL DEFAULT 'none',
     custom_interval_days INT            NULL,
+    reminder_days        INT            NOT NULL DEFAULT 0,
     KEY idx_bills_user_due (user_id, due_date, id),
     CONSTRAINT fk_bills_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
