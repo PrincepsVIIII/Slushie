@@ -232,3 +232,24 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
   ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-12', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     350.00, 'imported', 'USD'),
   ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-08', NULL, NULL, 'Freelance Design',  'Freelance Design',  NULL, 'Income',     450.00, 'imported', 'USD'),
   ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-03', NULL, NULL, 'Wegmans Groceries', 'Wegmans Groceries', NULL, 'Groceries',   85.20, 'imported', 'USD');
+
+-- ===========================================================================
+-- Card #196 (KeyBank CSV import, frontend) test accounts.
+-- trnscur1 is the aptitude (dev) login and trnscur1U is the cattle login used in
+-- the written tests. Both have the password 'tester' and the same two starting
+-- transactions, so the import tests start from the same list.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('trnscur1', 'trnscur1U');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('trnscur1',  '$2y$10$vBVXy7TNzKcB7pWrAzwkB.sxdi7olYSPl324EywiC2HWSQW0PR7eC', 'USD'),
+  ('trnscur1U', '$2y$10$vBVXy7TNzKcB7pWrAzwkB.sxdi7olYSPl324EywiC2HWSQW0PR7eC', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD');

@@ -308,6 +308,7 @@ try {
           <p>Personal workspace · <?= e($username) ?></p>
         </div>
         <div class="btns">
+          <button type="button" class="btn" id="btn-import">Import</button>
           <button type="button" class="btn primary" data-add-transaction-open>+ Add Transaction</button>
         </div>
       </div>
@@ -430,6 +431,44 @@ try {
       <button type="submit" class="btn primary">Save</button>
     </div>
   </form>
+</div>
+
+<!-- ==================== Import transactions from a bank CSV ==================== -->
+<div class="modal" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title" hidden>
+  <div class="modal-box">
+    <h2 id="import-title">Import Transactions</h2>
+    <p class="modal-sub">Choose your bank, then upload your transaction history as a CSV file.</p>
+    <div class="field-group">
+      <label for="import-bank">Bank</label>
+      <select id="import-bank">
+        <option value="" disabled selected>Select a bank</option>
+        <option value="KeyBank">KeyBank</option>
+        <option value="Chase">Chase</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="import-file">CSV file</label>
+      <input type="file" id="import-file" accept=".csv,text/csv" hidden>
+      <div>
+        <button type="button" class="btn" id="import-upload">Upload File</button>
+        <span class="modal-sub" id="import-file-name" style="margin-left:10px">No file selected</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="import-cancel">Cancel</button>
+      <button type="button" class="btn primary" id="import-finish">Finish Import</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="import-error-modal" role="alertdialog" aria-modal="true" aria-labelledby="import-error-title" hidden>
+  <div class="modal-box remove-box">
+    <h2 id="import-error-title">CSV File Is Not Valid</h2>
+    <p class="modal-sub" id="import-error-message">The file could not be imported. Check that it is a CSV from the bank you selected.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn primary" id="import-error-okay">Okay</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -834,5 +873,6 @@ document.addEventListener('transaction-added', () => {
 load();
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
+<script type="module" src="frontend/import_transactions.js"></script>
 </body>
 </html>
