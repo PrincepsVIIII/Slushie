@@ -225,14 +225,18 @@ class ApiClient:
                 json_data = err_body
             return err.code, json_data, err.headers
 
-def run_tests():
+def run_tests(target_url=None):
     db_proc = None
     php_proc = None
+    base_url = target_url.rstrip("/") if target_url else BASE_URL
     try:
-        db_proc, php_proc = setup_environment()
+        if not target_url:
+            db_proc, php_proc = setup_environment()
+        else:
+            print(f"--- Running tests against live server: {base_url} ---")
 
         print("\n--- [AUTO-SEEDING] Executing SUDO-dbseed routine ---")
-        client = ApiClient(BASE_URL)
+        client = ApiClient(base_url)
         # Execute SUDO-dbseed
         status, resp, _ = client.request(
             "POST",
@@ -252,7 +256,7 @@ def run_tests():
         # Test 1 - Finds bug if GET reminders endpoint does not return bills currently within their reminder window
         # ----------------------------------------------------
         print("\n[RUNNING] Test 1 - Finds bug if GET reminders endpoint does not return bills currently within their reminder window")
-        user_client = ApiClient(BASE_URL)
+        user_client = ApiClient(base_url)
         # Authenticate as parent42@slushie.com
         status, resp, _ = user_client.request(
             "POST",
@@ -408,7 +412,14 @@ def run_tests():
         print("==================================================")
 
     finally:
-        teardown_environment(db_proc, php_proc)
+        if not target_url:
+            teardown_environment(db_proc, php_proc)
 
 if __name__ == "__main__":
-    run_tests()
+    url_arg = None
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "--url" and len(sys.argv) > 2:
+            url_arg = sys.argv[2]
+        else:
+            url_arg = sys.argv[1]
+    run_tests(url_arg)
