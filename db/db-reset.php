@@ -15,7 +15,7 @@ function db_reset_run(?PDO $pdo = null): array
 
     // Full database reset: drop all tables to start completely fresh
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-    $tables = ['accounts', 'subscriptions', 'goal_contributions', 'goals', 'budgets', 'transactions', 'bills', 'users'];
+    $tables = ['profile_pictures', 'accounts', 'subscriptions', 'goal_contributions', 'goals', 'budgets', 'transactions', 'bills', 'users'];
     foreach ($tables as $t) {
         $pdo->exec("DROP TABLE IF EXISTS `{$t}`");
     }
