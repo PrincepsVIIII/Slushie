@@ -96,6 +96,10 @@ The `api/` endpoint files require PHP support but no URL rewrite configuration. 
 
 ## Test with Postman
 
+For native KeyBank CSV uploads, see [the import API guide](docs/keybank-import-api.md)
+for session/CSRF setup, multipart requests, error responses, classification rules,
+server limits, and isolated integration tests.
+
 [`backend/tests/Task_224.postman_collection.json`](backend/tests/Task_224.postman_collection.json) is an exported snapshot, not the live Postman tests. In your actual Postman collection or environment, set `base_url` to one of these values, without `/api` or a trailing slash:
 
 | Target | `base_url` |

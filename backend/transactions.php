@@ -139,6 +139,7 @@ function transactions_json(mixed $data, int $status = 200): never
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
     echo json_encode($data, JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -169,6 +170,9 @@ function transactions_row(array $row): array
         'category'    => (string) $row['category'],
         'description' => $row['description'] === null ? null : (string) $row['description'],
         'source'      => (string) $row['source'],
+        // Refunds adjust spending; income and card payments/transfers do not.
+        'isSpending'  => strtolower(trim((string) $row['category'])) !== 'income'
+            && $row['bank_category'] !== 'Payment/Credit',
     ];
 }
 
@@ -177,7 +181,7 @@ function transactions_select(PDO $connection, int $userId, ?int $id = null): arr
 {
     $currency = money_user_currency($connection, $userId);
     $display = money_sql_convert('amount', 'currency', $currency);
-    $sql = "SELECT id, transaction_date, merchant, description, category, source, amount, currency,
+    $sql = "SELECT id, transaction_date, merchant, description, category, bank_category, source, amount, currency,
                    '{$currency}' AS displayCurrency, {$display} AS displayAmount
               FROM transactions
              WHERE user_id = ?" . ($id === null ? '' : ' AND id = ?') . '
