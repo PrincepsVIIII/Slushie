@@ -15,6 +15,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/statement_download.php';
 
 // Logged-out visitors go to this folder's login page, same as budgets.php.
 if (auth_user_id() === null) {
@@ -159,6 +160,7 @@ try {
     .trend{grid-template-columns:1fr;row-gap:6px}
   }
 </style>
+<link rel="stylesheet" href="frontend/statement_download.css">
 </head>
 <body>
 <div class="shell">
@@ -212,6 +214,9 @@ try {
           <h1>Spending Analytics</h1>
           <p>Personal workspace · <?= e($username) ?></p>
         </div>
+        <div class="btns">
+          <?php statement_download_controls(); ?>
+        </div>
       </div>
 
       <!-- ---------------- MONTH-OVER-MONTH SPENDING (card #227) ---------------- -->
@@ -224,6 +229,7 @@ try {
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<script type="module" src="frontend/statement_download.js"></script>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');

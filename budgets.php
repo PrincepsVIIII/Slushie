@@ -29,6 +29,7 @@ require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/backend/budgets.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/statement_download.php';
 require_once __DIR__ . '/partials/budget_alerts.php';
 
 // A budget is "low on funds" once spending reaches this percent of it. Kept in
@@ -492,6 +493,7 @@ $monthLbl = strtoupper(date('F Y'));
     .exp,.exp.editing{grid-template-columns:1fr}
   }
 </style>
+<link rel="stylesheet" href="frontend/statement_download.css">
 </head>
 <body>
 <div class="shell">
@@ -547,6 +549,7 @@ $monthLbl = strtoupper(date('F Y'));
           <p>Personal workspace · <?= e($username) ?></p>
         </div>
         <div class="btns">
+          <?php statement_download_controls(); ?>
           <?php if ($edit): ?>
             <a class="btn" href="budgets.php">Finish Editing</a>
           <?php else: ?>
@@ -709,6 +712,7 @@ $monthLbl = strtoupper(date('F Y'));
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module" src="frontend/statement_download.js"></script>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
