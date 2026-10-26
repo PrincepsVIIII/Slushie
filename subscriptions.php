@@ -935,5 +935,6 @@ import * as Money from './frontend/money.js';
 
 })();
 </script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

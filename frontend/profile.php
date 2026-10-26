@@ -156,5 +156,6 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 </div>
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script type="module" src="profile.js"></script>
+<script type="module" src="avatar.js"></script>
 </body>
 </html>

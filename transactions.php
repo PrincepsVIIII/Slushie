@@ -834,5 +834,6 @@ document.addEventListener('transaction-added', () => {
 load();
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

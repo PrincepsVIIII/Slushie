@@ -67,6 +67,7 @@ file.onchange = async () => {
     if (res.status === 401) { say('Please log in again.'); return; }
     if (!res.ok) { say(await errorText(res)); return; }
     await loadPicture(true);
+    document.dispatchEvent(new Event('profile-picture-changed'));
   } finally {
     pencil.disabled = false;
     file.value = '';
