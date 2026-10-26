@@ -18,6 +18,7 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `POST` | `/api/signup.php` | `username`, `password`, `confirm_password` as form fields or JSON | With `Accept: application/json`, returns JSON (`200` on success, `400` for validation errors). A form client without that header gets a `303` redirect on success. |
 | `POST` | `/api/login.php` | `username`, `password` as `x-www-form-urlencoded` form fields | `303` to the app's `overview.php` on success or `frontend/login.php` on invalid credentials; `503` if the database is unavailable. |
 | `GET` | `/api/session.php` | Send the session cookie | `200 {"authenticated":true}` or `401 {"authenticated":false}`. |
+| `GET` | `/api/csrf.php` | Send the session cookie | `200 {"csrfToken":"…"}` with the shared session token for import and Settings writes; `401` without authentication. Send the token in `X-CSRF-Token` on those writes. |
 | `POST` | `/api/logout.php` | Send the session cookie | `303` to the app's `frontend/login.php`; the old session is no longer valid. |
 | `GET` | `/api/bills.php` | Send the session cookie | `200` JSON array of all owned bills, including past bills. |
 | `GET` | `/api/bills.php?view=upcoming&limit=3` | Send the session cookie; `limit` is optional | `200` JSON array with the next due date for each bill, ordered by that date then ID. Without `limit`, returns all upcoming bills. |
@@ -95,6 +96,10 @@ When deploying by `scp`, copy all `api/*.php` endpoint files, `backend/`, `front
 The `api/` endpoint files require PHP support but no URL rewrite configuration. The PHP built-in server can run them with the document-root command above.
 
 ## Test with Postman
+
+For native KeyBank CSV uploads, see [the import API guide](docs/keybank-import-api.md)
+for session/CSRF setup, multipart requests, error responses, classification rules,
+server limits, and isolated integration tests.
 
 [`backend/tests/Task_224.postman_collection.json`](backend/tests/Task_224.postman_collection.json) is an exported snapshot, not the live Postman tests. In your actual Postman collection or environment, set `base_url` to one of these values, without `/api` or a trailing slash:
 
