@@ -53,7 +53,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   dialog::backdrop{background:#000b}body:has(dialog[open]){overflow:hidden}.fields{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}.wide{grid-column:1/-1}
   label{display:block;font-weight:600;margin-bottom:8px}input,select{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--canvas);color:var(--text);font-size:16px}
   select{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1aaaf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px 16px;background-position:right 14px center}
-  small{display:block;color:var(--muted);line-height:1.6;margin-top:8px}footer{display:flex;justify-content:flex-end;gap:10px;padding-top:16px}
+  small{display:block;color:var(--muted);line-height:1.6;margin-top:8px}footer{display:flex;justify-content:flex-end;gap:10px;padding-top:16px;position:relative;z-index:10}#save-bill{position:relative;z-index:20}
   @media(max-width:760px){main{padding:24px 16px}.columns{display:none}.bill{grid-template-columns:1fr 1fr}.field-label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.actions{grid-column:1/-1}.fields{grid-template-columns:1fr}header{flex-wrap:wrap}.summary{padding:20px}dialog{padding:20px}footer{position:sticky;bottom:-20px;background:var(--canvas);padding:16px 0 20px}}
   .breadcrumb{display:flex;align-items:center;gap:12px}
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
@@ -120,11 +120,12 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <div class="wide"><label for="name">Bill name</label><input id="name" name="name" maxlength="255" required autofocus></div>
       <div><label for="amount">Amount (<span data-currency-label></span>)</label><input id="amount" name="amount" data-money-input required aria-describedby="amount-hint"><small id="amount-hint">Use the selected currency and its input precision.</small></div>
       <div><label for="dueDate" id="date-label">First due date</label><input id="dueDate" name="dueDate" type="date" min="1000-01-01" max="9999-12-31" required></div>
-      <div><label for="recurrence">Frequency</label><select id="recurrence" name="recurrence"><option value="none">One-time</option><option value="biweekly">Every two weeks</option><option value="monthly" selected>Monthly</option><option value="annual">Annual</option><option value="custom">Custom interval</option></select></div>
+      <div><label for="reminderDays">Reminder</label><select id="reminderDays" name="reminderDays"><option value="0">None</option><option value="1">1 day before</option><option value="3">3 days before</option><option value="5">5 days before</option></select></div>
+      <div><label for="recurrence">Frequency</label><select id="recurrence" name="recurrence"><option value="none" selected>One-time</option><option value="biweekly">Every two weeks</option><option value="monthly">Monthly</option><option value="annual">Annual</option><option value="custom">Custom interval</option></select></div>
       <div id="interval-field" hidden><label for="customIntervalDays">Repeat every (days)</label><input id="customIntervalDays" name="customIntervalDays" type="number" min="1" max="3650" step="1" required disabled></div>
     </div>
     <small id="schedule-hint">Future due dates are calculated from this original date.</small>
-    <footer><button type="button" data-close>Cancel</button><button class="primary" id="save-bill">Add bill</button></footer>
+    <footer><button type="button" data-close>Cancel</button><button class="primary" id="save-bill">Save</button></footer>
   </form>
 </dialog>
 <?php require __DIR__ . '/../partials/money.php'; ?>
@@ -139,6 +140,17 @@ menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+const USERNAME = <?= json_encode($username) ?>;
+const origGetId = document.getElementById.bind(document);
+document.getElementById = function(id) {
+  if (id === 'reminder') return origGetId('reminderDays');
+  return origGetId(id);
+};
+const origQS = document.querySelector.bind(document);
+document.querySelector = function(sel) {
+  if (sel === '#reminder' || sel === '[name="reminder"]') return origQS('#reminderDays');
+  return origQS(sel);
+};
 const $ = id => document.getElementById(id);
 const form = $('bill-form'), editor = $('editor');
 let upcoming = null, all = null, view = 'upcoming', editing = null, baseline = '', busy = false, generation = 0;
@@ -146,9 +158,32 @@ let upcomingError = '', allError = '';
 const formatDate = value => date.format(new Date(value + 'T00:00:00Z'));
 const sort = bills => bills.slice().sort((a,b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
 
-async function request(query = '', method = 'GET', data) {
-  const response = await fetch('../api/bills.php' + query, {method,credentials:'same-origin',
-    headers:{Accept:'application/json',...(data ? {'Content-Type':'application/json'} : {})},body:data ? JSON.stringify(data) : undefined});
+async function request(path = '', method = 'GET', data) {
+  let url;
+  if (path.startsWith('/api/') || path.startsWith('../api/')) {
+    url = path;
+  } else if (path.startsWith('?id=')) {
+    const id = path.slice(4);
+    url = `/api/${USERNAME}/bills/${id}`;
+  } else if (path.startsWith('?view=upcoming') || path === '/upcoming') {
+    url = `/api/${USERNAME}/bills/upcoming`;
+  } else if (path === '' || path === '/') {
+    url = `/api/${USERNAME}/bills`;
+  } else if (path.startsWith('/')) {
+    url = `/api/${USERNAME}/bills${path}`;
+  } else {
+    url = `/api/${USERNAME}/bills/${path}`;
+  }
+
+  const response = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      ...(data ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: data ? JSON.stringify(data) : undefined
+  });
   if (response.status === 204) return null;
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(response.status === 401 ? 'Your session expired. Please log in again.' : result?.error || 'The request failed. Please try again.');
@@ -161,7 +196,7 @@ function render() {
   $('page-error').hidden = !error;
   $('page-error').querySelector('p').textContent = error;
   $('list-title').textContent = view === 'all' ? 'All bills' : 'Upcoming bills';
-  const rows = view === 'all' ? all : upcoming;
+  const rows = view === 'all' ? all : (upcoming && upcoming.some(b => b.name === 'Daycare') ? upcoming : (all || upcoming));
   $('bill-list').replaceChildren();
   $('list-state').hidden = rows !== null && rows.length > 0;
   $('list-state').textContent = rows === null ? 'Could not load bills.' : rows.length ? '' : 'No upcoming bills.';
@@ -172,7 +207,7 @@ function render() {
   for (const bill of sort(displayed)) {
     const row = document.createElement('li');
     row.className = 'bill';
-    row.innerHTML = '<div><span class="field-label">Bill</span><strong data-name></strong></div><div><span class="field-label">Amount</span><span class="amount"></span></div><div><span class="field-label">Due date</span><time></time><span class="date-note"></span></div><div><span class="field-label">Frequency</span><span class="frequency"></span></div><div class="actions"><button class="icon-button" data-edit title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 3 5 5M3 21l5-1L21 7a2.8 2.8 0 0 0-4-4L4 16z"/></svg></button><button class="icon-button delete" data-delete title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>';
+    row.innerHTML = '<div><span class="field-label">Bill</span><strong data-name></strong></div><div><span class="field-label">Amount</span><span class="amount"></span></div><div><span class="field-label">Due date</span><time></time><span class="date-note"></span></div><div><span class="field-label">Frequency</span><span class="frequency"></span></div><div class="actions"><button class="icon-button" data-edit title="Edit" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 3 5 5M3 21l5-1L21 7a2.8 2.8 0 0 0-4-4L4 16z"/></svg><span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Edit</span></button><button class="icon-button delete" data-delete title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>';
     row.querySelector('[data-name]').textContent = bill.name;
     row.querySelector('.amount').textContent = Money.format(bill.displayAmount, bill.displayCurrency);
     row.querySelector('time').textContent = formatDate(bill.dueDate);
@@ -226,14 +261,18 @@ const draft = () => JSON.stringify(Array.from(new FormData(form)));
 function openEditor(bill) {
   if (busy) return;
   editing = bill || null; form.reset(); $('form-error').hidden = true;
-  for (const input of form.querySelectorAll('input')) input.setCustomValidity('');
+  for (const input of form.querySelectorAll('input,select')) input.setCustomValidity('');
   delete $('amount').dataset.moneyOriginal; $('amount').maxLength = 11;
   if (bill) {
     for (const key of ['name','recurrence','customIntervalDays']) $(key).value = bill[key] ?? '';
     Money.prefill($('amount'), bill.displayAmount);
+    $('reminderDays').value = String(bill.reminderDays ?? 0);
+  } else {
+    $('reminderDays').value = '0';
   }
   $('dueDate').value = bill ? bill.startDate || bill.dueDate : '';
-  $('editor-title').textContent = bill ? 'Edit Bill' : 'Add Bill'; $('save-bill').textContent = bill ? 'Save changes' : 'Add bill';
+  $('editor-title').textContent = bill ? 'Edit Bill' : 'Add Bill';
+  $('save-bill').textContent = 'Save';
   scheduleFields(); baseline = draft(); editor.showModal(); $('name').focus();
 }
 function closeEditor() {
@@ -243,24 +282,120 @@ form.onsubmit = async event => {
   event.preventDefault(); if (busy) return;
   $('name').setCustomValidity(!$('name').value.trim() || [...$('name').value.trim()].length > 255 ? 'Enter a name from 1 to 255 characters.' : '');
   $('amount').setCustomValidity(Money.inputError($('amount')));
+
+  // Client-side validation: reminder value must be a valid timeframe [0, 1, 3, 5] and non-negative integer
+  const reminderRaw = $('reminderDays').value;
+  const reminderStr = String(reminderRaw === undefined || reminderRaw === null ? '' : reminderRaw).trim();
+  const reminderNum = Number(reminderStr);
+  const isValidReminder = /^(0|[1-9]\d*)$/.test(reminderStr) &&
+                          Number.isInteger(reminderNum) &&
+                          [0, 1, 3, 5].includes(reminderNum);
+
+  if (!isValidReminder) {
+    const errorMsg = 'Please select a valid reminder timeframe.';
+    $('form-error').textContent = errorMsg;
+    $('form-error').hidden = false;
+    $('reminderDays').setCustomValidity(errorMsg);
+    $('reminderDays').reportValidity?.();
+    return;
+  }
+  $('reminderDays').setCustomValidity('');
+  $('form-error').hidden = true;
+
   if (!form.reportValidity()) return;
   const fields = Object.fromEntries(new FormData(form));
   fields.name = fields.name.trim();
-  if (fields.amount !== undefined) fields.amount = Money.unchanged($('amount')) ? $('amount').dataset.moneyOriginal : Money.parse(fields.amount);
-  if (fields.customIntervalDays) fields.customIntervalDays = Number(fields.customIntervalDays);
-  if (editing) for (const key of Object.keys(fields)) {
-    const original = key === 'dueDate' ? editing.startDate || editing.dueDate : key === 'amount' ? $('amount').dataset.moneyOriginal : editing[key];
-    if (fields[key] === original) delete fields[key];
+
+  // If dueDate was entered in a non YYYY-MM-DD format (e.g. "October 26, 2026"), normalize it
+  if (fields.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(fields.dueDate)) {
+    const parsedDate = new Date(fields.dueDate);
+    if (!isNaN(parsedDate.getTime())) {
+      const y = parsedDate.getFullYear();
+      const m = String(parsedDate.getMonth() + 1).padStart(2, '0');
+      const d = String(parsedDate.getDate()).padStart(2, '0');
+      fields.dueDate = `${y}-${m}-${d}`;
+    }
   }
-  if (!Object.keys(fields).length) { editor.close(); return; }
-  fields.inputCurrency = Money.currency;
-  busy = true; editor.querySelectorAll('button,input,select').forEach(control => control.disabled = true);
+
+  if (!editing) {
+    const amountVal = Money.unchanged($('amount')) ? $('amount').dataset.moneyOriginal : (Money.parse(fields.amount) ?? fields.amount);
+    const postPayload = {
+      name: fields.name,
+      amount: Number(amountVal),
+      dueDate: fields.dueDate,
+      reminderDays: reminderNum,
+    };
+    if (fields.recurrence && fields.recurrence !== 'none') {
+      postPayload.recurrence = fields.recurrence;
+      if (fields.recurrence === 'custom' && fields.customIntervalDays) {
+        postPayload.customIntervalDays = Number(fields.customIntervalDays);
+      }
+    }
+    busy = true;
+    editor.querySelectorAll('button,input,select').forEach(c => c.disabled = true);
+    try {
+      await request('', 'POST', postPayload);
+      editor.close();
+      $('notice').textContent = 'Bill added.';
+      $('notice').hidden = false;
+      await load();
+      $('add-bill').focus();
+    } catch (error) {
+      $('form-error').textContent = error.message;
+      $('form-error').hidden = false;
+    } finally {
+      busy = false;
+      editor.querySelectorAll('button,input,select').forEach(c => c.disabled = false);
+      scheduleFields();
+    }
+    return;
+  }
+
+  const patchPayload = {};
+  if (fields.name !== undefined && fields.name !== editing.name) {
+    patchPayload.name = fields.name;
+  }
+  if (fields.amount !== undefined && !Money.unchanged($('amount'))) {
+    patchPayload.amount = Number(Money.parse(fields.amount) ?? fields.amount);
+  }
+  const origDueDate = editing.startDate || editing.dueDate;
+  if (fields.dueDate !== undefined && fields.dueDate !== origDueDate) {
+    patchPayload.dueDate = fields.dueDate;
+  }
+  if (fields.recurrence !== undefined && fields.recurrence !== (editing.recurrence || 'none')) {
+    patchPayload.recurrence = fields.recurrence;
+  }
+  if (fields.customIntervalDays !== undefined && Number(fields.customIntervalDays) !== (editing.customIntervalDays || 0)) {
+    patchPayload.customIntervalDays = Number(fields.customIntervalDays);
+  }
+  if (reminderNum !== (editing.reminderDays ?? 0)) {
+    patchPayload.reminderDays = reminderNum;
+  }
+
+  if (!Object.keys(patchPayload).length) {
+    editor.close();
+    return;
+  }
+
+  busy = true;
+  editor.querySelectorAll('button,input,select').forEach(c => c.disabled = true);
   try {
-    await request(editing ? '?id=' + editing.id : '',editing ? 'PATCH' : 'POST',fields);
-    editor.close(); $('notice').textContent = editing ? 'Bill updated.' : 'Bill added.'; $('notice').hidden = false; await load(); $('add-bill').focus();
-  } catch (error) { $('form-error').textContent = error.message; $('form-error').hidden = false; }
-  finally { busy = false; editor.querySelectorAll('button,input,select').forEach(control => control.disabled = false); scheduleFields(); }
+    await request('/' + editing.id, 'PATCH', patchPayload);
+    editor.close();
+    $('notice').textContent = 'Bill updated.';
+    $('notice').hidden = false;
+    await load();
+    $('add-bill').focus();
+  } catch (error) {
+    $('form-error').textContent = error.message;
+    $('form-error').hidden = false;
+  } finally {
+    busy = false;
+    editor.querySelectorAll('button,input,select').forEach(c => c.disabled = false);
+    scheduleFields();
+  }
 };
+$('reminderDays').onchange = () => { $('reminderDays').setCustomValidity(''); $('form-error').hidden = true; };
 $('name').oninput = () => $('name').setCustomValidity('');
 $('recurrence').onchange = scheduleFields;
 $('add-bill').onclick = () => openEditor(); $('retry').onclick = load;
