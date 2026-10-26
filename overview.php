@@ -19,6 +19,7 @@ require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/statement_download.php';
 
 $categories = [];
 $recent     = [];
@@ -265,6 +266,7 @@ $monthLbl = strtoupper(date('F Y'));
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
+<link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 </head>
 <body>
@@ -322,6 +324,7 @@ $monthLbl = strtoupper(date('F Y'));
         </div>
         <div class="btns">
           <a class="btn" href="export.php">Export Data</a>
+          <?php statement_download_controls(); ?>
           <a class="btn primary" href="frontend/add_transaction.php">Add transaction</a>
         </div>
       </div>
@@ -534,6 +537,7 @@ $monthLbl = strtoupper(date('F Y'));
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar-widget.js"></script>
+<script type="module" src="frontend/statement_download.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
