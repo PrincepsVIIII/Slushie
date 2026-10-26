@@ -81,6 +81,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .pfp-row{display:flex;align-items:flex-start;gap:10px}
   .pfp-box{width:180px;height:180px;flex:0 0 180px;background:var(--raised);border:1px solid var(--border);border-radius:11px;overflow:hidden}
   .pfp-box img{display:block;width:100%;height:100%;object-fit:cover}
+  .pfp-blank{display:block;width:100%;height:100%;fill:var(--subtle)}
   .pfp-edit{position:relative}
   #pfp-pencil{width:44px;padding:0;display:flex;align-items:center;justify-content:center}
   #pfp-pencil svg{width:18px;height:18px}
@@ -136,7 +137,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <h1>Profile</h1>
       <section class="card" aria-label="Profile picture">
         <div class="pfp-row">
-          <div class="pfp-box" id="pfp-box" role="img" aria-label="No profile picture"></div>
+          <div class="pfp-box" id="pfp-box"><svg class="pfp-blank" viewBox="0 0 100 100" role="img" aria-label="No profile picture"><circle cx="50" cy="38" r="18"/><path d="M14 100c0-22 16-36 36-36s36 14 36 36z"/></svg></div>
           <div class="pfp-edit">
             <button type="button" id="pfp-pencil" aria-label="Edit profile picture" aria-haspopup="menu" aria-expanded="false" aria-controls="pfp-menu" disabled>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
