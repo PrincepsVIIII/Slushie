@@ -5,9 +5,26 @@ require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/money.php';
 
-// #274: categories Add Transaction accepts (the Modify dialog's list on transactions.php, plus Income)
+// #274, #264: the one list of categories. Add Transaction, edits (PATCH) and the category icons on
+// transactions.php / categorization.php all use it, so a name saved anywhere is a name every page knows.
 const TRANSACTIONS_CATEGORIES = ['Shopping', 'Groceries', 'Eating out', 'Transport', 'Housing and bills', 'Bills',
-                                 'Streaming', 'Subscriptions', 'Entertainment', 'Other', 'Income'];
+                                 'Streaming', 'Subscriptions', 'Entertainment', 'Other', 'Income',
+                                 'Coffee', 'Fuel', 'Health', 'Gifts', 'Books', 'Education'];
+
+/** The list's own spelling of a category (matched ignoring case and spaces at the ends), or null when it is not on the list. */
+function transactions_category_choice(mixed $raw): ?string
+{
+    if (!is_string($raw)) {
+        return null;
+    }
+    $raw = trim($raw);
+    foreach (TRANSACTIONS_CATEGORIES as $choice) {
+        if (strcasecmp($choice, $raw) === 0) {
+            return $choice;
+        }
+    }
+    return null;
+}
 
 // Send the user back to the add form with a short code saying what happened
 function transactions_back(string $query): never
@@ -260,8 +277,21 @@ function transactions_handle_api(string $method): void
 function transactions_handle_update(PDO $connection, int $userId, int $id, array $existing): never
 {
     $input = transactions_json_input();
-    $allowed = ['merchant', 'category', 'amount', 'date', 'description', 'inputCurrency'];
+    $allowed = ['merchant', 'category', 'amount', 'date', 'description', 'inputCurrency', 'applyTo'];
     if ($input === [] || array_diff(array_keys($input), $allowed)) {
+        transactions_json(['error' => 'Send at least one of merchant, category, amount, date, description.'], 400);
+    }
+
+    // #264: applyTo 'merchant' gives the category to every one of this user's transactions from the
+    // same merchant at once; 'one' (the default) changes only this transaction.
+    $applyTo = $input['applyTo'] ?? 'one';
+    if ($applyTo !== 'one' && $applyTo !== 'merchant') {
+        transactions_json(['error' => 'applyTo must be one or merchant.'], 400);
+    }
+    if ($applyTo === 'merchant' && (!array_key_exists('category', $input) || array_diff(array_keys($input), ['category', 'applyTo']))) {
+        transactions_json(['error' => 'applyTo merchant only changes the category.'], 400);
+    }
+    if (array_keys($input) === ['applyTo']) {
         transactions_json(['error' => 'Send at least one of merchant, category, amount, date, description.'], 400);
     }
 
@@ -287,9 +317,9 @@ function transactions_handle_update(PDO $connection, int $userId, int $id, array
     }
 
     if (array_key_exists('category', $input)) {
-        $category = is_string($input['category']) ? trim($input['category']) : '';
-        if ($category === '' || mb_strlen($category, 'UTF-8') > 50) {
-            transactions_json(['error' => 'category must be 1 to 50 characters.'], 400);
+        $category = transactions_category_choice($input['category']);
+        if ($category === null) {
+            transactions_json(['error' => 'Please choose a valid category.'], 400);
         }
         $updates[] = 'category = ?';
         $params[] = $category;
@@ -313,6 +343,16 @@ function transactions_handle_update(PDO $connection, int $userId, int $id, array
         }
         $updates[] = 'description = ?';
         $params[] = $description === '' ? null : $description;
+    }
+
+    // One UPDATE for every transaction from this merchant (this user's only), so it all changes or none does.
+    // Every page reads the category from this column, so budgets, Overview, trends and search follow.
+    if ($applyTo === 'merchant') {
+        $stmt = $connection->prepare(
+            'UPDATE transactions SET category = ? WHERE user_id = ? AND LOWER(TRIM(merchant)) = LOWER(TRIM(?))'
+        );
+        $stmt->execute([$category, $userId, (string) $existing['merchant']]);
+        transactions_json(transactions_row(transactions_select($connection, $userId, $id)[0]) + ['updated' => $stmt->rowCount()]);
     }
 
     if ($updates) {

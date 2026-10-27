@@ -7,8 +7,8 @@ declare(strict_types=1);
  * GET api/months_covered.php?username=... returns, for the logged-in user:
  *   savings           = total balance of the user's bank accounts (investments,
  *                       credit cards and other account types are left out)
- *   essential_monthly = average monthly spending on Housing and bills, Groceries
- *                       and Transport over the last 3 full calendar months
+ *   essential_monthly = average monthly spending on Housing and bills, Groceries,
+ *                       Transport and Fuel over the last 3 full calendar months
  *   months_covered    = savings / essential_monthly rounded to one decimal, or
  *                       null when essential_monthly is 0 so the page can ask the
  *                       user to add their essential expenses
@@ -22,7 +22,8 @@ require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/money.php';
 
-const MONTHSCOVERED_CATEGORIES = ['Housing and bills', 'Groceries', 'Transport'];
+// #264: Fuel counts with Transport, so moving gas between the two does not change the answer
+const MONTHSCOVERED_CATEGORIES = ['Housing and bills', 'Groceries', 'Transport', 'Fuel'];
 const MONTHSCOVERED_WINDOW_MONTHS = 3;
 const MONTHSCOVERED_GOAL_MONTHS = 6;   // a full emergency fund scores 100
 
