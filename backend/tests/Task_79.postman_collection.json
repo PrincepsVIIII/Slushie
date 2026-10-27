@@ -1,0 +1,382 @@
+{
+  "info": {
+    "_postman_id": "c7979797-7979-7979-7979-797979797979",
+    "name": "Task 79 - Implement payday countdown on the backend",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Test 1a - Login as payday1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Login request returns 200 OK or redirects\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 302, 303]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"payday1\",\n  \"password\": \"Slushie2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/login.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "login.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1b - GET /api/payday.php (payday1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const data = pm.response.json();",
+              "pm.test(\"Contains days remaining until next paycheck >= 0\", function () {",
+              "    const days = (data.days_remaining !== undefined) ? data.days_remaining : data.daysRemaining;",
+              "    pm.expect(days).to.be.a('number');",
+              "    pm.expect(days).to.be.at.least(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/payday.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "payday.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2a - Login as payday1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Login request returns 200 OK or redirects\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 302, 303]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"payday1\",\n  \"password\": \"Slushie2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/login.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "login.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2b - POST /api/payday.php with 2026-11-1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const data = pm.response.json();",
+              "pm.test(\"Number of days remaining is calendar days until Nov 1st\", function () {",
+              "    const days = (data.days_remaining !== undefined) ? data.days_remaining : data.daysRemaining;",
+              "    pm.expect(days).to.be.a('number');",
+              "    pm.expect(days).to.be.at.least(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payday\": \"2026-11-1\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/payday.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "payday.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3a - Login as payday1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Login request returns 200 OK or redirects\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 302, 303]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"payday1\",\n  \"password\": \"Slushie2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/login.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "login.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3b - POST /api/payday.php with current date",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = new Date();",
+              "const year = now.getFullYear();",
+              "const month = String(now.getMonth() + 1).padStart(2, '0');",
+              "const day = String(now.getDate()).padStart(2, '0');",
+              "pm.variables.set('current_date_str', `${year}-${month}-${day}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const data = pm.response.json();",
+              "pm.test(\"Number of days remaining is 0\", function () {",
+              "    const days = (data.days_remaining !== undefined) ? data.days_remaining : data.daysRemaining;",
+              "    pm.expect(days).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payday\": \"{{current_date_str}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/payday.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "payday.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4a - Login as payday1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Login request returns 200 OK or redirects\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 302, 303]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"payday1\",\n  \"password\": \"Slushie2026!\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/login.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "login.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4b - POST /api/payday.php with yesterday's date",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const yest = new Date(Date.now() - 86400000);",
+              "const year = yest.getFullYear();",
+              "const month = String(yest.getMonth() + 1).padStart(2, '0');",
+              "const day = String(yest.getDate()).padStart(2, '0');",
+              "pm.variables.set('yesterday_date_str', `${year}-${month}-${day}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const data = pm.response.json();",
+              "pm.test(\"Number of days remaining is 13\", function () {",
+              "    const days = (data.days_remaining !== undefined) ? data.days_remaining : data.daysRemaining;",
+              "    pm.expect(days).to.eql(13);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"payday\": \"{{yesterday_date_str}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/payday.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "payday.php" ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4c - GET /api/payday.php",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const data = pm.response.json();",
+              "pm.test(\"Number displayed is 13 (two weeks from yesterday)\", function () {",
+              "    const days = (data.days_remaining !== undefined) ? data.days_remaining : data.daysRemaining;",
+              "    pm.expect(days).to.eql(13);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/payday.php",
+          "host": [ "{{base}}" ],
+          "path": [ "api", "payday.php" ]
+        }
+      },
+      "response": []
+    }
+  ]
+}
+

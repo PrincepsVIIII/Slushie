@@ -47,7 +47,7 @@ function subscriptions_current_date(): DateTimeImmutable
 
 function subscriptions_calculate_spend(
     string $startDateStr,
-    string|float $cost,
+    $cost,
     string $billingFrequency,
     ?DateTimeImmutable $currentDate = null
 ): array {
