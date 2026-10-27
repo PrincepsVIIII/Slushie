@@ -111,12 +111,14 @@ async function save(event) {
   if (targets.length === 0) { close(); return; }
   showError('');
   try {
-    for (const item of targets) {
+    // One request covers a whole merchant; otherwise it is just the one row.
+    const calls = wholeMerchant ? [targets[0]] : targets;
+    for (const item of calls) {
       const response = await fetch(api + '?id=' + encodeURIComponent(item.id), {
         method: 'PATCH',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ category }),
+        body: JSON.stringify(wholeMerchant ? { category, applyTo: 'merchant' } : { category }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
