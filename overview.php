@@ -278,6 +278,7 @@ $monthLbl = strtoupper(date('F Y'));
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
+<link rel="stylesheet" href="frontend/payday.css">
 </head>
 <body>
 <div class="shell">
@@ -391,6 +392,12 @@ $monthLbl = strtoupper(date('F Y'));
           <div class="lbl">Bills due soon</div>
           <div class="big" id="bills-total">&mdash;</div>
           <div class="sub" id="bills-caption">Loading upcoming bills&hellip;</div>
+        </div>
+
+        <div class="tile paycheck-tile paycheck-countdown" id="paycheck-countdown-widget" data-owner="79" data-testid="paycheck-countdown-widget" role="button" tabindex="0" aria-label="Paycheck countdown" aria-haspopup="dialog" aria-controls="payday-dialog">
+          <div class="lbl">Paycheck countdown</div>
+          <div class="big" id="paycheck-countdown" data-testid="paycheck-countdown">&mdash;</div>
+          <div class="sub" id="paycheck-countdown-sub">Loading countdown&hellip;</div>
         </div>
 
       </div>
@@ -555,9 +562,35 @@ $monthLbl = strtoupper(date('F Y'));
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<dialog class="payday-dialog" id="payday-dialog" aria-labelledby="payday-dialog-title">
+  <form id="payday-form" method="dialog">
+    <div class="payday-dialog-header">
+      <h2 id="payday-dialog-title">Configure Payday</h2>
+      <button type="button" class="payday-close-btn" id="payday-close-btn" aria-label="Close">&times;</button>
+    </div>
+    <p class="payday-dialog-desc">Set your next payday to track days remaining.</p>
+
+    <div class="payday-field">
+      <label for="payday-input">Payday Date</label>
+      <div class="payday-input-row">
+        <input type="date" id="payday-input" name="payday" class="payday-input" required>
+        <button type="button" class="btn" id="payday-today-btn">Today</button>
+      </div>
+    </div>
+
+    <div class="payday-status" id="payday-status" role="status" aria-live="polite" hidden></div>
+    <div class="payday-error" id="payday-error" role="alert" hidden></div>
+
+    <div class="payday-actions">
+      <button type="button" class="btn" id="payday-exit-btn">Exit</button>
+      <button type="submit" class="btn primary" id="payday-save-btn">Save</button>
+    </div>
+  </form>
+</dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar-widget.js"></script>
 <script type="module" src="frontend/statement_download.js"></script>
+<script type="module" src="frontend/payday.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
