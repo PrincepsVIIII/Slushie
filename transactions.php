@@ -196,6 +196,7 @@ try {
   .tx-table td.tx-actions{white-space:nowrap;text-align:right}
   .tx-table td.tx-actions .btn + .btn{margin-left:6px}
   .tx-empty{color:var(--muted);padding:20px 2px}
+  .tx-table td.tx-iconcell{width:56px;padding-right:0}
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
@@ -242,6 +243,7 @@ try {
   }
 </style>
 <link rel="stylesheet" href="frontend/income_by_source.css">
+<link rel="stylesheet" href="frontend/category_icons.css">
 </head>
 <body>
 <div class="shell">
@@ -258,6 +260,7 @@ try {
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
       <a class="on" href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a class="sub" href="categorization.php">Categorized</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
       <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
       <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
@@ -359,7 +362,7 @@ try {
         <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
         <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
           <thead>
-            <tr><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
+            <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
           </thead>
           <tbody id="tx-body"></tbody>
         </table>
@@ -675,6 +678,7 @@ $('remove-confirm').addEventListener('click', async () => {
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
+import { iconFor, iconTile, openCategoryDialog } from './frontend/category_icons.js';
 
 const CATEGORIES = ['Shopping', 'Groceries', 'Eating out', 'Transport', 'Housing and bills', 'Bills',
                     'Streaming', 'Subscriptions', 'Entertainment', 'Other'];
@@ -716,6 +720,14 @@ function render() {
   for (const row of rows) {
     const tr = document.createElement('tr');
     tr.dataset.id = row.id;
+    const iconButton = document.createElement('button');
+    iconButton.type = 'button';
+    iconButton.className = 'tx-icon-btn';
+    iconButton.dataset.action = 'icon';
+    iconButton.title = row.category;
+    iconButton.setAttribute('aria-label', 'Category ' + row.category + '. Choose an icon for ' + row.merchant + ' on ' + niceDate(row.date));
+    iconButton.appendChild(iconTile(iconFor(row.category), 36));
+    cell(tr, '', 'tx-iconcell').appendChild(iconButton);
     cell(tr, shortDate(row.date), 'tx-date');
     cell(tr, row.merchant, 'tx-merchant');
     // Figma shows the amount with the currency code under it
@@ -773,6 +785,7 @@ $('tx-body').addEventListener('click', event => {
   if (!button) return;
   const row = rows.find(item => item.id === button.closest('tr').dataset.id);
   if (button.dataset.action === 'modify') openModify(row);
+  if (button.dataset.action === 'icon') openIcon(row);
   if (button.dataset.action === 'remove' && typeof window.openRemove === 'function') window.openRemove(row, load);
 });
 
@@ -847,6 +860,11 @@ $('modify-form').addEventListener('submit', async event => {
     $('modify-error').hidden = false;
   }
 });
+
+// ---------------- Choose an icon dialog (#263, frontend/category_icons.js) ----------------
+function openIcon(row) {
+  openCategoryDialog({ row, rows, api, onSaved: load, niceDate: shortDate });
+}
 
 // Escape closes an open dialog without saving
 document.addEventListener('keydown', event => {
