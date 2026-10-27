@@ -196,4 +196,37 @@ function seed_database_pool(PDO $pdo): void
     foreach ($parentBills as [$bId, $bName, $bAmt, $bDueDate, $bRemDays]) {
         $stmt->execute([$bId, $parentId, $bName, $bAmt, $bDueDate, $bRemDays]);
     }
+
+    // 11. Payday countdown fixtures (card #79)
+    require_once __DIR__ . '/../backend/payday.php';
+    payday_ensure_schema($pdo);
+
+    $paydayHash = password_hash('Slushie2026!', PASSWORD_BCRYPT);
+
+    // User 1: Username: payday1 | Password: Slushie2026!
+    // Initial State: Must be seeded with a valid configured payday date so that
+    // GET /api/payday.php immediately returns a nonnegative whole number of days remaining.
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['payday1']);
+    $payday1Id = $stmt->fetchColumn();
+    if (!$payday1Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency, payday) VALUES (?, ?, 'USD', ?)");
+        $stmt->execute(['payday1', $paydayHash, '2026-10-23']);
+    } else {
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD', payday = ? WHERE id = ?");
+        $stmt->execute([$paydayHash, '2026-10-23', (int) $payday1Id]);
+    }
+
+    // User 2: Username: payday2 | Password: Slushie2026!
+    // Initial State: Must be seeded with no configured payday (null) to support User Story Test 2 and Test 3.
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['payday2']);
+    $payday2Id = $stmt->fetchColumn();
+    if (!$payday2Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency, payday) VALUES (?, ?, 'USD', NULL)");
+        $stmt->execute(['payday2', $paydayHash]);
+    } else {
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD', payday = NULL WHERE id = ?");
+        $stmt->execute([$paydayHash, (int) $payday2Id]);
+    }
 }
