@@ -1,0 +1,574 @@
+{
+  "info": {
+    "name": "Task 213 - Subscription Total Spend",
+    "description": "Postman test collection for Subscription Total Spend backend API (Task #213).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Login as bob",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 303 See Other\", () => {",
+              "    pm.response.to.have.status(303);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "password",
+              "value": "{{bob_password}}"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Verify monthly subscription total spend calculation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const subs = pm.response.json();",
+              "const netflix = subs.find(s => s.name === 'Netflix' || String(s.id) === '1');",
+              "pm.test('Netflix entry exists', () => {",
+              "    pm.expect(netflix).to.not.be.undefined;",
+              "});",
+              "pm.test('Netflix totalSpent equals 47.97', () => {",
+              "    pm.expect(netflix.totalSpent).to.eql(47.97);",
+              "});",
+              "pm.test('Netflix monthsActive equals 3', () => {",
+              "    pm.expect(netflix.monthsActive).to.eql(3);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Verify yearly subscription total spend calculation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const subs = pm.response.json();",
+              "const amazon = subs.find(s => s.name === 'Amazon Prime' || String(s.id) === '3');",
+              "pm.test('Amazon Prime entry exists', () => {",
+              "    pm.expect(amazon).to.not.be.undefined;",
+              "});",
+              "pm.test('Amazon Prime totalSpent equals 139.00', () => {",
+              "    pm.expect(amazon.totalSpent).to.eql(139.00);",
+              "});",
+              "pm.test('Amazon Prime monthsActive equals 11', () => {",
+              "    pm.expect(amazon.monthsActive).to.eql(11);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Verify weekly subscription total spend calculation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const subs = pm.response.json();",
+              "const gym = subs.find(s => s.name === 'Gym' || String(s.id) === '4');",
+              "pm.test('Gym entry exists', () => {",
+              "    pm.expect(gym).to.not.be.undefined;",
+              "});",
+              "pm.test('Gym totalSpent equals 100.00', () => {",
+              "    pm.expect(gym.totalSpent).to.eql(100.00);",
+              "});",
+              "pm.test('Gym monthsActive equals 0', () => {",
+              "    pm.expect(gym.monthsActive).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4a - Update Spotify cost",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cost\": 12.99\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob&id=2",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "id",
+              "value": "2"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4b - Verify total spend recalculates after cost update",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const subs = pm.response.json();",
+              "const spotify = subs.find(s => s.name === 'Spotify' || String(s.id) === '2');",
+              "pm.test('Spotify totalSpent equals 103.92', () => {",
+              "    pm.expect(spotify.totalSpent).to.eql(103.92);",
+              "});",
+              "pm.test('Spotify monthsActive remains 8', () => {",
+              "    pm.expect(spotify.monthsActive).to.eql(8);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5a - Create new subscription Test",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201 Created', () => {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test\",\n  \"cost\": 20.00,\n  \"billingFrequency\": \"monthly\",\n  \"startDate\": \"2026-09-28\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5b - Verify total spend for newly created subscription",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const subs = pm.response.json();",
+              "const newEntry = subs.find(s => s.name === 'Test');",
+              "pm.test('New entry exists', () => {",
+              "    pm.expect(newEntry).to.not.be.undefined;",
+              "});",
+              "pm.test('New entry monthsActive equals 0', () => {",
+              "    pm.expect(newEntry.monthsActive).to.eql(0);",
+              "});",
+              "pm.test('New entry totalSpent equals 20.00', () => {",
+              "    pm.expect(newEntry.totalSpent).to.eql(20.00);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6a - Reject PATCH for non-existent subscription",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 404 Not Found', () => {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cost\": 15.00\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob&id=999",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            },
+            {
+              "key": "id",
+              "value": "999"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6b - Reject POST missing cost field",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 400 Bad Request', () => {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Current-Date",
+            "value": "2026-09-28"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"TestMissingCost\",\n  \"billingFrequency\": \"monthly\",\n  \"startDate\": \"2026-09-28\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/subscriptions.php?username=bob",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "subscriptions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "bob"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "bob_password",
+      "value": "secretpassword",
+      "type": "string"
+    }
+  ]
+}

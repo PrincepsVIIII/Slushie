@@ -1,8 +1,8 @@
 -- Slushie dev seed: Goals page test accounts and goals (card #194).
 -- Run AFTER schema.sql (it needs the goals tables). Safe to re-run: it deletes
--- these two accounts first (their goals go with them), so re-running also
+-- these test accounts first (their goals go with them), so re-running also
 -- resets every goal back to its starting term.
--- Password for both accounts: tester
+-- Password for all accounts: tester
 --
 -- Usernames are stored lowercase because login lowercases whatever is typed,
 -- so typing "goalterm1U" on the login page signs in as goalterm1u.
@@ -12,15 +12,16 @@
 
 SET @m0 = DATE_FORMAT(CURDATE(), '%Y-%m-01');
 
-DELETE FROM users WHERE username IN ('goalterm1', 'goalterm1u');
+DELETE FROM users WHERE username IN ('goalterm1', 'goalterm1u', 'goalterm2');
 
-INSERT INTO users (username, password) VALUES
-  ('goalterm1',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi'),
-  ('goalterm1u', '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi');
+INSERT INTO users (username, password, currency) VALUES
+  ('goalterm1',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi', 'USD'),
+  ('goalterm1u', '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi', 'USD'),
+  ('goalterm2',  '$2y$12$GgZf8fCdcAww4rkW1HpwjO8rJGFqNnQo/zVPHi5CKbts7H5iVaRGi', 'USD');
 
--- Both accounts get the same five goals.
-INSERT INTO goals (user_id, name, term, target_amount, completed_on)
-SELECT u.id, g.name, g.term, g.target_amount, g.completed_on
+-- goalterm1 and goalterm1u get the same five goals.
+INSERT INTO goals (user_id, name, term, target_amount, completed_on, currency)
+SELECT u.id, g.name, g.term, g.target_amount, g.completed_on, 'USD'
 FROM users u
 JOIN (
   SELECT 'Japan Trip'       AS name, 'short' AS term, 2000.00 AS target_amount, NULL AS completed_on
@@ -33,8 +34,8 @@ WHERE u.username IN ('goalterm1', 'goalterm1u');
 
 -- Saved so far: Japan Trip 1,200 / Emergency Fund 3,400 / New Laptop 450 /
 -- Car Down Payment 2,500 / Concert Tickets 180. Saved this month: 350.
-INSERT INTO goal_contributions (goal_id, amount, contributed_on)
-SELECT g.id, c.amount, c.contributed_on
+INSERT INTO goal_contributions (goal_id, amount, contributed_on, currency)
+SELECT g.id, c.amount, c.contributed_on, 'USD'
 FROM goals g
 JOIN users u ON u.id = g.user_id
 JOIN (
@@ -53,3 +54,18 @@ JOIN (
   UNION ALL SELECT 'Concert Tickets',  80.00,   DATE_SUB(@m0, INTERVAL 1 MONTH)
 ) c ON c.name = g.name
 WHERE u.username IN ('goalterm1', 'goalterm1u');
+
+-- Delete Goal frontend tests. goalterm1 also gets a "Delete Me" goal to delete
+-- (goalterm1u stays at five goals for the Goals API tests). goalterm2 has a
+-- single goal so the empty state can be checked after deleting it.
+INSERT INTO goals (user_id, name, term, target_amount, completed_on, currency)
+SELECT id, 'Delete Me', 'short', 100.00, NULL, 'USD' FROM users WHERE username = 'goalterm1';
+
+INSERT INTO goals (user_id, name, term, target_amount, completed_on, currency)
+SELECT id, 'Only Goal', 'short', 500.00, NULL, 'USD' FROM users WHERE username = 'goalterm2';
+
+INSERT INTO goal_contributions (goal_id, amount, contributed_on, currency)
+SELECT g.id, 25.00, @m0, 'USD'
+FROM goals g JOIN users u ON u.id = g.user_id
+WHERE (u.username = 'goalterm1' AND g.name = 'Delete Me')
+   OR (u.username = 'goalterm2' AND g.name = 'Only Goal');

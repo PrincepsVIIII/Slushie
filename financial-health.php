@@ -1,0 +1,503 @@
+<?php
+/**
+ * Slushie - Financial Health
+ * Card #273: Emergency fund card (how many months savings will last).
+ *
+ * Same sidebar, tokens and top bar as accounts.php, with Financial Health active.
+ * Gated with auth_require_login().
+ *
+ * DATA: the card loads GET api/months_covered.php?username=<username>, which returns
+ * {savings, essential_monthly, months_covered} (backend card #272). months_covered
+ * is a number (shown to one decimal) or null when there is no essential spending.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/partials/icons.php';
+
+if (auth_user_id() === null) {
+    $base = auth_base_path();
+    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    exit;
+}
+$userId = auth_require_login();
+
+function e(?string $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+$username = 'there';
+try {
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $username = (string) ($stmt->fetchColumn() ?: 'there');
+} catch (Throwable $ex) {
+    // Keep the page available; the card reports loading failures inline.
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financial Health</title>
+<style>
+  :root{
+    --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
+    --border:#30363a; --text:#f4f5f5; --muted:#a1aaaf; --subtle:#748087;
+    --accent:#ff8968; --accent-tint:#35221d; --success:#97cfb3;
+    --success-tint:#1e2b26; --warn:#e8b17a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--canvas);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}
+  a{color:inherit;text-decoration:none}
+  .shell{display:flex;min-height:100vh}
+  .side{width:212px;flex:0 0 212px;background:var(--sidebar);
+        border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0;
+        position:sticky;top:0;height:100vh;overflow-y:auto}
+  html{scrollbar-gutter:stable}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}
+  .brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent);flex:0 0 22px}
+  .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);text-transform:uppercase;padding:0 18px;margin-bottom:8px}
+  .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);border:1px solid var(--border);
+      border-radius:7px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}
+  .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted)}
+  .nav a:hover{background:var(--raised);color:var(--text)}
+  .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
+  .nav a.sub{padding-left:38px;font-size:13px}
+  .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);
+              width:100%;background:none;border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .nav button:hover{background:var(--raised);color:var(--text)}
+  .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
+  .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
+  .side .foot{margin-top:auto;padding:0 10px}
+  .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;border-top:1px solid var(--border)}
+  .who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);display:flex;align-items:center;
+           justify-content:center;font-size:10px;color:var(--muted);flex:0 0 27px}
+  .who small{display:block;color:var(--subtle);font-size:11px}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 26px;
+          border-bottom:1px solid var(--border);color:var(--muted)}
+  .wrap{padding:26px;max-width:1240px;width:100%}
+  .head{margin-bottom:22px}
+  .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
+  .head p{color:var(--muted)}
+  .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px;margin-bottom:20px}
+  .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .card .ch h2{font-size:15px;font-weight:600}
+  .card .ch .total{font-variant-numeric:tabular-nums;font-weight:600}
+
+
+
+
+         justify-content:center;padding:20px;z-index:50}
+             padding:22px 24px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto}
+        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+  .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
+       background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
+  .btn:hover{filter:brightness(1.12)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
+  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .topbar .page-name{margin-right:auto}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}
+  html:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
+  .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
+  .tile .lbl{font-size:10px;letter-spacing:.7px;color:var(--subtle);text-transform:uppercase;margin-bottom:9px}
+  .head h1{font-size:30px;line-height:40px;margin-bottom:4px}
+  .health-page{display:flex;flex-direction:column;gap:20px}
+  .score-row{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px}
+  .health-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .next-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:20px}
+  .side-stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .panel{display:flex;flex-direction:column;gap:12px;min-width:0;padding:24px;border-radius:16px;margin-bottom:0}
+  .panel h2{font-size:18px;font-weight:600;line-height:26px}
+  .panel.tall{min-height:360px}
+  .panel.list{min-height:300px}
+  .panel.small{min-height:150px}
+  .pillar.todo{min-height:172px}
+  .todo-note{color:var(--subtle);font-size:12px;line-height:1.6}
+  .soon{display:inline-block;width:max-content;font-size:10px;letter-spacing:.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--accent-tint);color:var(--accent)}
+  .card.pillar.todo,.panel.list,.panel.small{border-color:var(--accent)}
+  .pillar{display:flex;flex-direction:column;gap:10px;min-width:0;padding:24px;border-radius:16px;margin-bottom:0}
+  .pillar-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .pillar-top h2{font-size:14px;font-weight:600;line-height:22px}
+  .chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;line-height:14px;white-space:nowrap}
+  .chip[hidden]{display:none}
+  .chip.good{background:#1d3028;color:#97cfb3}
+  .chip.building{background:#352b1d;color:#edc07b}
+  .chip.low{background:var(--accent-tint);color:var(--accent)}
+  .ef-value{font-size:28px;font-weight:800;line-height:34px;font-variant-numeric:tabular-nums}
+  .ef-caption{color:var(--subtle);font-size:11px;font-weight:500;line-height:16px}
+  .ef-track{height:8px;border-radius:999px;background:var(--canvas);overflow:hidden}
+  .ef-fill{height:100%;width:0;border-radius:999px;background:#edc07b}
+  .ef-fill.good{background:#97cfb3}
+  .ef-fill.low{background:var(--accent)}
+  .ef-message{color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+  .ef-error{color:#ff9d9d;font-size:14px}
+  .ef-state[hidden],.ef-error[hidden],#ef-retry[hidden]{display:none}
+  #ef-retry{align-self:flex-start}
+  .state[hidden]{display:none}
+  .gauge{display:block;width:100%;max-width:320px;height:auto;margin:8px auto 0}
+  .gauge-track,.gauge-fill{fill:none;stroke-width:14;stroke-linecap:round}
+  .gauge-track{stroke:var(--raised)}
+  .gauge-fill{stroke:#97cfb3;transition:stroke-dasharray .4s ease}
+  .gauge.fair .gauge-fill{stroke:#edc07b}
+  .gauge.weak .gauge-fill{stroke:var(--accent)}
+  .gauge-number{font-size:46px;font-weight:700;fill:var(--text);font-variant-numeric:tabular-nums}
+  .gauge-sub{font-size:12px;fill:var(--muted)}
+  .score-note{color:var(--muted);font-size:12px;line-height:1.6;text-align:center}
+  .score-legend{color:var(--subtle);font-size:10px;text-align:center}
+  .trend{display:block;width:100%;height:auto}
+  .trend-months{display:flex}
+  .trend-months span{flex:1;text-align:center;color:var(--muted);font-size:11px;font-weight:500;line-height:16px}
+  @media (max-width:1100px){.health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.score-row,.next-row{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:600px){.trend-months span{font-size:10px}.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.pillar,.panel{padding:20px}.panel.tall{min-height:240px}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <aside class="side" id="sidebar">
+    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+
+    <h6>Workspace</h6>
+    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+
+    <h6>Your money</h6>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
+      <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
+      <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
+      <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
+      <a href="spending-analytics.php"><?= slushie_icon('analytics') ?>Spending Analytics</a>
+      <a class="on" href="financial-health.php" aria-current="page"><?= slushie_icon('health') ?>Financial Health</a>
+      <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
+      <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
+    </nav>
+
+    <div class="foot">
+      <nav class="nav">
+        <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
+      </nav>
+      <a class="who" href="frontend/profile.php">
+        <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
+        <div>
+          <?= e($username) ?>
+          <small>Personal account</small>
+        </div>
+      </a>
+      <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
+        <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Financial Health</span><span>&#9788;</span></div>
+
+    <div class="wrap">
+      <div class="head">
+        <h1>Financial Health</h1>
+        <p>One score for how your saving, spending and debt are tracking</p>
+      </div>
+
+      <div class="health-page">
+        <div class="score-row">
+          <section class="card panel tall" id="score-card" aria-labelledby="score-title">
+            <h2 id="score-title">Financial health score</h2>
+            <p class="ef-message state" id="score-loading">Loading…</p>
+            <div class="state" id="score-body" hidden>
+              <svg class="gauge" id="gauge" viewBox="0 0 200 124" role="img" aria-label="">
+                <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100"/>
+                <path class="gauge-fill" id="gauge-fill" d="M 20 100 A 80 80 0 0 1 180 100" pathLength="100" stroke-dasharray="0 100"/>
+                <text class="gauge-number" id="gauge-number" x="100" y="92" text-anchor="middle"></text>
+                <text class="gauge-sub" id="gauge-sub" x="100" y="114" text-anchor="middle"></text>
+              </svg>
+              <p class="score-note">Based on your emergency fund for now. More factors are coming.</p>
+              <p class="score-legend">Weak 0-39 · Fair 40-69 · Good 70-100</p>
+            </div>
+            <p class="ef-message state" id="score-empty" hidden>Add your essential expenses to see your score.</p>
+            <p class="ef-error state" id="score-error" hidden>Could not load your score.</p>
+          </section>
+          <section class="card panel tall" id="trend-card" aria-labelledby="trend-title">
+            <h2 id="trend-title">Score over time</h2>
+            <p class="ef-message state" id="trend-loading">Loading…</p>
+            <div class="state" id="trend-body" hidden>
+              <svg class="trend" id="trend" viewBox="0 0 600 210" role="img" aria-label="Financial health score over the last 9 months"></svg>
+              <div class="trend-months" id="trend-months"></div>
+              <p class="score-legend" id="trend-caption" style="text-align:left;margin-top:12px"></p>
+            </div>
+            <p class="ef-message state" id="trend-empty" hidden>Add your essential expenses to see your score history.</p>
+            <p class="ef-error state" id="trend-error" hidden>Could not load your score history.</p>
+          </section>
+        </div>
+
+        <div class="health-grid">
+        <section class="card pillar todo" aria-label="Savings rate">
+          <div class="pillar-top"><h2>Savings rate</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar" id="emergency-fund" aria-labelledby="ef-title" aria-busy="true">
+          <div class="pillar-top">
+            <h2 id="ef-title">Emergency fund</h2>
+            <span class="chip" id="ef-chip" hidden></span>
+          </div>
+          <p class="ef-message ef-state" id="ef-loading">Loading…</p>
+          <div class="ef-error" id="ef-error" role="alert" hidden></div>
+          <button type="button" class="btn" id="ef-retry" hidden>Try again</button>
+          <div class="ef-state" id="ef-months" hidden>
+            <p class="ef-value" id="ef-value"></p>
+            <p class="ef-caption">of expenses covered</p>
+            <div class="ef-track" id="ef-track" role="progressbar" aria-label="Progress toward a 6 month emergency fund" aria-valuemin="0" aria-valuemax="6" style="margin-top:10px">
+              <div class="ef-fill" id="ef-fill"></div>
+            </div>
+          </div>
+          <p class="ef-message ef-state" id="ef-empty" hidden>Add your essential expenses to see how long your savings will last.</p>
+        </section>
+        <section class="card pillar todo" aria-label="Debt load">
+          <div class="pillar-top"><h2>Debt load</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar todo" aria-label="Bills on time">
+          <div class="pillar-top"><h2>Bills on time</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar todo" aria-label="Spending stability">
+          <div class="pillar-top"><h2>Spending stability</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar todo" aria-label="Credit score">
+          <div class="pillar-top"><h2>Credit score</h2></div>
+          <span class="soon">Not implemented yet</span>
+        </section>
+        </div>
+
+        <div class="next-row">
+          <section class="card panel list" aria-label="What will move your score most">
+          <h2>What will move your score most</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+          <div class="side-stack">
+            <section class="card panel small" aria-label="Risk watch">
+          <h2>Risk watch</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+            <section class="card panel small" aria-label="No-spend streak">
+          <h2>No-spend streak</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+            <section class="card panel small" aria-label="Slushie says">
+          <h2>Slushie says</h2>
+          <span class="soon">Not implemented yet</span>
+        </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+
+<script>
+(function () {
+  'use strict';
+  var menu = document.getElementById('mobile-menu');
+  var menuToggle = document.getElementById('menu-toggle');
+  var sidebar = document.querySelector('.side');
+  var mobile = window.matchMedia('(max-width:980px)');
+  menuToggle.addEventListener('click', function () {
+    if (menu.open) return;
+    menu.append(sidebar);
+    menu.showModal();
+    menuToggle.setAttribute('aria-expanded', 'true');
+    document.getElementById('menu-close').focus();
+  });
+  document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+  menu.addEventListener('keydown', function (event) {
+    if (event.key !== 'Tab') return;
+    var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
+      .filter(function (node) { return node.getClientRects().length > 0; });
+    var first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault(); first.focus();
+    }
+  });
+  menu.addEventListener('close', function () {
+    if (menu.open) return;
+    document.querySelector('.shell').prepend(sidebar);
+    menuToggle.setAttribute('aria-expanded', 'false');
+    (mobile.matches ? menuToggle : sidebar.querySelector('[aria-current="page"]')).focus();
+  });
+  menu.addEventListener('click', function (event) { if (event.target.closest('a')) menu.close(); });
+  mobile.addEventListener('change', function () { if (!mobile.matches && menu.open) menu.close(); });
+  window.addEventListener('pageshow', function () {
+    if (menu.open) menu.close();
+    else if (sidebar.parentElement === menu) {
+      document.querySelector('.shell').prepend(sidebar);
+      menuToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+
+  var USERNAME = <?= json_encode($username) ?>;
+  var API = 'api/months_covered.php?username=' + encodeURIComponent(USERNAME);
+  function $(id) { return document.getElementById(id); }
+
+  // Months covered shown to one decimal, e.g. 3.2 (never 3.19 or 3.2000).
+  function formatMonths(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+
+  var GOAL_MONTHS = 6;   // a full emergency fund
+  var LOW_MONTHS = 3;    // below this the chip reads "Low"
+
+  function setProgress(months) {
+    var level = months >= GOAL_MONTHS ? 'good' : (months < LOW_MONTHS ? 'low' : 'building');
+    var chip = $('ef-chip');
+    chip.textContent = level === 'good' ? 'Strong' : (level === 'low' ? 'Low' : 'Building');
+    chip.className = 'chip ' + level;
+    chip.hidden = false;
+    $('ef-fill').className = 'ef-fill ' + (level === 'building' ? '' : level);
+    $('ef-fill').style.width = Math.min(months / GOAL_MONTHS, 1) * 100 + '%';
+    $('ef-track').setAttribute('aria-valuenow', String(Math.min(months, GOAL_MONTHS)));
+  }
+
+  // ---- Score ----
+  // The backend will send the overall score (and score_history) once it exists. Until then the page
+  // falls back to the emergency fund alone (6 months = 100).
+  function scoreFrom(months) { return Math.round(Math.min(months / GOAL_MONTHS, 1) * 100); }
+  function pickScore(j, months) {
+    var v = j && j.score !== null && j.score !== undefined ? Number(j.score) : NaN;
+    if (isFinite(v) && v >= 0 && v <= 100) return Math.round(v);
+    return months === null ? null : scoreFrom(months);
+  }
+  function scoreLevel(score) { return score >= 70 ? 'good' : (score >= 40 ? 'fair' : 'weak'); }
+  var LEVEL_LABEL = {good: 'Good', fair: 'Fair', weak: 'Weak'};
+
+  function showPanel(prefix, which) {
+    ['loading', 'body', 'empty', 'error'].forEach(function (name) { $(prefix + '-' + name).hidden = name !== which; });
+  }
+  function showScore(which) { showPanel('score', which); showPanel('trend', which); }
+
+  function renderGauge(score) {
+    var level = scoreLevel(score);
+    $('gauge').setAttribute('class', 'gauge ' + level);
+    $('gauge').setAttribute('aria-label', 'Financial health score ' + score + ' out of 100, ' + LEVEL_LABEL[level]);
+    $('gauge-fill').setAttribute('stroke-dasharray', score + ' 100');
+    $('gauge-fill').style.strokeOpacity = score === 0 ? '0' : '1';
+    $('gauge-number').textContent = String(score);
+    $('gauge-sub').textContent = 'out of 100 · ' + LEVEL_LABEL[level];
+  }
+
+  // Last 9 months ending this month. history (optional, from the backend later) is a list of {month: 'YYYY-MM', score}.
+  function renderTrend(score, history) {
+    var now = new Date(), W = 600, N = 9, keys = [], labels = [];
+    for (var i = 0; i < N; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth() - (N - 1 - i), 1);
+      keys.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2));
+      labels.push(d.toLocaleString('en-US', {month: 'short'}));
+    }
+    var byMonth = {};
+    (Array.isArray(history) ? history : []).forEach(function (h) {
+      var v = h && Number(h.score);
+      if (h && keys.indexOf(h.month) !== -1 && isFinite(v) && v >= 0 && v <= 100) byMonth[h.month] = v;
+    });
+    byMonth[keys[N - 1]] = score;   // this month always uses the live score
+
+    var x = function (i) { return (i + 0.5) * W / N; };
+    var y = function (v) { return 200 - v * 1.9; };
+    var pts = [];
+    keys.forEach(function (k, i) { if (byMonth[k] !== undefined) pts.push({i: i, v: byMonth[k]}); });
+
+    var svg = '<line x1="0" x2="' + W + '" y1="' + y(70) + '" y2="' + y(70) + '" stroke="#748087" stroke-dasharray="4 5" stroke-width="1"/>';
+    if (pts.length > 1) {
+      var line = pts.map(function (p) { return x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join(' ');
+      svg += '<polygon points="' + x(pts[0].i).toFixed(1) + ',200 ' + line + ' ' + x(pts[pts.length - 1].i).toFixed(1) + ',200" fill="#97cfb3" fill-opacity=".12"/>';
+      svg += '<polyline points="' + line + '" fill="none" stroke="#97cfb3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+    pts.forEach(function (p, n) {
+      var last = n === pts.length - 1;
+      svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (last ? 6 : 4) + '" fill="' + (last ? '#ff8968' : '#97cfb3') + '"/>';
+    });
+    $('trend').innerHTML = svg;
+    $('trend-months').innerHTML = labels.map(function (l) { return '<span>' + l + '</span>'; }).join('');
+    $('trend-caption').textContent = 'Dashed line is the 70 point threshold for Good.' +
+      (pts.length === 1 ? ' Your score history builds up month by month.' : '');
+  }
+
+  function show(which, errorText) {
+    ['ef-loading', 'ef-months', 'ef-empty'].forEach(function (id) { $(id).hidden = id !== which; });
+    if (which !== 'ef-months') $('ef-chip').hidden = true;
+    $('ef-error').hidden = !errorText;
+    $('ef-error').textContent = errorText || '';
+    $('ef-retry').hidden = !errorText;
+    $('emergency-fund').setAttribute('aria-busy', which === 'ef-loading' ? 'true' : 'false');
+  }
+
+  function load() {
+    show('ef-loading');
+    showScore('loading');
+    fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load your emergency fund.');
+        return r.json();
+      })
+      .then(function (j) {
+        var m = j && j.months_covered;
+        m = (m === null || m === undefined) ? null : Number(m);
+        if (m !== null && (!isFinite(m) || m < 0)) throw new Error('Could not load your emergency fund.');
+
+        if (m === null) {
+          show('ef-empty');
+        } else {
+          $('ef-value').textContent = formatMonths(m) + ' mo';
+          setProgress(m);
+          show('ef-months');
+        }
+
+        var score = pickScore(j, m);
+        if (score === null) { showScore('empty'); return; }
+        renderGauge(score);
+        renderTrend(score, j.score_history);
+        showScore('body');
+      })
+      .catch(function (err) {
+        show(null, err.message || 'Could not load your emergency fund.');
+        showScore('error');
+      });
+  }
+
+  $('ef-retry').addEventListener('click', load);
+  load();
+})();
+</script>
+<script type="module" src="frontend/avatar.js"></script>
+</body>
+</html>

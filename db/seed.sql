@@ -4,70 +4,70 @@
 
 DELETE FROM users WHERE username IN ('overviewdev','edgesdev','emptydev');
 
-INSERT INTO users (username, password) VALUES
-  ('overviewdev', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.'),
-  ('edgesdev',    '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.'),
-  ('emptydev',    '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.');
+INSERT INTO users (username, password, currency) VALUES
+  ('overviewdev', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('edgesdev',    '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('emptydev',    '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
 
 -- ---- overviewdev: 20 rows ----
-INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-01', '2026-10-02', '3246', 'UB CAMPUS HOUSING', 'UB CAMPUS HOUSING', 'Utilities', 'Housing and bills', 190.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-02', '2026-10-03', '3246', 'NYSEG ELECTRIC', 'NYSEG ELECTRIC', 'Utilities', 'Housing and bills', 110.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-03', '2026-10-04', '3246', 'NATIONAL FUEL GAS', 'NATIONAL FUEL GAS', 'Utilities', 'Housing and bills', 95.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-04', '2026-10-05', '3246', 'GEICO AUTO INSURANCE', 'GEICO AUTO INSURANCE', 'Insurance', 'Housing and bills', 150.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-05', '2026-10-06', '3246', 'VERIZON WIRELESS', 'VERIZON WIRELESS', 'Phone/Cable', 'Housing and bills', 85.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-06', '2026-10-07', '3246', 'SPECTRUM BUFFALO', 'SPECTRUM BUFFALO', 'Phone/Cable', 'Housing and bills', 90.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-05', '2026-10-06', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 128.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-12', '2026-10-13', '3246', 'TOPS MARKETS 0087', 'TOPS MARKETS 0087', 'Grocery', 'Groceries', 96.30, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-17', '2026-10-18', '3246', 'ALDI 72311', 'ALDI 72311', 'Grocery', 'Groceries', 54.15, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-24', '2026-10-25', '3246', 'LEXINGTON CO-OP', 'LEXINGTON CO-OP', 'Grocery', 'Groceries', 33.10, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-02', '2026-10-03', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-06', '2026-10-07', '3246', 'ANDERSONS FROZEN CUSTARD', 'ANDERSONS FROZEN CUSTARD', 'Dining', 'Eating out', 12.30, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-09', '2026-10-10', '3246', 'CHIPOTLE 2287', 'CHIPOTLE 2287', 'Dining', 'Eating out', 15.20, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-13', '2026-10-14', '3246', 'ZETTIS PIZZA', 'ZETTIS PIZZA', 'Dining', 'Eating out', 24.75, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-16', '2026-10-17', '3246', 'SATO RAMEN', 'SATO RAMEN', 'Dining', 'Eating out', 38.90, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-20', '2026-10-21', '3246', 'LA TOLTECA BUFFALO', 'LA TOLTECA BUFFALO', 'Dining', 'Eating out', 41.60, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-25', '2026-10-26', '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining', 'Eating out', 44.80, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-08', '2026-10-09', '3246', 'NFTA METRO', 'NFTA METRO', 'Travel', 'Transport', 25.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-14', '2026-10-15', '3246', 'DELTA SONIC GAS', 'DELTA SONIC GAS', 'Gas/Automotive', 'Transport', 31.50, 'imported'),
-  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-21', '2026-10-22', '3246', 'UBER TRIP HELP.UBER.COM', 'UBER TRIP HELP.UBER.COM', 'Travel', 'Transport', 9.50, 'imported');
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-01', '2026-10-02', '3246', 'UB CAMPUS HOUSING', 'UB CAMPUS HOUSING', 'Utilities', 'Housing and bills', 190.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-02', '2026-10-03', '3246', 'NYSEG ELECTRIC', 'NYSEG ELECTRIC', 'Utilities', 'Housing and bills', 110.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-03', '2026-10-04', '3246', 'NATIONAL FUEL GAS', 'NATIONAL FUEL GAS', 'Utilities', 'Housing and bills', 95.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-04', '2026-10-05', '3246', 'GEICO AUTO INSURANCE', 'GEICO AUTO INSURANCE', 'Insurance', 'Housing and bills', 150.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-05', '2026-10-06', '3246', 'VERIZON WIRELESS', 'VERIZON WIRELESS', 'Phone/Cable', 'Housing and bills', 85.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-06', '2026-10-07', '3246', 'SPECTRUM BUFFALO', 'SPECTRUM BUFFALO', 'Phone/Cable', 'Housing and bills', 90.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-05', '2026-10-06', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 128.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-12', '2026-10-13', '3246', 'TOPS MARKETS 0087', 'TOPS MARKETS 0087', 'Grocery', 'Groceries', 96.30, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-17', '2026-10-18', '3246', 'ALDI 72311', 'ALDI 72311', 'Grocery', 'Groceries', 54.15, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-24', '2026-10-25', '3246', 'LEXINGTON CO-OP', 'LEXINGTON CO-OP', 'Grocery', 'Groceries', 33.10, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-02', '2026-10-03', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-06', '2026-10-07', '3246', 'ANDERSONS FROZEN CUSTARD', 'ANDERSONS FROZEN CUSTARD', 'Dining', 'Eating out', 12.30, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-09', '2026-10-10', '3246', 'CHIPOTLE 2287', 'CHIPOTLE 2287', 'Dining', 'Eating out', 15.20, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-13', '2026-10-14', '3246', 'ZETTIS PIZZA', 'ZETTIS PIZZA', 'Dining', 'Eating out', 24.75, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-16', '2026-10-17', '3246', 'SATO RAMEN', 'SATO RAMEN', 'Dining', 'Eating out', 38.90, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-20', '2026-10-21', '3246', 'LA TOLTECA BUFFALO', 'LA TOLTECA BUFFALO', 'Dining', 'Eating out', 41.60, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-25', '2026-10-26', '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining', 'Eating out', 44.80, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-08', '2026-10-09', '3246', 'NFTA METRO', 'NFTA METRO', 'Travel', 'Transport', 25.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-14', '2026-10-15', '3246', 'DELTA SONIC GAS', 'DELTA SONIC GAS', 'Gas/Automotive', 'Transport', 31.50, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overviewdev'), '2026-10-21', '2026-10-22', '3246', 'UBER TRIP HELP.UBER.COM', 'UBER TRIP HELP.UBER.COM', 'Travel', 'Transport', 9.50, 'imported', 'USD');
 
 -- ---- edgesdev: 34 rows ----
-INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-01', '2026-10-02', '3246', 'UB CAMPUS HOUSING', 'UB CAMPUS HOUSING', 'Utilities', 'Housing and bills', 190.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-02', '2026-10-03', '3246', 'NYSEG ELECTRIC', 'NYSEG ELECTRIC', 'Utilities', 'Housing and bills', 110.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-03', '2026-10-04', '3246', 'NATIONAL FUEL GAS', 'NATIONAL FUEL GAS', 'Utilities', 'Housing and bills', 95.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-04', '2026-10-05', '3246', 'GEICO AUTO INSURANCE', 'GEICO AUTO INSURANCE', 'Insurance', 'Housing and bills', 150.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-05', '2026-10-06', '3246', 'VERIZON WIRELESS', 'VERIZON WIRELESS', 'Phone/Cable', 'Housing and bills', 85.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-06', '2026-10-07', '3246', 'SPECTRUM BUFFALO', 'SPECTRUM BUFFALO', 'Phone/Cable', 'Housing and bills', 90.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-05', '2026-10-06', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 128.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-12', '2026-10-13', '3246', 'TOPS MARKETS 0087', 'TOPS MARKETS 0087', 'Grocery', 'Groceries', 96.30, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-17', '2026-10-18', '3246', 'ALDI 72311', 'ALDI 72311', 'Grocery', 'Groceries', 54.15, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-24', '2026-10-25', '3246', 'LEXINGTON CO-OP', 'LEXINGTON CO-OP', 'Grocery', 'Groceries', 33.10, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-02', '2026-10-03', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-06', '2026-10-07', '3246', 'ANDERSONS FROZEN CUSTARD', 'ANDERSONS FROZEN CUSTARD', 'Dining', 'Eating out', 12.30, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-09', '2026-10-10', '3246', 'CHIPOTLE 2287', 'CHIPOTLE 2287', 'Dining', 'Eating out', 15.20, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-13', '2026-10-14', '3246', 'ZETTIS PIZZA', 'ZETTIS PIZZA', 'Dining', 'Eating out', 24.75, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-16', '2026-10-17', '3246', 'SATO RAMEN', 'SATO RAMEN', 'Dining', 'Eating out', 38.90, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-20', '2026-10-21', '3246', 'LA TOLTECA BUFFALO', 'LA TOLTECA BUFFALO', 'Dining', 'Eating out', 41.60, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-25', '2026-10-26', '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining', 'Eating out', 44.80, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-08', '2026-10-09', '3246', 'NFTA METRO', 'NFTA METRO', 'Travel', 'Transport', 25.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-14', '2026-10-15', '3246', 'DELTA SONIC GAS', 'DELTA SONIC GAS', 'Gas/Automotive', 'Transport', 31.50, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-21', '2026-10-22', '3246', 'UBER TRIP HELP.UBER.COM', 'UBER TRIP HELP.UBER.COM', 'Travel', 'Transport', 9.50, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-23', '2026-10-24', '3246', 'REDDYBIKESHA*REBUFFALO', 'REDDYBIKESHA*REBUFFALO', 'Other Services', 'Other', 5.46, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-26', '2026-10-27', '3246', 'SQ *UNLABELED VENDOR', 'SQ *UNLABELED VENDOR', NULL, 'Other', 17.25, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-19', '2026-10-20', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', -22.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-15', '2026-10-16', '3246', 'CAPITAL ONE MOBILE PYMT', 'CAPITAL ONE MOBILE PYMT', 'Payment/Credit', 'Other', -500.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-08-28', '2026-08-29', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 500.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-10', '2026-10-11', '3246', '<b>BOLD CAFE</b>', '<b>BOLD CAFE</b>', 'Dining', 'Eating out', 5.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-11', '2026-10-12', '3246', 'SMITH, JONES & CO', 'SMITH, JONES & CO', 'Other Services', 'Other', 12.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-22', '2026-10-23', '3246', 'O''BRIENS PUB', 'O''BRIENS PUB', 'Dining', 'Eating out', 19.99, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-07', '2026-10-08', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-07', '2026-10-08', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-18', '2026-10-19', '3246', 'BEST BUY 00412', 'BEST BUY 00412', 'Merchandise', 'Other', 1234.56, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-27', '2026-10-28', '3246', 'ZERO DOLLAR AUTH', 'ZERO DOLLAR AUTH', 'Other Services', 'Other', 0.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-12-31', '2027-01-01', '3246', 'FUTURE DATED CHARGE', 'FUTURE DATED CHARGE', 'Merchandise', 'Other', 42.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-29', '2026-10-30', '9911', 'SECOND CARD PURCHASE', 'SECOND CARD PURCHASE', 'Grocery', 'Groceries', 60.00, 'imported');
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-01', '2026-10-02', '3246', 'UB CAMPUS HOUSING', 'UB CAMPUS HOUSING', 'Utilities', 'Housing and bills', 190.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-02', '2026-10-03', '3246', 'NYSEG ELECTRIC', 'NYSEG ELECTRIC', 'Utilities', 'Housing and bills', 110.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-03', '2026-10-04', '3246', 'NATIONAL FUEL GAS', 'NATIONAL FUEL GAS', 'Utilities', 'Housing and bills', 95.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-04', '2026-10-05', '3246', 'GEICO AUTO INSURANCE', 'GEICO AUTO INSURANCE', 'Insurance', 'Housing and bills', 150.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-05', '2026-10-06', '3246', 'VERIZON WIRELESS', 'VERIZON WIRELESS', 'Phone/Cable', 'Housing and bills', 85.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-06', '2026-10-07', '3246', 'SPECTRUM BUFFALO', 'SPECTRUM BUFFALO', 'Phone/Cable', 'Housing and bills', 90.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-05', '2026-10-06', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 128.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-12', '2026-10-13', '3246', 'TOPS MARKETS 0087', 'TOPS MARKETS 0087', 'Grocery', 'Groceries', 96.30, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-17', '2026-10-18', '3246', 'ALDI 72311', 'ALDI 72311', 'Grocery', 'Groceries', 54.15, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-24', '2026-10-25', '3246', 'LEXINGTON CO-OP', 'LEXINGTON CO-OP', 'Grocery', 'Groceries', 33.10, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-02', '2026-10-03', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-06', '2026-10-07', '3246', 'ANDERSONS FROZEN CUSTARD', 'ANDERSONS FROZEN CUSTARD', 'Dining', 'Eating out', 12.30, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-09', '2026-10-10', '3246', 'CHIPOTLE 2287', 'CHIPOTLE 2287', 'Dining', 'Eating out', 15.20, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-13', '2026-10-14', '3246', 'ZETTIS PIZZA', 'ZETTIS PIZZA', 'Dining', 'Eating out', 24.75, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-16', '2026-10-17', '3246', 'SATO RAMEN', 'SATO RAMEN', 'Dining', 'Eating out', 38.90, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-20', '2026-10-21', '3246', 'LA TOLTECA BUFFALO', 'LA TOLTECA BUFFALO', 'Dining', 'Eating out', 41.60, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-25', '2026-10-26', '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining', 'Eating out', 44.80, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-08', '2026-10-09', '3246', 'NFTA METRO', 'NFTA METRO', 'Travel', 'Transport', 25.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-14', '2026-10-15', '3246', 'DELTA SONIC GAS', 'DELTA SONIC GAS', 'Gas/Automotive', 'Transport', 31.50, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-21', '2026-10-22', '3246', 'UBER TRIP HELP.UBER.COM', 'UBER TRIP HELP.UBER.COM', 'Travel', 'Transport', 9.50, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-23', '2026-10-24', '3246', 'REDDYBIKESHA*REBUFFALO', 'REDDYBIKESHA*REBUFFALO', 'Other Services', 'Other', 5.46, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-26', '2026-10-27', '3246', 'SQ *UNLABELED VENDOR', 'SQ *UNLABELED VENDOR', NULL, 'Other', 17.25, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-19', '2026-10-20', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', -22.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-15', '2026-10-16', '3246', 'CAPITAL ONE MOBILE PYMT', 'CAPITAL ONE MOBILE PYMT', 'Payment/Credit', 'Other', -500.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-08-28', '2026-08-29', '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 500.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-10', '2026-10-11', '3246', '<b>BOLD CAFE</b>', '<b>BOLD CAFE</b>', 'Dining', 'Eating out', 5.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-11', '2026-10-12', '3246', 'SMITH, JONES & CO', 'SMITH, JONES & CO', 'Other Services', 'Other', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-22', '2026-10-23', '3246', 'O''BRIENS PUB', 'O''BRIENS PUB', 'Dining', 'Eating out', 19.99, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-07', '2026-10-08', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-07', '2026-10-08', '3246', 'TIM HORTONS #4412', 'TIM HORTONS #4412', 'Dining', 'Eating out', 8.45, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-18', '2026-10-19', '3246', 'BEST BUY 00412', 'BEST BUY 00412', 'Merchandise', 'Other', 1234.56, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-27', '2026-10-28', '3246', 'ZERO DOLLAR AUTH', 'ZERO DOLLAR AUTH', 'Other Services', 'Other', 0.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-12-31', '2027-01-01', '3246', 'FUTURE DATED CHARGE', 'FUTURE DATED CHARGE', 'Merchandise', 'Other', 42.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edgesdev'), '2026-10-29', '2026-10-30', '9911', 'SECOND CARD PURCHASE', 'SECOND CARD PURCHASE', 'Grocery', 'Groceries', 60.00, 'imported', 'USD');
 
 -- emptydev deliberately has no transactions.
 
@@ -84,28 +84,172 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
 
 DELETE FROM users WHERE username IN ('budgetdev','budgetdev2');
 
-INSERT INTO users (username, password) VALUES
-  ('budgetdev',  '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.'),
-  ('budgetdev2', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.');
+INSERT INTO users (username, password, currency) VALUES
+  ('budgetdev',  '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('budgetdev2', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
 
 -- ---- budgetdev: 7 transactions this month ----
 --   Groceries  148.75 + 111.25            = 260.00  (of 400 -> 65%)
 --   Eating out  62.40 +   9.10 +  78.50    = 150.00  (of 300 -> 50%)
 --   Transport   25.00 + 115.00             = 140.00  (of 400 -> 35%)
 --   Header: spent 550.00 of budget 1,100.00 -> 50% used
-INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'WEGMANS #0342',      'WEGMANS #0342',      'Grocery',        'Groceries',  148.75, 'imported'),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-07'), NULL, '3246', 'TOPS MARKETS 0087',  'TOPS MARKETS 0087',  'Grocery',        'Groceries',  111.25, 'imported'),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-09'), NULL, '3246', 'ZETTIS PIZZA',       'ZETTIS PIZZA',       'Dining',         'Eating out',  62.40, 'imported'),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), NULL, '3246', 'TIM HORTONS #4412',  'TIM HORTONS #4412',  'Dining',         'Eating out',   9.10, 'imported'),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-13'), NULL, '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining',         'Eating out',  78.50, 'imported'),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',         'NFTA METRO',         'Travel',         'Transport',   25.00, 'imported'),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-17'), NULL, '3246', 'DELTA SONIC GAS',    'DELTA SONIC GAS',    'Gas/Automotive', 'Transport',  115.00, 'imported');
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'WEGMANS #0342',      'WEGMANS #0342',      'Grocery',        'Groceries',  148.75, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-07'), NULL, '3246', 'TOPS MARKETS 0087',  'TOPS MARKETS 0087',  'Grocery',        'Groceries',  111.25, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-09'), NULL, '3246', 'ZETTIS PIZZA',       'ZETTIS PIZZA',       'Dining',         'Eating out',  62.40, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), NULL, '3246', 'TIM HORTONS #4412',  'TIM HORTONS #4412',  'Dining',         'Eating out',   9.10, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-13'), NULL, '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining',         'Eating out',  78.50, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',         'NFTA METRO',         'Travel',         'Transport',   25.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), DATE_FORMAT(CURDATE(), '%Y-%m-17'), NULL, '3246', 'DELTA SONIC GAS',    'DELTA SONIC GAS',    'Gas/Automotive', 'Transport',  115.00, 'imported', 'USD');
 
 -- ---- budgetdev: budgets ----
-INSERT INTO budgets (user_id, category, amount) VALUES
-  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Groceries',  400.00),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Eating out', 300.00),
-  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Transport',  400.00);
+INSERT INTO budgets (user_id, category, amount, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Groceries',  400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Eating out', 300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetdev'), 'Transport',  400.00, 'USD');
 
 -- budgetdev2 deliberately has no transactions and no budgets (empty state).
+
+-- ===========================================================================
+-- Card #226 (budget alerts, backend) test accounts.
+-- Five accounts that each exercise one branch of budget_alert(): a mix of
+-- Heads up / Warning / none, the 50% and 90% exact boundaries, the floored
+-- 89% rounding case, a zero budget, and an all-calm account with no alerts.
+-- Every account above is left exactly as it was.
+--
+-- Each password is unique (shown next to its account) and its bcrypt hash was
+-- generated with PHP password_hash($pw, PASSWORD_BCRYPT). Transactions are
+-- dated inside the CURRENT month (days 05-20) via DATE_FORMAT(CURDATE(), ...),
+-- so the figures hold in any month the tests run. Safe to re-run: these five
+-- accounts are deleted and recreated.
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('mixed60','edge60','round60','zero60','calm60');
+
+INSERT INTO users (username, password) VALUES
+  ('mixed60', '$2y$12$c7huDCnuIXqZaeB/GCv2WO.roB89ihXJDEHyVpRXYdjBoI2lEcZNa'),  -- Mixed60Budget!
+  ('edge60',  '$2y$12$bY0mWJSIcJbsnDemHrYFkewlDq0M6a.RiE.XP1U2LIl5t8rHugUnq'),  -- Edge60Budget!
+  ('round60', '$2y$12$NJtwIZTK89lWnLSTWhJ6.ebsWCPXRHdPoA9rsCp0J93/0eswO3Qau'),  -- Round60Budget!
+  ('zero60',  '$2y$12$hPXWK9AktvlXRRv0VaIxVuXV6q26yKtPSsMjvT46hLCPzvg6dnPpG'),  -- Zero60Budget!
+  ('calm60',  '$2y$12$EsceC20jYzko4M3W18Ggu.I2uymITiATv.ji1TXdgx60SEfR1Ot1W');  -- Calm60Budget!
+
+-- ---- mixed60: Heads up (Groceries 60%), Warning (Dining 92%), none (49%) ----
+--   Groceries     70.00 +  50.00 = 120.00  (of 200 -> 60%  Heads up)
+--   Dining        60.00 +  32.00 =  92.00  (of 100 -> 92%  Warning)
+--   Transportation             49.00       (of 100 -> 49%  no alert)
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'mixed60'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'WEGMANS #0342',      'WEGMANS #0342',      'Grocery', 'Groceries',       70.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'mixed60'), DATE_FORMAT(CURDATE(), '%Y-%m-07'), NULL, '3246', 'TOPS MARKETS 0087',  'TOPS MARKETS 0087',  'Grocery', 'Groceries',       50.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'mixed60'), DATE_FORMAT(CURDATE(), '%Y-%m-09'), NULL, '3246', 'ZETTIS PIZZA',       'ZETTIS PIZZA',       'Dining',  'Dining',          60.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'mixed60'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), NULL, '3246', 'DUFFS FAMOUS WINGS', 'DUFFS FAMOUS WINGS', 'Dining',  'Dining',          32.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'mixed60'), DATE_FORMAT(CURDATE(), '%Y-%m-13'), NULL, '3246', 'NFTA METRO',         'NFTA METRO',         'Travel',  'Transportation',  49.00, 'imported');
+
+INSERT INTO budgets (user_id, category, amount) VALUES
+  ((SELECT id FROM users WHERE username = 'mixed60'), 'Groceries',      200.00),
+  ((SELECT id FROM users WHERE username = 'mixed60'), 'Dining',         100.00),
+  ((SELECT id FROM users WHERE username = 'mixed60'), 'Transportation', 100.00);
+
+-- ---- edge60: the exact boundaries -- 50% Heads up and 90% Warning ----
+--   Entertainment          50.00        (of 100 -> 50%  Heads up, lower bound)
+--   Shopping     100.00 +  80.00 = 180.00  (of 200 -> 90%  Warning, lower bound)
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'edge60'), DATE_FORMAT(CURDATE(), '%Y-%m-06'), NULL, '3246', 'AMC THEATRES',    'AMC THEATRES',    'Entertainment', 'Entertainment',  50.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'edge60'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'TARGET 1234',     'TARGET 1234',     'Merchandise',   'Shopping',      100.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'edge60'), DATE_FORMAT(CURDATE(), '%Y-%m-14'), NULL, '3246', 'BEST BUY 00412',  'BEST BUY 00412',  'Merchandise',   'Shopping',       80.00, 'imported');
+
+INSERT INTO budgets (user_id, category, amount) VALUES
+  ((SELECT id FROM users WHERE username = 'edge60'), 'Entertainment', 100.00),
+  ((SELECT id FROM users WHERE username = 'edge60'), 'Shopping',      200.00);
+
+-- ---- round60: floored percent -- 179.99 of 200 is 89%, a Heads up, NOT a Warning ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'round60'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'WEGMANS #0342',     'WEGMANS #0342',     'Grocery', 'Groceries', 100.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'round60'), DATE_FORMAT(CURDATE(), '%Y-%m-16'), NULL, '3246', 'TOPS MARKETS 0087', 'TOPS MARKETS 0087', 'Grocery', 'Groceries',  79.99, 'imported');
+
+INSERT INTO budgets (user_id, category, amount) VALUES
+  ((SELECT id FROM users WHERE username = 'round60'), 'Groceries', 200.00);
+
+-- ---- zero60: a zero budget -- no alert (budget <= 0), no spending ----
+INSERT INTO budgets (user_id, category, amount) VALUES
+  ((SELECT id FROM users WHERE username = 'zero60'), 'Bills', 0.00);
+
+-- ---- calm60: everything under 50% -- no alerts at all ----
+--   Groceries  98.00  (of 200 -> 49%)
+--   Dining     40.00  (of 100 -> 40%)
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'calm60'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'WEGMANS #0342', 'WEGMANS #0342', 'Grocery', 'Groceries', 98.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'calm60'), DATE_FORMAT(CURDATE(), '%Y-%m-20'), NULL, '3246', 'ZETTIS PIZZA',  'ZETTIS PIZZA',  'Dining',  'Dining',    40.00, 'imported');
+
+INSERT INTO budgets (user_id, category, amount) VALUES
+  ((SELECT id FROM users WHERE username = 'calm60'), 'Groceries', 200.00),
+  ((SELECT id FROM users WHERE username = 'calm60'), 'Dining',    100.00);
+
+-- ===========================================================================
+-- Card #203 (transaction search, backend) test data for user 'bob'.
+-- bob is owned by the team seeder (db/seed-data.php), which gives him the
+-- password 'secretpassword' and his subscriptions. seed.sql runs BEFORE that
+-- seeder, so we only make sure the row exists (INSERT IGNORE; the seeder sets
+-- the real password right after) and seed three transactions to search over.
+-- We touch bob's TRANSACTIONS only -- never his user row's password or his
+-- subscriptions. The bcrypt hash below (of 'secretpassword', made with PHP
+-- password_hash) is just a stand-in used if bob does not exist yet.
+-- Amounts are positive because purchases are positive in Slushie.
+-- ===========================================================================
+
+INSERT IGNORE INTO users (username, password) VALUES
+  ('bob', '$2y$12$YvYIEbJcepwggQnGRcmJQ.CZC29bz1prW3QutuqVmDqSDNE2Ek2U2');
+
+DELETE FROM transactions WHERE user_id = (SELECT id FROM users WHERE username = 'bob');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source) VALUES
+  ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'amazon', 'amazon', NULL, 'Shopping',  42.13, 'imported'),
+  ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'nike',   'nike',   NULL, 'Clothing',  50.00, 'imported'),
+  ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'apple',  'apple',  NULL, 'Shopping',  50.00, 'imported');
+
+-- ===========================================================================
+-- Card #274 (income by source, backend) story account.
+-- The user story's acceptance tests log in on cattle as worker99@slushie.com
+-- with password 'secretpassword' (bcrypt hash made with PHP password_hash).
+-- Every account above is left exactly as it was. Safe to re-run: this account
+-- is deleted (its transactions go with it, ON DELETE CASCADE) and recreated.
+-- Income uses the 'Income' category and positive amounts, the same as the
+-- rest of Slushie (Add Transaction always saves positive amounts).
+--   Acme Corp         1600.00 + 1600.00 = 3200.00
+--   DoorDash           300.00 +  350.00 =  650.00
+--   Freelance Design   450.00           =  450.00
+--   Wegmans Groceries   85.20 is Groceries, not income
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'worker99@slushie.com';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('worker99@slushie.com', '$2y$12$GHMmCknNVkuuOs/Iepge1eKKvrfih6xUYub8xtUVs84exAd4hiWta', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-01', NULL, NULL, 'Acme Corp',         'Acme Corp',         NULL, 'Income',    1600.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-15', NULL, NULL, 'Acme Corp',         'Acme Corp',         NULL, 'Income',    1600.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-05', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-12', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     350.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-08', NULL, NULL, 'Freelance Design',  'Freelance Design',  NULL, 'Income',     450.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-03', NULL, NULL, 'Wegmans Groceries', 'Wegmans Groceries', NULL, 'Groceries',   85.20, 'imported', 'USD');
+
+-- ===========================================================================
+-- Card #196 (KeyBank CSV import, frontend) test accounts.
+-- trnscur1 is the aptitude (dev) login and trnscur1U is the cattle login used in
+-- the written tests. Both have the password 'Slushie2026!' and the same two starting
+-- transactions, so the import tests start from the same list.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('trnscur1', 'trnscur1U');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('trnscur1',  '$2y$12$Q3VvvaRVBV9p/D4MRseeDu0cOjcAHaaCaOIniysko1Ci6rhv8HR.C', 'USD'),
+  ('trnscur1U', '$2y$12$Q3VvvaRVBV9p/D4MRseeDu0cOjcAHaaCaOIniysko1Ci6rhv8HR.C', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD');

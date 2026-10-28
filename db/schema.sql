@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
+    currency VARCHAR(8) NOT NULL DEFAULT 'USD',
+    payday DATE NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -25,9 +27,11 @@ CREATE TABLE IF NOT EXISTS bills (
     user_id              INT            NOT NULL,
     name                 VARCHAR(255)   NOT NULL,
     amount               DECIMAL(10, 2) NOT NULL,
+    currency             VARCHAR(8) NOT NULL DEFAULT 'USD',
     due_date             DATE           NOT NULL,
     recurrence           VARCHAR(16)    NOT NULL DEFAULT 'none',
     custom_interval_days INT            NULL,
+    reminder_days        INT            NOT NULL DEFAULT 0,
     KEY idx_bills_user_due (user_id, due_date, id),
     CONSTRAINT fk_bills_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -49,6 +53,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     bank_category    VARCHAR(50)    NULL,
     category         VARCHAR(50)    NOT NULL DEFAULT 'Other',
     amount           DECIMAL(10, 2) NOT NULL,
+    currency         VARCHAR(8) NOT NULL DEFAULT 'USD',
     source           ENUM('imported', 'manual') NOT NULL DEFAULT 'imported',
     created_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_tx_user_date (user_id, transaction_date),
@@ -64,6 +69,7 @@ CREATE TABLE IF NOT EXISTS budgets (
     user_id  INT            NOT NULL,
     category VARCHAR(50)    NOT NULL,
     amount   DECIMAL(10, 2) NOT NULL,
+    currency VARCHAR(8) NOT NULL DEFAULT 'USD',
     UNIQUE KEY uq_budget_user_category (user_id, category),
     CONSTRAINT fk_budget_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -104,6 +110,7 @@ SET t.category = COALESCE(m.category, 'Other');
 --    A goal's saved amount is the SUM of its goal_contributions rows, so
 --    "Saved This Month" is the same rows filtered to the current month.
 --    term is 'short' or 'long'. completed_on is set once the goal is reached.
+--    target_date and monthly_contribution are optional (editable goals).
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS goals (
     id            INT AUTO_INCREMENT PRIMARY KEY,
@@ -111,7 +118,11 @@ CREATE TABLE IF NOT EXISTS goals (
     name          VARCHAR(255)   NOT NULL,
     term          ENUM('short', 'long') NOT NULL DEFAULT 'short',
     target_amount DECIMAL(10, 2) NOT NULL,
+    currency      VARCHAR(8) NOT NULL DEFAULT 'USD',
     completed_on  DATE           NULL,
+    target_date   DATE           NULL,
+    monthly_contribution DECIMAL(10, 2) NULL,
+    monthly_currency VARCHAR(8) NOT NULL DEFAULT 'USD',
     KEY idx_goals_user (user_id, id),
     CONSTRAINT fk_goals_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -120,6 +131,7 @@ CREATE TABLE IF NOT EXISTS goal_contributions (
     id             INT AUTO_INCREMENT PRIMARY KEY,
     goal_id        INT            NOT NULL,
     amount         DECIMAL(10, 2) NOT NULL,
+    currency       VARCHAR(8) NOT NULL DEFAULT 'USD',
     contributed_on DATE           NOT NULL,
     KEY idx_contrib_goal_date (goal_id, contributed_on),
     CONSTRAINT fk_contrib_goal FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE
@@ -133,8 +145,36 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     user_id        INT            NOT NULL,
     name           VARCHAR(255)   NOT NULL,
     amount         DECIMAL(10, 2) NOT NULL,
+    currency       VARCHAR(8) NOT NULL DEFAULT 'USD',
     billing_period VARCHAR(50)    NOT NULL,
+    start_date     DATE           NULL,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_subscriptions_user (user_id),
     CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT            NOT NULL,
+    name          VARCHAR(255)   NOT NULL,
+    type          VARCHAR(32)    NOT NULL,
+    balance       DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    interest_rate DECIMAL(6, 2)  NULL,
+    due_date      DATE           NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_accounts_user (user_id),
+    CONSTRAINT fk_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 8. Profile pictures (card #279)
+--    At most one picture per user: user_id is the primary key, so a new upload
+--    replaces the old one. mime is 'image/jpeg' or 'image/png'.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS profile_pictures (
+    user_id    INT         NOT NULL PRIMARY KEY,
+    mime       VARCHAR(20) NOT NULL,
+    data       MEDIUMBLOB  NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_profile_pictures_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,1106 @@
+{
+  "info": {
+    "name": "Income over time",
+    "description": "Apply db/schema.sql, then db/seed-income.sql. Set base_url to the app root without /api or a trailing slash, and keep Postman's cookie jar enabled. Both seeded accounts use income_password (default Slushie2026!). Run the full collection with run_freelance_tests=false for the baseline checks. After applying db/seed-income-freelance.sql, set run_freelance_tests=true and run again to check September's 2800.00 total; baseline requests are then skipped. Reapply db/seed-income.sql and reset the flag to false to return to baseline. Fixtures are created only through SQL. Currency checks change the dedicated iotcurrency user's preference and restore USD at the end.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "income_password",
+      "value": "Slushie2026!",
+      "type": "string"
+    },
+    {
+      "key": "run_freelance_tests",
+      "value": "false",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.request.url.toString().includes('/api/income.php')) {",
+          "    pm.test('Income response is JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json\\b/i));",
+          "    pm.test('Income response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Baseline",
+      "description": "Run after db/seed-income.sql with run_freelance_tests=false. Checks include validation, authentication, ownership, and currency conversion; settings are restored to USD.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (String(pm.variables.get('run_freelance_tests')).toLowerCase() === 'true') {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "00 - Logout (start clean)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+                  "['income_csrf_token', 'income_rates'].forEach(key => pm.collectionVariables.unset(key));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "01 - Authentication required",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Authentication required.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Login as IOT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{base_url}}/api/login.php",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "iot"
+                },
+                {
+                  "key": "password",
+                  "value": "{{income_password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirects to the overview', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - Test 1: July–September income excludes Shopping",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-07-01&end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-07\",\"income\":2100,\"currency\":\"USD\"},{\"month\":\"2026-08\",\"income\":2200,\"currency\":\"USD\"},{\"month\":\"2026-09\",\"income\":2300,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Test 2: June–August custom range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-06-01&end=2026-08-31"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-06\",\"income\":2000,\"currency\":\"USD\"},{\"month\":\"2026-07\",\"income\":2100,\"currency\":\"USD\"},{\"month\":\"2026-08\",\"income\":2200,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Test 4: Month without income",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-05-01&end=2026-06-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-05\",\"income\":0,\"currency\":\"USD\"},{\"month\":\"2026-06\",\"income\":2000,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Completely empty range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-03-01&end=2026-04-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-03\",\"income\":0,\"currency\":\"USD\"},{\"month\":\"2026-04\",\"income\":0,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Exact dates exclude transactions outside partial months",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-06-16&end=2026-08-14"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-06\",\"income\":0,\"currency\":\"USD\"},{\"month\":\"2026-07\",\"income\":2100,\"currency\":\"USD\"},{\"month\":\"2026-08\",\"income\":0,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - A single day includes income on that date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-09-15&end=2026-09-15"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-09\",\"income\":2300,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 - Default range includes the current month through today",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const now = new Date(pm.response.headers.get('Date') || Date.now());",
+                  "const [currentMonth, day, year] = now.toLocaleDateString('en-US', {",
+                  "    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'",
+                  "}).split('/');",
+                  "const today = year + '-' + currentMonth + '-' + day;",
+                  "const fixtures = [['2026-06-15', 2000], ['2026-07-15', 2100], ['2026-08-15', 2200], ['2026-09-15', 2300]];",
+                  "const expected = [-2, -1, 0].map(offset => {",
+                  "    const month = new Date(Date.UTC(Number(year), Number(currentMonth) - 1 + offset, 1)).toISOString().slice(0, 7);",
+                  "    const income = fixtures.filter(([date]) => date.startsWith(month) && date <= today)",
+                  "        .reduce((sum, [, amount]) => sum + amount, 0);",
+                  "    return {month, income, currency: 'USD'};",
+                  "});",
+                  "pm.test('Three chronological months, including income only through today in New York', () => {",
+                  "    pm.expect(pm.response.json()).to.eql(expected);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Test 5: Reversed range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-09-30&end=2026-07-01"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Invalid date range.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Test 6: Invalid date text",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=banana&end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Invalid date.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - Impossible calendar date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-02-29&end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Invalid date.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 - Missing start date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Invalid date.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 - Missing end date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-07-01"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Invalid date.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 - Non-string date",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start%5B%5D=2026-07-01&end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({\"error\":\"Invalid date.\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 - Unsupported method",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
+                  "pm.test('Only GET is allowed', () => pm.expect(pm.response.headers.get('Allow')).to.eql('GET'));",
+                  "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Method not allowed.'}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 - Username parameter cannot select another user's income",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-01-01&end=2026-01-31&username=iotcurrency"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-01\",\"income\":0,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 - Logout IOT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "19 - Login as iotcurrency",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{base_url}}/api/login.php",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "iotcurrency"
+                },
+                {
+                  "key": "password",
+                  "value": "{{income_password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirects to the overview', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "20 - Load currency rates and settings CSRF token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/settings.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const settings = pm.response.json();",
+                  "pm.test('SQL seed sets USD and settings provide a CSRF token', () => {",
+                  "    pm.expect(settings.currency).to.eql('USD');",
+                  "    pm.expect(settings.csrfToken).to.be.a('string').and.not.empty;",
+                  "});",
+                  "const rates = {};",
+                  "settings.currencies.forEach(currency => {",
+                  "    rates[currency.code] = {",
+                  "        rate: Number(currency.rateNumerator) / Number(currency.rateDenominator),",
+                  "        precision: currency.precision",
+                  "    };",
+                  "});",
+                  "pm.test('USD, EUR, and JPY rates are available', () => {",
+                  "    ['USD', 'EUR', 'JPY'].forEach(code => pm.expect(rates[code].rate).to.be.above(0));",
+                  "});",
+                  "pm.collectionVariables.set('income_csrf_token', settings.csrfToken);",
+                  "pm.collectionVariables.set('income_rates', JSON.stringify(rates));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 - IOT's income is not visible to iotcurrency",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-07-01&end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-07\",\"income\":0,\"currency\":\"USD\"},{\"month\":\"2026-08\",\"income\":0,\"currency\":\"USD\"},{\"month\":\"2026-09\",\"income\":0,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 - Mixed-currency income in USD",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-01-01&end=2026-01-31"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rates = JSON.parse(pm.collectionVariables.get('income_rates'));",
+                  "const target = rates['USD'];",
+                  "const income = Number((100 * target.rate / rates.USD.rate + 100 * target.rate / rates.EUR.rate).toFixed(target.precision));",
+                  "pm.test('Mixed USD/EUR income is converted and rounded to USD', () => {",
+                  "    pm.expect(pm.response.json()).to.eql([{month: '2026-01', income, currency: 'USD'}]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 - Select EUR",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{income_csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/settings.php",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currency\":\"EUR\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Currency is EUR', () => pm.expect(pm.response.json()).to.eql({\"currency\":\"EUR\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 - Mixed-currency income in EUR",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-01-01&end=2026-01-31"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rates = JSON.parse(pm.collectionVariables.get('income_rates'));",
+                  "const target = rates['EUR'];",
+                  "const income = Number((100 * target.rate / rates.USD.rate + 100 * target.rate / rates.EUR.rate).toFixed(target.precision));",
+                  "pm.test('Mixed USD/EUR income is converted and rounded to EUR', () => {",
+                  "    pm.expect(pm.response.json()).to.eql([{month: '2026-01', income, currency: 'EUR'}]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 - Select JPY",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{income_csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/settings.php",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currency\":\"JPY\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Currency is JPY', () => pm.expect(pm.response.json()).to.eql({\"currency\":\"JPY\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 - JPY uses zero decimal places",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-01-01&end=2026-01-31"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rates = JSON.parse(pm.collectionVariables.get('income_rates'));",
+                  "const target = rates['JPY'];",
+                  "const income = Number((100 * target.rate / rates.USD.rate + 100 * target.rate / rates.EUR.rate).toFixed(target.precision));",
+                  "pm.test('Mixed USD/EUR income is converted and rounded to JPY', () => {",
+                  "    pm.expect(pm.response.json()).to.eql([{month: '2026-01', income, currency: 'JPY'}]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 - Restore USD",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{income_csrf_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/settings.php",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currency\":\"USD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Currency is USD', () => pm.expect(pm.response.json()).to.eql({\"currency\":\"USD\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 - Income follows the restored USD setting",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-01-01&end=2026-01-31"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rates = JSON.parse(pm.collectionVariables.get('income_rates'));",
+                  "const target = rates['USD'];",
+                  "const income = Number((100 * target.rate / rates.USD.rate + 100 * target.rate / rates.EUR.rate).toFixed(target.precision));",
+                  "pm.test('Mixed USD/EUR income is converted and rounded to USD', () => {",
+                  "    pm.expect(pm.response.json()).to.eql([{month: '2026-01', income, currency: 'USD'}]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 - Logout and clear temporary collection variables",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+                  "['income_csrf_token', 'income_rates'].forEach(key => pm.collectionVariables.unset(key));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optional Freelance",
+      "description": "Run after db/seed-income.sql and db/seed-income-freelance.sql with run_freelance_tests=true. This folder is skipped by default.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (String(pm.variables.get('run_freelance_tests')).toLowerCase() !== 'true') {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "00 - Logout (start clean)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+                  "['income_csrf_token', 'income_rates'].forEach(key => pm.collectionVariables.unset(key));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "01 - Login as IOT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{base_url}}/api/login.php",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "iot"
+                },
+                {
+                  "key": "password",
+                  "value": "{{income_password}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirects to the overview', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Test 3: Multiple income transactions total 2800",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/income.php?start=2026-09-01&end=2026-09-30"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Monthly income matches the SQL fixtures', () => pm.expect(pm.response.json()).to.eql([{\"month\":\"2026-09\",\"income\":2800,\"currency\":\"USD\"}]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout.php"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    }
+  ]
+}

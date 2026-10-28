@@ -1,0 +1,1906 @@
+{
+  "info": {
+    "name": "Task 264",
+    "description": "Transaction category API checks (card #264). Run the whole collection in order with the Collection Runner, against a server where db/seed-categories.sql has been applied (accounts catdev and catdev2, password secretpassword). Set base_url to the server's cse-442q URL with no /api and no trailing slash. It ends with every transaction back at its starting category, so it can be re-run without re-seeding.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Logout (start clean)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "01 - Logged out recategorize is rejected (Test 9)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Error is Authentication required.', () => pm.expect(pm.response.json().error).to.equal('Authentication required.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id=1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "1"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Coffee\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Login as catdev",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "catdev"
+            },
+            {
+              "key": "password",
+              "value": "{{catdev_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "03 - List transactions and note the ids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "const need = (merchant, desc) => rows.find(r => r.merchant === merchant && (desc === undefined || r.description === desc));",
+              "pm.test('catdev is seeded (run db/seed-categories.sql if not)', () => { pm.expect(need('Amazon')).to.exist; pm.expect(need('Starbucks')).to.exist; pm.expect(need('Shell')).to.exist; });",
+              "pm.test('Amazon has four transactions (one spelled AMAZON)', () => pm.expect(rows.filter(r => r.merchant.toLowerCase() === 'amazon').length).to.equal(4));",
+              "pm.collectionVariables.set('amazon_id', String(need('Amazon', 'School Supplies').id));",
+              "pm.collectionVariables.set('starbucks_id', String(need('Starbucks').id));",
+              "pm.collectionVariables.set('shell_id', String(rows.find(r => r.merchant === 'Shell' && r.amount === '40.00').id));",
+              "pm.collectionVariables.set('shell_old_id', String(rows.find(r => r.merchant === 'Shell' && r.amount === '300.00').id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Budgets and months covered before any change (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "const list = Array.isArray(b) ? b : (b.budgets || []);",
+              "pm.test('Shopping budget has spent 175.00', () => pm.expect(list.find(x => x.category === 'Shopping').spent).to.equal(175));",
+              "pm.test('Gifts budget has spent 0', () => pm.expect(list.find(x => x.category === 'Gifts').spent).to.equal(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/budgets.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "budgets.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Months covered before any change (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('essential_monthly is 100', () => pm.expect(pm.response.json().essential_monthly).to.equal(100));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=catdev",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "catdev"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Recategorize one transaction (Test 1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const t = pm.response.json();",
+              "pm.test('Category is Coffee', () => pm.expect(t.category).to.equal('Coffee'));",
+              "pm.test('No updated count for a single change', () => pm.expect(t).to.not.have.property('updated'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{starbucks_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{starbucks_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Coffee\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - The list shows it and nothing else changed (Test 1)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "const by = id => rows.find(r => r.id === pm.collectionVariables.get(id));",
+              "pm.test('Starbucks is Coffee', () => pm.expect(by('starbucks_id').category).to.equal('Coffee'));",
+              "pm.test('Shell is still Transport', () => pm.expect(by('shell_id').category).to.equal('Transport'));",
+              "pm.test('Amazon is still Shopping', () => rows.filter(r => r.merchant.toLowerCase() === 'amazon').forEach(r => pm.expect(r.category).to.equal('Shopping')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Search finds it under the new category (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test('Starbucks is found by Coffee', () => pm.expect(rows.some(r => r.merchant === 'Starbucks' && r.category === 'Coffee')).to.equal(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_search.php?search=Coffee",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_search.php"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "Coffee"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Spending trends moved it to the new category (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const cats = pm.response.json().categories;",
+              "const find = n => cats.find(c => c.category === n);",
+              "pm.test('Coffee has 6.00 this month', () => pm.expect(find('Coffee').this_month).to.equal(6));",
+              "pm.test('Eating out is gone', () => pm.expect(find('Eating out')).to.equal(undefined));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/category_trends.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "category_trends.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Category is matched ignoring case and spaces (Test 3)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Saved with the list spelling Fuel', () => pm.expect(pm.response.json().category).to.equal('Fuel'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \" fuel \"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Fuel counts with Transport for months covered (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_old_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_old_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Fuel\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Months covered is unchanged by Transport to Fuel (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('essential_monthly is still 100', () => pm.expect(pm.response.json().essential_monthly).to.equal(100));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=catdev",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "catdev"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 - Move a purchase to Income (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Income\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 - Income by source now includes it (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const g = pm.response.json();",
+              "pm.test('Shell is an income source of 40.00', () => pm.expect(g.find(x => x.source === 'Shell').total).to.equal('40.00'));",
+              "pm.test('Acme Payroll is still there', () => pm.expect(g.find(x => x.source === 'Acme Payroll').total).to.equal('2000.00'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/income_by_source.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "income_by_source.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "15 - Spending trends no longer count it (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const cats = pm.response.json().categories;",
+              "pm.test('No Income or Fuel spending this month', () => { pm.expect(cats.find(c => c.category === 'Income')).to.equal(undefined); pm.expect(cats.find(c => c.category === 'Fuel' && c.this_month > 0)).to.equal(undefined); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/category_trends.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "category_trends.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "16 - Move it back to Fuel (Test 2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Fuel\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "17 - Unknown category is rejected (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is Please choose a valid category.', () => pm.expect(pm.response.json().error).to.equal('Please choose a valid category.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{starbucks_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{starbucks_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Dogs\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "18 - Blank category is rejected (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is Please choose a valid category.', () => pm.expect(pm.response.json().error).to.equal('Please choose a valid category.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{starbucks_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{starbucks_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "19 - A category that is not text is rejected (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is Please choose a valid category.', () => pm.expect(pm.response.json().error).to.equal('Please choose a valid category.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{starbucks_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{starbucks_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": 5}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "20 - Rejected changes were not saved (Test 4)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "const by = id => rows.find(r => r.id === pm.collectionVariables.get(id));",
+              "pm.test('Starbucks is still Coffee', () => pm.expect(by('starbucks_id').category).to.equal('Coffee'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "21 - Recategorize every transaction from a merchant (Test 5)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const t = pm.response.json();",
+              "pm.test('Category is Gifts', () => pm.expect(t.category).to.equal('Gifts'));",
+              "pm.test('Four transactions changed, AMAZON included', () => pm.expect(t.updated).to.equal(4));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{amazon_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{amazon_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Gifts\", \"applyTo\": \"merchant\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "22 - All Amazon rows changed, others did not (Test 5)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "const by = id => rows.find(r => r.id === pm.collectionVariables.get(id));",
+              "pm.test('All four Amazon rows are Gifts', () => { const a = rows.filter(r => r.merchant.toLowerCase() === 'amazon'); pm.expect(a.length).to.equal(4); a.forEach(r => pm.expect(r.category).to.equal('Gifts')); });",
+              "pm.test('Starbucks is still Coffee', () => pm.expect(by('starbucks_id').category).to.equal('Coffee'));",
+              "pm.test('Shell is still Fuel', () => pm.expect(by('shell_id').category).to.equal('Fuel'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "23 - Budgets follow the merchant-wide change (Test 5)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "const list = Array.isArray(b) ? b : (b.budgets || []);",
+              "pm.test('Shopping budget has spent 0', () => pm.expect(list.find(x => x.category === 'Shopping').spent).to.equal(0));",
+              "pm.test('Gifts budget has spent 175.00', () => pm.expect(list.find(x => x.category === 'Gifts').spent).to.equal(175));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/budgets.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "budgets.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "24 - Changing a merchant to the category it already has changes nothing (Test 5)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Zero transactions changed', () => pm.expect(pm.response.json().updated).to.equal(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{amazon_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{amazon_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Gifts\", \"applyTo\": \"merchant\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "25 - Unknown applyTo is rejected (Test 6)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is applyTo must be one or merchant.', () => pm.expect(pm.response.json().error).to.equal('applyTo must be one or merchant.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{amazon_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{amazon_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Shopping\", \"applyTo\": \"everyone\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "26 - applyTo merchant only changes the category (Test 6)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is applyTo merchant only changes the category.', () => pm.expect(pm.response.json().error).to.equal('applyTo merchant only changes the category.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{amazon_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{amazon_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Shopping\", \"description\": \"x\", \"applyTo\": \"merchant\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "27 - applyTo merchant needs a category (Test 6)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is applyTo merchant only changes the category.', () => pm.expect(pm.response.json().error).to.equal('applyTo merchant only changes the category.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{amazon_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{amazon_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"description\": \"x\", \"applyTo\": \"merchant\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "28 - Add Transaction accepts a category from the shared list (Test 7)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const t = pm.response.json();",
+              "pm.collectionVariables.set('new_id', String(t.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"transaction_date\": \"2026-10-02\", \"merchant\": \"Test Cafe\", \"amount\": \"4.50\", \"category\": \"coffee\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "29 - The added transaction was saved as Coffee (Test 7)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Saved with the list spelling Coffee', () => pm.expect(pm.response.json().category).to.equal('Coffee'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{new_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{new_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "30 - Add Transaction rejects a category that is not on the list (Test 7)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error is Please choose a valid category.', () => pm.expect(pm.response.json().error).to.equal('Please choose a valid category.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"transaction_date\": \"2026-10-02\", \"merchant\": \"Test Cafe\", \"amount\": \"4.50\", \"category\": \"Dogs\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "31 - Cleanup: remove the added transaction",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{new_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{new_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "32 - Logout catdev",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "33 - Login as catdev2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "catdev2"
+            },
+            {
+              "key": "password",
+              "value": "{{catdev_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "34 - List catdev2 transactions and note the id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "const a = rows.find(r => r.merchant === 'Amazon');",
+              "pm.test('catdev2 has one Amazon transaction', () => pm.expect(a).to.exist);",
+              "pm.test(\"catdev's merchant-wide change did not touch it (Test 5)\", () => pm.expect(a.category).to.equal('Shopping'));",
+              "pm.collectionVariables.set('other_id', String(a.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "35 - Logout catdev2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "36 - Login as catdev again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "catdev"
+            },
+            {
+              "key": "password",
+              "value": "{{catdev_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "37 - Another user's transaction is not found (Test 8)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error is Transaction not found.', () => pm.expect(pm.response.json().error).to.equal('Transaction not found.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{other_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{other_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Gifts\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "38 - Cleanup: Amazon back to Shopping",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Four changed back', () => pm.expect(pm.response.json().updated).to.equal(4));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{amazon_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{amazon_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Shopping\", \"applyTo\": \"merchant\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "39 - Cleanup: Starbucks back to Eating out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{starbucks_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{starbucks_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Eating out\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "40 - Cleanup: Shell back to Transport",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Transport\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "41 - Cleanup: older Shell back to Transport",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_old_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_old_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Transport\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "42 - Logout (Test 9)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "43 - Logged out recategorize is rejected (Test 9)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Error is Authentication required.', () => pm.expect(pm.response.json().error).to.equal('Authentication required.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{shell_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{shell_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"category\": \"Fuel\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "catdev_password",
+      "value": "secretpassword"
+    },
+    {
+      "key": "amazon_id",
+      "value": ""
+    },
+    {
+      "key": "starbucks_id",
+      "value": ""
+    },
+    {
+      "key": "shell_id",
+      "value": ""
+    },
+    {
+      "key": "other_id",
+      "value": ""
+    },
+    {
+      "key": "shell_old_id",
+      "value": ""
+    },
+    {
+      "key": "new_id",
+      "value": ""
+    }
+  ]
+}

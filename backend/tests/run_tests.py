@@ -14,7 +14,15 @@ import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-REPO_DIR = Path(__file__).resolve().parent
+def _find_repo_root():
+    curr = Path(__file__).resolve().parent
+    while curr != curr.parent:
+        if (curr / "backend").is_dir() and (curr / "db").is_dir():
+            return curr
+        curr = curr.parent
+    return Path(__file__).resolve().parent
+
+REPO_DIR = _find_repo_root()
 TEST_DB_DIR = Path("/tmp/slushie_test_db_dir")
 TEST_SOCKET = "/tmp/slushie_test_db.sock"
 TEST_PORT = 3307
@@ -103,14 +111,14 @@ define('DB_PASS', 'testpass');
         "  $stmt->execute([$u, password_hash($p, PASSWORD_BCRYPT)]);"
         "} "
         "$subs = ["
-        "  ['test5@slushie.com', 'Amazon Prime', 139.00, 'Yearly'],"
-        "  ['test5@slushie.com', 'Netflix', 15.49, 'Monthly'],"
-        "  ['test5@slushie.com', 'Spotify', 11.99, 'Monthly'],"
-        "  ['other5@slushie.com', 'Hulu', 7.99, 'Monthly'],"
+        "  ['test5@slushie.com', 'Amazon Prime', 139.00, 'Yearly', '2025-10-12'],"
+        "  ['test5@slushie.com', 'Netflix', 15.49, 'Monthly', '2026-06-12'],"
+        "  ['test5@slushie.com', 'Spotify', 11.99, 'Monthly', '2026-01-12'],"
+        "  ['other5@slushie.com', 'Hulu', 7.99, 'Monthly', '2026-05-12'],"
         "]; "
-        "foreach ($subs as [$u, $name, $amt, $period]) {"
-        "  $stmt = $pdo->prepare('INSERT INTO subscriptions (user_id, name, amount, billing_period) VALUES ((SELECT id FROM users WHERE username = ?), ?, ?, ?)');"
-        "  $stmt->execute([$u, $name, $amt, $period]);"
+        "foreach ($subs as [$u, $name, $amt, $period, $sdate]) {"
+        "  $stmt = $pdo->prepare('INSERT INTO subscriptions (user_id, name, amount, billing_period, start_date) VALUES ((SELECT id FROM users WHERE username = ?), ?, ?, ?, ?)');"
+        "  $stmt->execute([$u, $name, $amt, $period, $sdate]);"
         "}"
     )
     subprocess.run(["php", "-r", seed_php], check=True, cwd=str(REPO_DIR))
