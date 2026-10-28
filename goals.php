@@ -250,7 +250,18 @@ function pct(int $saved, int $target): int
   .plan .plan-big{font-size:19px;font-weight:600;margin-bottom:10px}
   .plan p{color:var(--muted);font-size:13px;line-height:1.5}
 
-  @media (max-width:980px){.side{display:none}}
+  .topbar{gap:12px}.topbar .page-name{margin-right:auto}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}body:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
+  @media (max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:720px){.create-grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
 </style>
 </head>
@@ -259,7 +270,7 @@ function pct(int $saved, int $target): int
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie</div>
+    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
@@ -298,7 +309,7 @@ function pct(int $saved, int $target): int
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><span>Goals</span><span>&#9788;</span></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Goals</span><span>&#9788;</span></div>
 
     <div class="wrap">
 
@@ -503,6 +514,16 @@ function pct(int $saved, int $target): int
   </div>
 </div>
 
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<script>
+const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
+const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
+menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
+document.getElementById('menu-close').onclick = () => menu.close();
+menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
+menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
+mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
+window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
