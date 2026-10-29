@@ -108,14 +108,18 @@ function renderTrends(data) {
   }));
 }
 
-function categoryAmount(amount, currency) {
+function categoryNumber(amount, currency) {
   // The API has already converted amounts. Only format the selected currency.
   const places = currency === 'SLUSHIE' ? 2 : new Intl.NumberFormat('en-US', {
     style: 'currency', currency,
   }).resolvedOptions().maximumFractionDigits;
   return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: places, maximumFractionDigits: places,
-  }).format(amount) + ' ' + Money.label(currency);
+  }).format(amount);
+}
+
+function categoryAmount(amount, currency) {
+  return categoryNumber(amount, currency) + ' ' + Money.label(currency);
 }
 
 function svgElement(name, attributes) {
@@ -189,7 +193,7 @@ function connectCategoryInteractions(plot, svg, tooltip, slices) {
   }, options);
   tooltip.addEventListener('pointerleave', hideTooltip, options);
   document.addEventListener('pointerdown', event => {
-    if (!plot.contains(event.target)) hideTooltip();
+    if (!plot.contains(event.target) || event.target === svg) hideTooltip();
   }, options);
   document.addEventListener('keydown', event => {
     // Hover tooltips must also dismiss when keyboard focus is elsewhere.
@@ -235,26 +239,44 @@ function renderCategoryChart(data) {
     tooltip.hidden = true;
     const legend = document.createElement('ul');
     legend.className = 'spending-category-legend';
+    const summary = document.createElement('div');
+    summary.className = 'spending-category-total';
+    const totalLabel = document.createElement('span');
+    totalLabel.textContent = data.categories.some(entry => entry.this_month < 0) ? 'Shown spending' : 'Total spent';
+    const totalValue = document.createElement('strong');
+    totalValue.textContent = categoryNumber(Money.decimal(total), data.currency);
+    const totalCurrency = document.createElement('span');
+    totalCurrency.textContent = Money.label(data.currency);
+    summary.append(totalLabel, totalValue, totalCurrency);
     const slices = [];
     let cumulative = 0n;
-    const point = angle => [160 + 140 * Math.cos(angle), 160 + 140 * Math.sin(angle)];
+    const point = (angle, radius) => [160 + radius * Math.cos(angle), 160 + radius * Math.sin(angle)];
     categories.forEach((entry, index) => {
       const amount = Money.units(entry.this_month);
       const color = categoryColors[index] || `hsl(${(index * 137.508) % 360} 60% 65%)`;
       const middle = Number(cumulative * 2n + amount) / Number(total * 2n) * Math.PI * 2 - Math.PI / 2;
       let slice;
       if (categories.length === 1) {
-        slice = svgElement('circle', {cx: 160, cy: 160, r: 140, fill: color});
+        // Two closed circles with even-odd fill leave the center unpainted.
+        slice = svgElement('path', {
+          d: 'M 160 20 A 140 140 0 1 1 160 300 A 140 140 0 1 1 160 20 Z '
+            + 'M 160 64 A 96 96 0 1 0 160 256 A 96 96 0 1 0 160 64 Z',
+          fill: color, 'fill-rule': 'evenodd',
+        });
       } else {
         // Angles use actual shares; independently rounded legend percentages
-        // can add up to 99 or 101 without leaving a gap or overlap in the pie.
+        // can add up to 99 or 101 without leaving a gap or overlap in the ring.
         const start = Number(cumulative) / Number(total) * Math.PI * 2 - Math.PI / 2;
         cumulative += amount;
         const end = Number(cumulative) / Number(total) * Math.PI * 2 - Math.PI / 2;
-        const [startX, startY] = point(start);
-        const [endX, endY] = point(end);
+        const [startX, startY] = point(start, 140);
+        const [endX, endY] = point(end, 140);
+        const [innerStartX, innerStartY] = point(start, 96);
+        const [innerEndX, innerEndY] = point(end, 96);
+        const largeArc = amount * 2n > total ? 1 : 0;
         slice = svgElement('path', {
-          d: `M 160 160 L ${startX} ${startY} A 140 140 0 ${amount * 2n > total ? 1 : 0} 1 ${endX} ${endY} Z`,
+          d: `M ${startX} ${startY} A 140 140 0 ${largeArc} 1 ${endX} ${endY} `
+            + `L ${innerEndX} ${innerEndY} A 96 96 0 ${largeArc} 0 ${innerStartX} ${innerStartY} Z`,
           fill: color,
         });
       }
@@ -270,7 +292,7 @@ function renderCategoryChart(data) {
       slice.setAttribute('vector-effect', 'non-scaling-stroke');
       slices.push({
         element: slice, label: amountLabel,
-        point: [160 + 85 * Math.cos(middle), 160 + 85 * Math.sin(middle)],
+        point: point(middle, 118),
       });
       const item = document.createElement('li');
       const swatch = document.createElement('span');
@@ -278,11 +300,20 @@ function renderCategoryChart(data) {
       swatch.style.backgroundColor = color;
       swatch.setAttribute('aria-hidden', 'true');
       const label = document.createElement('span');
-      label.textContent = `${amountLabel} ${percent}%`;
-      item.append(swatch, label);
+      label.className = 'spending-category-name';
+      label.textContent = entry.category + ' ';
+      const value = document.createElement('span');
+      value.className = 'spending-category-value';
+      const amountText = document.createElement('span');
+      amountText.textContent = categoryAmount(entry.this_month, data.currency) + ' ';
+      const share = document.createElement('span');
+      share.className = 'spending-category-share';
+      share.textContent = percent + '%';
+      value.append(amountText, share);
+      item.append(swatch, label, value);
       legend.append(item);
     });
-    plot.append(svg, tooltip);
+    plot.append(svg, summary, tooltip);
     layout.append(plot, legend);
     categoryContent.replaceChildren(layout);
     disposeCategoryChart = connectCategoryInteractions(plot, svg, tooltip, slices);

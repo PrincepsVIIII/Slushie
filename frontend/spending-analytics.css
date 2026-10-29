@@ -4,6 +4,7 @@
 
 .spending-category-card .ch {
   flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 
 #spending-category-month {
@@ -13,8 +14,8 @@
 
 .spending-category-layout {
   display: grid;
-  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-  gap: 32px;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 28px;
   align-items: center;
 }
 
@@ -22,7 +23,7 @@
   position: relative;
   min-width: 0;
   width: 100%;
-  max-width: 320px;
+  max-width: 220px;
   margin: 0 auto;
 }
 
@@ -32,8 +33,38 @@
   height: auto;
 }
 
+.spending-category-total {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 53%;
+  text-align: center;
+  pointer-events: none;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.spending-category-total > span {
+  display: block;
+}
+
+.spending-category-total strong {
+  display: block;
+  color: var(--text);
+  font-size: clamp(18px, 2.5vw, 24px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 .spending-category-slice {
   cursor: pointer;
+}
+
+.spending-category-slice:focus {
+  outline: none;
 }
 
 .spending-category-slice[data-active] {
@@ -72,18 +103,37 @@
 
 .spending-category-legend li {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
+  grid-template-columns: 10px minmax(0, 1fr) minmax(0, auto);
   gap: 12px;
-  align-items: baseline;
-  padding: 10px 0;
-  line-height: 1.6;
+  align-items: center;
+  padding: 12px 0;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 
+.spending-category-legend li:last-child {
+  border-bottom: 0;
+}
+
+.spending-category-name {
+  font-weight: 500;
+}
+
+.spending-category-value {
+  text-align: right;
+}
+
+.spending-category-share {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .spending-category-swatch {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 3px;
 }
 
@@ -98,5 +148,14 @@
   .spending-category-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+
+  .spending-category-legend li {
+    padding: 8px 0;
+  }
+
+  .spending-category-share {
+    display: inline;
+    margin-left: 6px;
   }
 }
