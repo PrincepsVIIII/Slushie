@@ -8,6 +8,7 @@ const panels = [categoryContent, rows];
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const categoryColors = ['#ff8968', '#97cfb3', '#8db9ef', '#d6a0df', '#e8c77a', '#80d3d6', '#e998b5', '#b4c986'];
 let loading = false;
+let disposeCategoryChart = () => {};
 
 class SpendingRequestError extends Error {
   constructor(status) {
@@ -123,6 +124,90 @@ function svgElement(name, attributes) {
   return element;
 }
 
+function connectCategoryInteractions(plot, svg, tooltip, slices) {
+  const controller = new AbortController();
+  const options = {signal: controller.signal};
+  let selected = null;
+
+  function positionTooltip() {
+    if (!selected || tooltip.hidden) return;
+    const bounds = svg.getBoundingClientRect();
+    const plotBounds = plot.getBoundingClientRect();
+    const x = bounds.left - plotBounds.left + selected.point[0] / 320 * bounds.width;
+    const y = bounds.top - plotBounds.top + selected.point[1] / 320 * bounds.height;
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
+    const above = y - height - 12;
+    tooltip.style.left = Math.max(8, Math.min(plot.clientWidth - width - 8, x - width / 2)) + 'px';
+    tooltip.style.top = Math.max(8, Math.min(plot.clientHeight - height - 8,
+      above >= 8 ? above : y + 12)) + 'px';
+  }
+
+  function hideTooltip() {
+    tooltip.hidden = true;
+    if (selected) {
+      selected.element.removeAttribute('data-active');
+      selected.element.removeAttribute('aria-describedby');
+    }
+    selected = null;
+  }
+
+  function showTooltip(slice) {
+    hideTooltip();
+    selected = slice;
+    tooltip.textContent = slice.label;
+    tooltip.hidden = false;
+    slice.element.setAttribute('data-active', 'true');
+    slice.element.setAttribute('aria-describedby', tooltip.id);
+    positionTooltip();
+  }
+
+  slices.forEach(slice => {
+    const element = slice.element;
+    element.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') showTooltip(slice);
+    }, options);
+    element.addEventListener('pointerleave', event => {
+      // Keep the tooltip readable when the pointer moves onto it.
+      if (event.pointerType !== 'touch' && !tooltip.contains(event.relatedTarget)) hideTooltip();
+    }, options);
+    element.addEventListener('focus', () => showTooltip(slice), options);
+    element.addEventListener('blur', hideTooltip, options);
+    element.addEventListener('click', () => {
+      element.focus({preventScroll: true});
+      showTooltip(slice);
+    }, options);
+    element.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        showTooltip(slice);
+      }
+    }, options);
+  });
+  plot.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'touch') hideTooltip();
+  }, options);
+  tooltip.addEventListener('pointerleave', hideTooltip, options);
+  document.addEventListener('pointerdown', event => {
+    if (!plot.contains(event.target)) hideTooltip();
+  }, options);
+  document.addEventListener('keydown', event => {
+    // Hover tooltips must also dismiss when keyboard focus is elsewhere.
+    if (event.key === 'Escape' && selected) {
+      event.preventDefault();
+      hideTooltip();
+    }
+  }, options);
+  const resizeObserver = new ResizeObserver(positionTooltip);
+  resizeObserver.observe(plot);
+
+  return () => {
+    hideTooltip();
+    controller.abort();
+    resizeObserver.disconnect();
+  };
+}
+
 function renderCategoryChart(data) {
   const [year, month] = data.month.split('-').map(Number);
   categoryMonth.textContent = new Intl.DateTimeFormat('en-US', {
@@ -137,17 +222,26 @@ function renderCategoryChart(data) {
     const total = Money.units(Money.add(categories.map(entry => entry.this_month)));
     const layout = document.createElement('div');
     layout.className = 'spending-category-layout';
+    const plot = document.createElement('div');
+    plot.className = 'spending-category-plot';
     const svg = svgElement('svg', {
-      viewBox: '0 0 320 320', class: 'spending-category-pie', role: 'img',
-      'aria-label': 'Spending by category. Category amounts and percentages are listed in the legend.',
+      viewBox: '0 0 320 320', class: 'spending-category-pie', role: 'group',
+      'aria-label': 'Spending by category. Focus a slice to read its amount and percentage. Press Escape to dismiss its tooltip.',
     });
+    const tooltip = document.createElement('div');
+    tooltip.id = 'spending-category-tooltip';
+    tooltip.className = 'spending-category-tooltip';
+    tooltip.setAttribute('role', 'tooltip');
+    tooltip.hidden = true;
     const legend = document.createElement('ul');
     legend.className = 'spending-category-legend';
+    const slices = [];
     let cumulative = 0n;
     const point = angle => [160 + 140 * Math.cos(angle), 160 + 140 * Math.sin(angle)];
     categories.forEach((entry, index) => {
       const amount = Money.units(entry.this_month);
       const color = categoryColors[index] || `hsl(${(index * 137.508) % 360} 60% 65%)`;
+      const middle = Number(cumulative * 2n + amount) / Number(total * 2n) * Math.PI * 2 - Math.PI / 2;
       let slice;
       if (categories.length === 1) {
         slice = svgElement('circle', {cx: 160, cy: 160, r: 140, fill: color});
@@ -168,18 +262,30 @@ function renderCategoryChart(data) {
       svg.append(slice);
 
       const percent = Number((amount * 100n + total / 2n) / total);
+      const amountLabel = `${entry.category} ${categoryAmount(entry.this_month, data.currency)}`;
+      slice.setAttribute('class', 'spending-category-slice');
+      slice.setAttribute('tabindex', '0');
+      slice.setAttribute('role', 'button');
+      slice.setAttribute('aria-label', `${amountLabel} ${percent}%`);
+      slice.setAttribute('vector-effect', 'non-scaling-stroke');
+      slices.push({
+        element: slice, label: amountLabel,
+        point: [160 + 85 * Math.cos(middle), 160 + 85 * Math.sin(middle)],
+      });
       const item = document.createElement('li');
       const swatch = document.createElement('span');
       swatch.className = 'spending-category-swatch';
       swatch.style.backgroundColor = color;
       swatch.setAttribute('aria-hidden', 'true');
       const label = document.createElement('span');
-      label.textContent = `${entry.category} ${categoryAmount(entry.this_month, data.currency)} ${percent}%`;
+      label.textContent = `${amountLabel} ${percent}%`;
       item.append(swatch, label);
       legend.append(item);
     });
-    layout.append(svg, legend);
+    plot.append(svg, tooltip);
+    layout.append(plot, legend);
     categoryContent.replaceChildren(layout);
+    disposeCategoryChart = connectCategoryInteractions(plot, svg, tooltip, slices);
   }
   if (data.categories.some(entry => entry.this_month < 0)) {
     const explanation = document.createElement('p');
@@ -222,6 +328,8 @@ function showPanelFailure(panel, error) {
 async function loadAnalytics() {
   if (loading) return;
   loading = true;
+  disposeCategoryChart();
+  disposeCategoryChart = () => {};
   categoryMonth.textContent = '';
   for (const panel of panels) {
     panel.setAttribute('aria-busy', 'true');

@@ -18,12 +18,51 @@
   align-items: center;
 }
 
+.spending-category-plot {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
 .spending-category-pie {
   display: block;
   width: 100%;
-  max-width: 320px;
   height: auto;
-  margin: 0 auto;
+}
+
+.spending-category-slice {
+  cursor: pointer;
+}
+
+.spending-category-slice[data-active] {
+  stroke: var(--text);
+  stroke-width: 2px;
+}
+
+.spending-category-slice:focus-visible {
+  outline: none;
+  stroke: var(--text);
+  stroke-width: 4px;
+}
+
+.spending-category-tooltip {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 4px 16px #0006;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .spending-category-legend {
