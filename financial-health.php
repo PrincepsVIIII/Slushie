@@ -197,6 +197,7 @@ try {
       <a class="on" href="financial-health.php" aria-current="page"><?= slushie_icon('health') ?>Financial Health</a>
       <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
       <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a class="sub" href="wish-list.php">Wish List</a>
       <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
