@@ -1,0 +1,63 @@
+.spending-category-card {
+  margin-bottom: 20px;
+}
+
+.spending-category-card .ch {
+  flex-wrap: wrap;
+}
+
+#spending-category-month {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.spending-category-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+
+.spending-category-pie {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.spending-category-legend {
+  list-style: none;
+  min-width: 0;
+}
+
+.spending-category-legend li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.spending-category-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.spending-category-explanation {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+
+@media (max-width: 560px) {
+  .spending-category-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

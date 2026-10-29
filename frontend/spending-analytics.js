@@ -1,5 +1,12 @@
-// One authenticated response supplies the Spending Analytics views.
+import * as Money from './money.js';
+
+// One authenticated response supplies both Spending Analytics views.
 const rows = document.getElementById('trend-rows');
+const categoryContent = document.getElementById('spending-category-content');
+const categoryMonth = document.getElementById('spending-category-month');
+const panels = [categoryContent, rows];
+const svgNamespace = 'http://www.w3.org/2000/svg';
+const categoryColors = ['#ff8968', '#97cfb3', '#8db9ef', '#d6a0df', '#e8c77a', '#80d3d6', '#e998b5', '#b4c986'];
 let loading = false;
 
 class SpendingRequestError extends Error {
@@ -13,7 +20,9 @@ async function fetchCategoryTrends() {
   const response = await fetch('api/category_trends.php', { credentials: 'same-origin' });
   if (!response.ok) throw new SpendingRequestError(response.status);
   const data = await response.json();
-  if (!Array.isArray(data.categories) || data.categories.some(entry =>
+  if (!data || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(data.month)
+    || typeof data.currency !== 'string' || !/^(?:[A-Z]{3}|SLUSHIE)$/.test(data.currency)
+    || !Array.isArray(data.categories) || data.categories.some(entry =>
     !entry || typeof entry.category !== 'string'
     || !Number.isFinite(entry.this_month) || !Number.isFinite(entry.last_month)
     || !['up', 'down', 'same', 'new'].includes(entry.direction)
@@ -98,13 +107,100 @@ function renderTrends(data) {
   }));
 }
 
+function categoryAmount(amount, currency) {
+  // The API has already converted amounts. Only format the selected currency.
+  const places = currency === 'SLUSHIE' ? 2 : new Intl.NumberFormat('en-US', {
+    style: 'currency', currency,
+  }).resolvedOptions().maximumFractionDigits;
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: places, maximumFractionDigits: places,
+  }).format(amount) + ' ' + Money.label(currency);
+}
+
+function svgElement(name, attributes) {
+  const element = document.createElementNS(svgNamespace, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
+
+function renderCategoryChart(data) {
+  const [year, month] = data.month.split('-').map(Number);
+  categoryMonth.textContent = new Intl.DateTimeFormat('en-US', {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+
+  const categories = data.categories.filter(entry => entry.this_month > 0)
+    .sort((a, b) => b.this_month - a.this_month || a.category.localeCompare(b.category, 'en'));
+  if (categories.length === 0) {
+    showNote(categoryContent, 'No spending to show yet.');
+  } else {
+    const total = Money.units(Money.add(categories.map(entry => entry.this_month)));
+    const layout = document.createElement('div');
+    layout.className = 'spending-category-layout';
+    const svg = svgElement('svg', {
+      viewBox: '0 0 320 320', class: 'spending-category-pie', role: 'img',
+      'aria-label': 'Spending by category. Category amounts and percentages are listed in the legend.',
+    });
+    const legend = document.createElement('ul');
+    legend.className = 'spending-category-legend';
+    let cumulative = 0n;
+    const point = angle => [160 + 140 * Math.cos(angle), 160 + 140 * Math.sin(angle)];
+    categories.forEach((entry, index) => {
+      const amount = Money.units(entry.this_month);
+      const color = categoryColors[index] || `hsl(${(index * 137.508) % 360} 60% 65%)`;
+      let slice;
+      if (categories.length === 1) {
+        slice = svgElement('circle', {cx: 160, cy: 160, r: 140, fill: color});
+      } else {
+        // Angles use actual shares; independently rounded legend percentages
+        // can add up to 99 or 101 without leaving a gap or overlap in the pie.
+        const start = Number(cumulative) / Number(total) * Math.PI * 2 - Math.PI / 2;
+        cumulative += amount;
+        const end = Number(cumulative) / Number(total) * Math.PI * 2 - Math.PI / 2;
+        const [startX, startY] = point(start);
+        const [endX, endY] = point(end);
+        slice = svgElement('path', {
+          d: `M 160 160 L ${startX} ${startY} A 140 140 0 ${amount * 2n > total ? 1 : 0} 1 ${endX} ${endY} Z`,
+          fill: color,
+        });
+      }
+      slice.dataset.category = entry.category;
+      svg.append(slice);
+
+      const percent = Number((amount * 100n + total / 2n) / total);
+      const item = document.createElement('li');
+      const swatch = document.createElement('span');
+      swatch.className = 'spending-category-swatch';
+      swatch.style.backgroundColor = color;
+      swatch.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.textContent = `${entry.category} ${categoryAmount(entry.this_month, data.currency)} ${percent}%`;
+      item.append(swatch, label);
+      legend.append(item);
+    });
+    layout.append(svg, legend);
+    categoryContent.replaceChildren(layout);
+  }
+  if (data.categories.some(entry => entry.this_month < 0)) {
+    const explanation = document.createElement('p');
+    explanation.className = 'spending-category-explanation';
+    explanation.textContent = 'Categories with zero or negative net spending are excluded; percentages reflect positive category totals.';
+    categoryContent.append(explanation);
+  }
+}
+
 function renderAnalytics(data) {
   renderTrends(data);
+  renderCategoryChart(data);
 }
 
 function showFailure(error) {
+  for (const panel of panels) showPanelFailure(panel, error);
+}
+
+function showPanelFailure(panel, error) {
   if (error instanceof SpendingRequestError && error.status === 401) {
-    const note = showNote(rows, 'Log in to view your spending.');
+    const note = showNote(panel, 'Log in to view your spending.');
     const login = document.createElement('a');
     login.className = 'btn sm';
     login.href = 'frontend/login.php';
@@ -112,7 +208,9 @@ function showFailure(error) {
     note.append(login);
     return;
   }
-  const note = showNote(rows, 'Spending trends are unavailable right now.');
+  const note = showNote(panel, panel === rows
+    ? 'Spending trends are unavailable right now.'
+    : 'Spending by category is unavailable right now.');
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.className = 'btn sm';
@@ -124,8 +222,11 @@ function showFailure(error) {
 async function loadAnalytics() {
   if (loading) return;
   loading = true;
-  rows.setAttribute('aria-busy', 'true');
-  showNote(rows, 'Loading your spending…');
+  categoryMonth.textContent = '';
+  for (const panel of panels) {
+    panel.setAttribute('aria-busy', 'true');
+    showNote(panel, 'Loading your spending…');
+  }
   try {
     const data = await fetchCategoryTrends();
     renderAnalytics(data);
@@ -133,7 +234,7 @@ async function loadAnalytics() {
     showFailure(error);
   } finally {
     loading = false;
-    rows.setAttribute('aria-busy', 'false');
+    for (const panel of panels) panel.setAttribute('aria-busy', 'false');
   }
 }
 

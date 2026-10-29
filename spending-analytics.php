@@ -163,6 +163,7 @@ try {
   }
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
+<link rel="stylesheet" href="frontend/spending-analytics.css">
 </head>
 <body>
 <div class="shell">
@@ -221,6 +222,14 @@ try {
           <?php statement_download_controls(); ?>
         </div>
       </div>
+
+      <section class="card spending-category-card" aria-labelledby="spending-category-title">
+        <div class="ch">
+          <h2 id="spending-category-title">Spending by category</h2>
+          <p id="spending-category-month"></p>
+        </div>
+        <div id="spending-category-content" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
+      </section>
 
       <!-- ---------------- MONTH-OVER-MONTH SPENDING (card #227) ---------------- -->
       <div class="card" id="trends-card">
