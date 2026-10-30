@@ -218,19 +218,18 @@ try {
   .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
   .remove-box{max-width:400px}
 
-  /* Mobile menu (three lines, top left), same as subscriptions.php */
-  .topbar-left{display:flex;align-items:center;gap:12px}
-  .menu-btn{display:none;align-items:center;gap:6px;background:var(--raised);
-            border:1px solid var(--border);border-radius:7px;color:var(--text);
-            padding:6px 10px;font-size:13px;cursor:pointer}
-  .menu-btn svg{width:18px;height:18px}
-  .sidebar-backdrop{display:none}
-  @media (max-width:980px){
-    .menu-btn{display:inline-flex}
-    .side{position:fixed;top:0;left:0;bottom:0;width:250px;z-index:1000;box-shadow:4px 0 24px rgba(0,0,0,.6)}
-    .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999}
-  }
+  .topbar{gap:12px}.topbar .page-name{margin-right:auto}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}body:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
+  @media (max-width:980px){.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   /* Phones: each transaction becomes a stacked block so nothing is cut off */
   @media (max-width:640px){
     .wrap{padding:16px}
@@ -250,7 +249,7 @@ try {
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
+    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
@@ -288,20 +287,9 @@ try {
     </div>
   </aside>
 
-  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
-
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="menu-btn" id="menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          <span>Menu</span>
-        </button>
-        <span>Transactions</span>
-      </div>
-      <span>&#9788;</span>
-    </div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><span>&#9788;</span></div>
 
     <div class="wrap">
 
@@ -871,16 +859,6 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') document.querySelectorAll('.modal').forEach(modal => { modal.hidden = true; });
 });
 
-// ---------------- mobile navigation menu (same as subscriptions.php) ----------------
-const menuToggle = $('menu-toggle'), sidebar = $('sidebar'), backdrop = $('sidebar-backdrop');
-const setMenu = open => {
-  sidebar.classList.toggle('open', open);
-  backdrop.classList.toggle('active', open);
-  menuToggle.setAttribute('aria-expanded', String(open));
-};
-menuToggle.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
-backdrop.addEventListener('click', () => setMenu(false));
-
 // #278: after Add Transaction saves, reload the total, the list and Earnings by Source.
 // income_by_source.js loads on import, so a fresh copy of it reloads that card.
 document.addEventListener('transaction-added', () => {
@@ -889,6 +867,17 @@ document.addEventListener('transaction-added', () => {
 });
 
 load();
+</script>
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<script>
+const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
+const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
+menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
+document.getElementById('menu-close').onclick = () => menu.close();
+menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
+menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
+mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
+window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
 <script type="module" src="frontend/import_transactions.js"></script>
