@@ -6,6 +6,7 @@
  *
  * Reuses the sidebar, top bar, and styles from budgets.php so it matches
  * every other page. Spending Analytics is the active sidebar item here.
+ * Browser rendering lives in frontend/spending-analytics.js.
  * Category names come from user data, so they are only ever written with
  * textContent (never innerHTML) to block XSS.
  */
@@ -139,6 +140,7 @@ try {
   .trend .chg.up{color:var(--accent)}
   .trend .chg.down{color:var(--success)}
   .note{color:var(--muted);padding:22px 2px;text-align:center}
+  .note .btn{margin-top:12px}
   /* Last month vs this month bars: the bigger month fills the track. */
   .bars{display:flex;flex-direction:column;gap:6px;min-width:0}
   .bar-row{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;font-size:11px;color:var(--subtle)}
@@ -161,6 +163,7 @@ try {
   }
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
+<link rel="stylesheet" href="frontend/spending-analytics.css">
 </head>
 <body>
 <div class="shell">
@@ -220,11 +223,19 @@ try {
         </div>
       </div>
 
+      <section class="card spending-category-card" aria-labelledby="spending-category-title">
+        <div class="ch">
+          <h2 id="spending-category-title">Spending by category</h2>
+          <p id="spending-category-month"></p>
+        </div>
+        <div id="spending-category-content" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
+      </section>
+
       <!-- ---------------- MONTH-OVER-MONTH SPENDING (card #227) ---------------- -->
       <div class="card" id="trends-card">
         <div class="ch"><h2>Month-over-month spending</h2></div>
         <div class="trend-head"><div>Category</div><div>This month</div><div>Last month vs this month</div><div>Change</div></div>
-        <div id="trend-rows"><div class="note">Loading your spending…</div></div>
+        <div id="trend-rows" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
       </div>
     </div>
   </div>
@@ -243,89 +254,8 @@ if (menuToggle && menu && sidebar) {
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 }
-
-// Card #227: fill the month-over-month box from api/category_trends.php (#267)
-function changeText(entry) {
-  if (entry.direction === 'new') return 'New this month';
-  if (entry.direction === 'same') return 'No change from last month';
-  const pct = Math.abs(entry.change_percent);
-  return (entry.direction === 'up' ? 'Up ' : 'Down ') + pct + '% from last month';
-}
-
-function money(amount, currency) {
-  try {
-    return amount.toLocaleString('en-US', { style: 'currency', currency });
-  } catch (err) {
-    return amount.toFixed(2) + ' ' + currency;
-  }
-}
-
-// Two bars on the category's line: last month and this month, scaled so the
-// bigger of the two fills the track.
-function barsFor(entry, currency) {
-  const bars = document.createElement('div');
-  bars.className = 'bars';
-  const biggest = Math.max(entry.last_month, entry.this_month);
-  [['Last month', entry.last_month, 'last'], ['This month', entry.this_month, 'this ' + entry.direction]]
-    .forEach(([label, amount, kind]) => {
-      const line = document.createElement('div');
-      line.className = 'bar-row';
-      const name = document.createElement('span');
-      name.textContent = label;
-      const track = document.createElement('div');
-      track.className = 'track';
-      track.setAttribute('role', 'img');
-      track.setAttribute('aria-label', label + ': ' + money(amount, currency));
-      const fill = document.createElement('span');
-      fill.className = 'fill ' + kind;
-      fill.style.width = (biggest > 0 ? Math.round(amount / biggest * 100) : 0) + '%';
-      track.append(fill);
-      line.append(name, track);
-      bars.append(line);
-    });
-  return bars;
-}
-
-function showNote(rows, text) {
-  const note = document.createElement('div');
-  note.className = 'note';
-  note.textContent = text;
-  rows.replaceChildren(note);
-}
-
-async function loadTrends() {
-  const rows = document.getElementById('trend-rows');
-  try {
-    const res = await fetch('api/category_trends.php', { credentials: 'same-origin' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (!Array.isArray(data.categories)) throw new Error('Bad response');
-    if (data.categories.length === 0) {
-      showNote(rows, 'No spending this month or last month yet.');
-      return;
-    }
-    rows.replaceChildren(...data.categories.map(entry => {
-      const row = document.createElement('div');
-      row.className = 'trend';
-      row.dataset.category = entry.category;
-      const cat = document.createElement('div');
-      cat.className = 'cat';
-      cat.textContent = entry.category;
-      const amt = document.createElement('div');
-      amt.className = 'amt';
-      amt.textContent = money(entry.this_month, data.currency || 'USD');
-      const chg = document.createElement('div');
-      chg.className = 'chg ' + entry.direction;
-      chg.textContent = changeText(entry);
-      row.append(cat, amt, barsFor(entry, data.currency || 'USD'), chg);
-      return row;
-    }));
-  } catch (err) {
-    showNote(rows, 'Spending trends are unavailable right now.');
-  }
-}
-loadTrends();
 </script>
+<script type="module" src="frontend/spending-analytics.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
