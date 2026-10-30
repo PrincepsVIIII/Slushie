@@ -465,6 +465,40 @@ $monthLbl = strtoupper(date('F Y'));
 
   .empty{color:var(--muted);padding:22px 2px;text-align:center}
 
+  /* Budget adjustment (card #282). Between the header box and Expenses; long
+     names and amounts wrap, and the table stacks on phones, so nothing scrolls
+     sideways. */
+  .card.adjust{margin-bottom:18px}
+  .adj-body{display:flex;flex-direction:column;gap:10px;align-items:flex-start;
+            line-height:1.45;overflow-wrap:anywhere;min-width:0}
+  .adj-body > *{max-width:100%}
+  .adj-over{font-weight:600;color:var(--accent)}
+  .adj-note{color:var(--muted)}
+  .adj-recs{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .adj-recs li{padding-left:12px;border-left:3px solid var(--warn)}
+  .adj-details{width:100%;display:flex;flex-direction:column;gap:14px;
+               border-top:1px solid var(--border);padding-top:14px}
+  .adj-details[hidden]{display:none}
+  .adj-totals{display:flex;flex-wrap:wrap;gap:8px 24px}
+  .adj-label{color:var(--subtle)}
+  .adj-amt{font-weight:600;font-variant-numeric:tabular-nums}
+  .adj-table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .adj-table th{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle);
+                font-weight:400;text-align:left;padding:0 8px 10px 0;border-bottom:1px solid var(--border)}
+  .adj-table td{padding:10px 8px 10px 0;border-bottom:1px solid var(--border);
+                font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .adj-table tr:last-child td{border-bottom:0}
+  .adj-table td:first-child{font-weight:600}
+  @media (max-width:560px){
+    .adj-table thead{display:none}
+    .adj-table,.adj-table tbody,.adj-table tr,.adj-table td{display:block;width:100%}
+    .adj-table tr{padding:10px 0;border-bottom:1px solid var(--border)}
+    .adj-table tr:last-child{border-bottom:0}
+    .adj-table td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:0}
+    .adj-table td::before{content:attr(data-label);color:var(--subtle);font-weight:400;flex-shrink:0}
+    .adj-table td:first-child::before{content:none}
+  }
+
   /* ---------------- forms ---------------- */
   .addform{border:1px solid var(--border);background:var(--raised);
            border-radius:9px;padding:15px 16px;margin-bottom:16px}
@@ -586,6 +620,14 @@ $monthLbl = strtoupper(date('F Y'));
           <div class="meta">Expenses this month: <span id="expenses-val">—</span></div>
         </div>
       </div>
+
+      <!-- ---------------- BUDGET ADJUSTMENT (card #282) ---------------- -->
+      <?php if (!$edit): ?>
+        <section class="card adjust" id="budget-adjustment" aria-labelledby="budget-adjustment-title" hidden>
+          <div class="ch"><h2 id="budget-adjustment-title">Budget adjustment</h2></div>
+          <div class="adj-body" aria-live="polite"></div>
+        </section>
+      <?php endif; ?>
 
       <!-- ---------------- EXPENSES ---------------- -->
       <div class="card">
@@ -714,6 +756,7 @@ $monthLbl = strtoupper(date('F Y'));
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/statement_download.js"></script>
+<script type="module" src="frontend/budget_adjustment.js"></script>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
