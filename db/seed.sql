@@ -253,3 +253,78 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
   ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD'),
   ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
   ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD');
+
+-- ===========================================================================
+-- Card #281 (budget adjustment, backend; user story #67) test accounts.
+-- Every account above is left exactly as it was. Same password as the rest:
+-- Slushie2026! (same bcrypt hash). Safe to re-run: these four accounts are
+-- deleted (their budgets and transactions go with them, ON DELETE CASCADE)
+-- and recreated.
+--
+-- Each has the budgets Food 400, Entertainment 200, Shopping 300,
+-- Transportation 150 (1,050.00 a month). Transactions are dated inside the
+-- CURRENT month (days 05-20) via DATE_FORMAT(CURDATE(), ...), so the figures
+-- hold in any month the tests run.
+--   overspent1: Food 500 (100 over); room 100 + 200 + 100 -> adjust (25 / 50 / 25)
+--   overspent2: Food 500 (100 over); every other category is at its limit -> cannot_offset
+--   overspent3: Food 500 (100 over); room 50 + 200 + 100 -> adjust (14.29 / 57.14 / 28.57)
+--   budgetok1:  nothing over -> on_track
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('overspent1','overspent2','overspent3','budgetok1');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('overspent1', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('overspent2', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('overspent3', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('budgetok1',  '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO budgets (user_id, category, amount, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Transportation', 150.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Transportation', 150.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Transportation', 150.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Transportation', 150.00, 'USD');
+
+-- ---- overspent1: Food 500.00, Entertainment 100.00, Shopping 100.00, Transportation 50.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Dining',        'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'ZETTIS PIZZA',   'ZETTIS PIZZA',   'Dining',        'Food',           200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Merchandise',   'Shopping',       100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Travel',        'Transportation',  50.00, 'imported', 'USD');
+
+-- ---- overspent2: Food 500.00, Entertainment 200.00, Shopping 300.00, Transportation 150.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Dining',        'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'ZETTIS PIZZA',   'ZETTIS PIZZA',   'Dining',        'Food',           200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Merchandise',   'Shopping',       300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Travel',        'Transportation', 150.00, 'imported', 'USD');
+
+-- ---- overspent3: Food 500.00, Entertainment 150.00 (100.00 + 50.00), Shopping 100.00, Transportation 50.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Dining',        'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'ZETTIS PIZZA',   'ZETTIS PIZZA',   'Dining',        'Food',           200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), NULL, '3246', 'DAVE & BUSTERS', 'DAVE & BUSTERS', 'Entertainment', 'Entertainment',   50.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Merchandise',   'Shopping',       100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Travel',        'Transportation',  50.00, 'imported', 'USD');
+
+-- ---- budgetok1: Food 300.00, Entertainment 100.00, Shopping 100.00, Transportation 50.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Dining',        'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Merchandise',   'Shopping',       100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Travel',        'Transportation',  50.00, 'imported', 'USD');
