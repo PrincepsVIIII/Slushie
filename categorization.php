@@ -96,7 +96,7 @@ try {
   /* ---------------- sidebar ---------------- */
   .side{width:212px;flex:0 0 212px;background:var(--sidebar);
         border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
-  .side{position:sticky;top:0;height:100vh;overflow-y:auto}
+  .side{position:sticky;top:0;height:100vh;overflow-y:hidden}
   html{scrollbar-gutter:stable}
   .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}
   .brand .cup{width:22px;height:22px;border-radius:5px;background:var(--accent);flex:0 0 22px}
