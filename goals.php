@@ -525,6 +525,7 @@ menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuTo
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
+</script>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
