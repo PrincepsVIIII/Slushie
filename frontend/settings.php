@@ -126,7 +126,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span></div>
+    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
     <main>
       <h1>Settings</h1>
       <p>Choose the currency for your money.</p>

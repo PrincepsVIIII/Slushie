@@ -1,15 +1,10 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/../backend/auth/session.php';
-// No login needed: logged-out pages such as Forgot password also land here.
-auth_start_session();
-http_response_code(404);
-header('Content-Type: text/html; charset=utf-8');
-header('Cache-Control: no-store');
+require_once __DIR__ . '/../backend/not_found.php';
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 // Text between tags has no quotes to break out of, so keep the apostrophe readable in the body.
 function text(string $value): string { return htmlspecialchars($value, ENT_NOQUOTES, 'UTF-8'); }
-$overviewPath = auth_overview_path();
+$overviewPath = not_found_prepare();
 ?>
 <!DOCTYPE html>
 <html lang="en">
