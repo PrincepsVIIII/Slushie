@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../backend/auth/session.php';
-auth_require_login();
-// The session is started by auth_require_login(), so the headers below are sent after it.
+// No login needed: logged-out pages such as Forgot password also land here.
+auth_start_session();
 http_response_code(404);
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
@@ -66,7 +66,7 @@ $overviewPath = auth_overview_path();
 <main id="nf-page" class="nf-page">
   <p class="nf-code" aria-hidden="true">404</p>
   <h1 id="nf-title" class="nf-title"><?= text('Feature Not Found') ?></h1>
-  <p id="nf-message" class="nf-message"><?= text("We haven't built this one yet. Go kick some rocks.") ?></p>
+  <p id="nf-message" class="nf-message"><?= text("We haven't built this one yet. Better luck next time.") ?></p>
   <a id="nf-back" class="nf-back" href="<?= e($overviewPath) ?>"><?= text('Back to Slushie') ?></a>
 </main>
 </body>
