@@ -1,0 +1,230 @@
+{
+  "info": {
+    "name": "Task 270",
+    "description": "Not Found page checks (card #270). Run the whole collection in order with the Collection Runner, against a server where the user budgetdev is seeded. Requests use frontend/not_found.php, overview.php and budgets.php. Set base_url to the server's cse-442q URL with no trailing slash.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Login as budgetdev",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "budgetdev"
+            },
+            {
+              "key": "password",
+              "value": "{{budgetdev_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 1 - Not Found page returns a 404 status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404, not 200', () => pm.response.to.have.status(404));",
+              "pm.test('Shows the feature-not-available message', () => pm.expect(pm.response.text()).to.include('built this one yet'));",
+              "pm.test('Has a link back to overview.php', () => pm.expect(pm.response.text()).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/frontend/not_found.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "frontend",
+            "not_found.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 2 - Overview is a real page",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Is not the Not Found page', () => pm.expect(pm.response.text()).to.not.include('Feature Not Found'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/overview.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "overview.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 3 - Budgets is a real page",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Is not the Not Found page', () => pm.expect(pm.response.text()).to.not.include('Feature Not Found'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/budgets.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "budgets.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 4 - Logged-out visitors still get the 404 page",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404, not a redirect to login', () => pm.response.to.have.status(404));",
+              "pm.test('Shows the feature-not-available message', () => pm.expect(pm.response.text()).to.include('built this one yet'));",
+              "pm.test('Has a link back to overview.php', () => pm.expect(pm.response.text()).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/frontend/not_found.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "frontend",
+            "not_found.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "budgetdev_password",
+      "value": "Slushie2026!"
+    }
+  ]
+}
