@@ -269,7 +269,7 @@ try {
         </button>
         <span>Subscriptions</span>
       </div>
-      <span>&#9788;</span>
+      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
     </div>
 
     <div class="wrap">
