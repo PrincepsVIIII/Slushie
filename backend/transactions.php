@@ -5,6 +5,27 @@ require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/money.php';
 
+// #274, #264: the one list of categories. Add Transaction, edits (PATCH) and the category icons on
+// transactions.php / categorization.php all use it, so a name saved anywhere is a name every page knows.
+const TRANSACTIONS_CATEGORIES = ['Shopping', 'Groceries', 'Eating out', 'Transport', 'Housing and bills', 'Bills',
+                                 'Streaming', 'Subscriptions', 'Entertainment', 'Other', 'Income',
+                                 'Coffee', 'Fuel', 'Health', 'Gifts', 'Books', 'Education'];
+
+/** The list's own spelling of a category (matched ignoring case and spaces at the ends), or null when it is not on the list. */
+function transactions_category_choice(mixed $raw): ?string
+{
+    if (!is_string($raw)) {
+        return null;
+    }
+    $raw = trim($raw);
+    foreach (TRANSACTIONS_CATEGORIES as $choice) {
+        if (strcasecmp($choice, $raw) === 0) {
+            return $choice;
+        }
+    }
+    return null;
+}
+
 // Send the user back to the add form with a short code saying what happened
 function transactions_back(string $query): never
 {
@@ -56,10 +77,16 @@ function transactions_handle_create(): void
     $merchant    = trim((string) ($input['merchant'] ?? ''));
     $description = trim((string) ($input['description'] ?? ''));
 
+    // #274: an optional `date` (YYYY-MM-DD) is used instead of transaction_date when sent
+    $hasDate = ($input['date'] ?? null) !== null;
+    if ($hasDate) {
+        $date = is_string($input['date']) ? trim($input['date']) : '';
+    }
+
     // Date must be a real YYYY-MM-DD date
     $parsed = DateTime::createFromFormat('!Y-m-d', $date);
     if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
-        transactions_error('date');
+        transactions_error('date', 400, $hasDate ? 'Please enter a valid date.' : null);
     }
 
     // Merchant is required and must fit the column
@@ -73,6 +100,19 @@ function transactions_handle_create(): void
     }
     $description = $description === '' ? null : $description;
 
+    // #274: optional category, matched case-insensitively and saved with the list's spelling; blank saves 'Other'
+    $rawCategory = $input['category'] ?? '';
+    $rawCategory = is_string($rawCategory) ? trim($rawCategory) : null;
+    $category = $rawCategory === '' ? 'Other' : null;
+    foreach (TRANSACTIONS_CATEGORIES as $choice) {
+        if ($rawCategory !== null && strcasecmp($choice, $rawCategory) === 0) {
+            $category = $choice;
+        }
+    }
+    if ($category === null) {
+        transactions_error('category', 400, 'Please choose a valid category.');
+    }
+
     try {
         $connection = db();
         $currency = money_user_currency($connection, $userId);
@@ -83,9 +123,9 @@ function transactions_handle_create(): void
         // Prepared statement: the ? placeholders keep input as plain data, so O'BRIENS and DROP TABLE text are safe
         $stmt = $connection->prepare(
             "INSERT INTO transactions (user_id, transaction_date, merchant, description, amount, currency, category, source)
-             VALUES (?, ?, ?, ?, ?, ?, 'Other', 'manual')"
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')"
         );
-        $stmt->execute([$userId, $date, $merchant, $description, $money['amount'], $currency]);
+        $stmt->execute([$userId, $date, $merchant, $description, $money['amount'], $currency, $category]);
         if (transactions_wants_json()) {
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');
@@ -116,6 +156,7 @@ function transactions_json(mixed $data, int $status = 200): never
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
     echo json_encode($data, JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -146,6 +187,9 @@ function transactions_row(array $row): array
         'category'    => (string) $row['category'],
         'description' => $row['description'] === null ? null : (string) $row['description'],
         'source'      => (string) $row['source'],
+        // Refunds adjust spending; income and card payments/transfers do not.
+        'isSpending'  => strtolower(trim((string) $row['category'])) !== 'income'
+            && $row['bank_category'] !== 'Payment/Credit',
     ];
 }
 
@@ -154,7 +198,7 @@ function transactions_select(PDO $connection, int $userId, ?int $id = null): arr
 {
     $currency = money_user_currency($connection, $userId);
     $display = money_sql_convert('amount', 'currency', $currency);
-    $sql = "SELECT id, transaction_date, merchant, description, category, source, amount, currency,
+    $sql = "SELECT id, transaction_date, merchant, description, category, bank_category, source, amount, currency,
                    '{$currency}' AS displayCurrency, {$display} AS displayAmount
               FROM transactions
              WHERE user_id = ?" . ($id === null ? '' : ' AND id = ?') . '
@@ -233,8 +277,21 @@ function transactions_handle_api(string $method): void
 function transactions_handle_update(PDO $connection, int $userId, int $id, array $existing): never
 {
     $input = transactions_json_input();
-    $allowed = ['merchant', 'category', 'amount', 'date', 'description', 'inputCurrency'];
+    $allowed = ['merchant', 'category', 'amount', 'date', 'description', 'inputCurrency', 'applyTo'];
     if ($input === [] || array_diff(array_keys($input), $allowed)) {
+        transactions_json(['error' => 'Send at least one of merchant, category, amount, date, description.'], 400);
+    }
+
+    // #264: applyTo 'merchant' gives the category to every one of this user's transactions from the
+    // same merchant at once; 'one' (the default) changes only this transaction.
+    $applyTo = $input['applyTo'] ?? 'one';
+    if ($applyTo !== 'one' && $applyTo !== 'merchant') {
+        transactions_json(['error' => 'applyTo must be one or merchant.'], 400);
+    }
+    if ($applyTo === 'merchant' && (!array_key_exists('category', $input) || array_diff(array_keys($input), ['category', 'applyTo']))) {
+        transactions_json(['error' => 'applyTo merchant only changes the category.'], 400);
+    }
+    if (array_keys($input) === ['applyTo']) {
         transactions_json(['error' => 'Send at least one of merchant, category, amount, date, description.'], 400);
     }
 
@@ -260,9 +317,9 @@ function transactions_handle_update(PDO $connection, int $userId, int $id, array
     }
 
     if (array_key_exists('category', $input)) {
-        $category = is_string($input['category']) ? trim($input['category']) : '';
-        if ($category === '' || mb_strlen($category, 'UTF-8') > 50) {
-            transactions_json(['error' => 'category must be 1 to 50 characters.'], 400);
+        $category = transactions_category_choice($input['category']);
+        if ($category === null) {
+            transactions_json(['error' => 'Please choose a valid category.'], 400);
         }
         $updates[] = 'category = ?';
         $params[] = $category;
@@ -286,6 +343,16 @@ function transactions_handle_update(PDO $connection, int $userId, int $id, array
         }
         $updates[] = 'description = ?';
         $params[] = $description === '' ? null : $description;
+    }
+
+    // One UPDATE for every transaction from this merchant (this user's only), so it all changes or none does.
+    // Every page reads the category from this column, so budgets, Overview, trends and search follow.
+    if ($applyTo === 'merchant') {
+        $stmt = $connection->prepare(
+            'UPDATE transactions SET category = ? WHERE user_id = ? AND LOWER(TRIM(merchant)) = LOWER(TRIM(?))'
+        );
+        $stmt->execute([$category, $userId, (string) $existing['merchant']]);
+        transactions_json(transactions_row(transactions_select($connection, $userId, $id)[0]) + ['updated' => $stmt->rowCount()]);
     }
 
     if ($updates) {

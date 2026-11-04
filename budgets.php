@@ -27,7 +27,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/backend/budgets.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/statement_download.php';
 require_once __DIR__ . '/partials/budget_alerts.php';
 
 // A budget is "low on funds" once spending reaches this percent of it. Kept in
@@ -86,6 +88,19 @@ function header_pct(int $spentCents, int $budgetCents): string
 function cents_to_amount(int $cents): string
 {
     return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
+}
+
+/** Formats a monetary amount with currency symbol or code. */
+function budgets_format_amount($amount, string $currency): string
+{
+    if ($amount === null || $amount === '') {
+        return '';
+    }
+    $val = (float) $amount;
+    if ($currency === 'USD') {
+        return '$' . number_format($val, 2);
+    }
+    return money_format(sprintf('%.2f', $val), $currency);
 }
 
 /** Preserve the budget form's optional plus sign and leading decimal point. */
@@ -247,23 +262,33 @@ try {
     //   "this month" is the current calendar month
     $moneyContext = money_context($pdo, $userId);
     $currency = $moneyContext['currency'];
-    $budgetUsd = money_sql_convert('b.amount', 'b.currency', 'USD');
-    $budgetDisplay = money_sql_convert('b.amount', 'b.currency', $currency);
-    $spentUsd = money_sql_sum('t.amount', 't.currency', 'USD');
-    $spentDisplay = money_sql_sum('t.amount', 't.currency', $currency);
-    $spendingFilter = "FROM transactions t WHERE t.user_id = b.user_id AND t.category = b.category
-        AND (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
-        AND MONTH(t.transaction_date) = MONTH(CURDATE()) AND YEAR(t.transaction_date) = YEAR(CURDATE())";
-    $sql = "SELECT totals.*, (spent * 100 >= budget * " . LOW_FUNDS_THRESHOLD . ") AS isLow,
-        GREATEST(0, FLOOR(spent / NULLIF(budget, 0) * 100)) AS usedPercent
-        FROM (SELECT b.id, b.category, b.amount, b.currency, '{$currency}' AS displayCurrency,
-            {$budgetDisplay} AS displayAmount, {$budgetUsd} AS budget,
-            (SELECT {$spentUsd} {$spendingFilter}) AS spent,
-            (SELECT {$spentDisplay} {$spendingFilter}) AS displaySpent
-            FROM budgets b WHERE b.user_id = ?) totals ORDER BY category";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([$userId]);
-    $budgets = $stmt->fetchAll();
+    budgets_ensure_table($pdo);
+
+    $rawBudgets = budgets_fetch_all($pdo, $userId);
+    $budgets = [];
+    foreach ($rawBudgets as $rb) {
+        $displayAmount = (float) $rb['displayAmount'];
+        $spent = (float) $rb['spent'];
+        $isLow = ($spent * 100 >= $displayAmount * LOW_FUNDS_THRESHOLD);
+        $usedPercent = $displayAmount > 0 ? (int) floor($spent / $displayAmount * 100) : 0;
+
+        $budgets[] = [
+            'id'              => (int) $rb['id'],
+            'category'        => (string) $rb['category'],
+            'amount'          => sprintf('%.2f', (float) $rb['amount']),
+            'baseAmount'      => sprintf('%.2f', (float) $rb['baseAmount']),
+            'carryover'       => sprintf('%.2f', (float) $rb['carryover']),
+            'displayAmount'   => sprintf('%.2f', $displayAmount),
+            'note'            => $rb['note'] ?? null,
+            'spent'           => sprintf('%.2f', $spent),
+            'displaySpent'    => sprintf('%.2f', $spent),
+            'budget'          => sprintf('%.2f', $displayAmount),
+            'isLow'           => $isLow,
+            'usedPercent'     => $usedPercent,
+            'currency'        => (string) ($rb['currency'] ?? $currency),
+            'displayCurrency' => $currency,
+        ];
+    }
 } catch (Throwable $ex) {
     $error = 'Could not load your budgets right now.';
     error_log('Slushie budgets error: ' . $ex->getMessage());
@@ -358,8 +383,19 @@ $monthLbl = strtoupper(date('F Y'));
 
   /* ---------------- main ---------------- */
   .main{flex:1;min-width:0;display:flex;flex-direction:column}
-  .topbar{display:flex;align-items:center;justify-content:space-between;
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;
           padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
+  .topbar .page-name{margin-right:auto}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}body:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
+  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   .wrap{padding:26px;max-width:1240px;width:100%}
   .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}
   .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
@@ -387,18 +423,23 @@ $monthLbl = strtoupper(date('F Y'));
   .summary .total{font-size:36px;font-weight:600;letter-spacing:-.5px;
                   font-variant-numeric:tabular-nums}
   .summary .meta{color:var(--muted);font-size:13px;margin-top:6px}
-
+  .summary-row{display:grid;grid-template-columns:repeat(2,minmax(0,330px));gap:18px;margin-bottom:18px}
+  .summary-row .summary{margin-bottom:0}
+  .summary .total .rate-note{font-size:15px;font-weight:400;letter-spacing:0}
+  @media (max-width:560px){.summary-row{grid-template-columns:1fr}}
   /* ---------------- expenses table ---------------- */
-  .exp-head,.exp{display:grid;grid-template-columns:1.3fr 1fr 1.4fr 1fr;
+  .exp-head,.exp{display:grid;grid-template-columns:1.1fr minmax(320px, 1.8fr) 1.2fr 0.9fr;
                  gap:14px;align-items:center}
   .exp-head{padding:0 0 10px;border-bottom:1px solid var(--border);
             font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle)}
-  .exp-head.editing,.exp.editing{grid-template-columns:1.3fr 1fr 1.4fr 1fr auto}
+  .exp-head.editing,.exp.editing{grid-template-columns:1.1fr minmax(320px, 1.8fr) 1.2fr 0.9fr auto}
   .exp{padding:14px 0;border-bottom:1px solid var(--border)}
   .exp:last-child{border-bottom:0}
   .exp .cat{font-weight:600}
-  .exp .amt{font-variant-numeric:tabular-nums;font-weight:600}
-  .exp .amt .of{display:block;color:var(--subtle);font-weight:400;font-size:12px;margin-top:2px}
+  .exp .amt{font-variant-numeric:tabular-nums;font-weight:600;min-width:0}
+  .exp .amt .of{display:block;color:var(--subtle);font-weight:400;font-size:12px;margin-top:2px;line-height:1.4}
+  .exp .amt .budget-amt{color:var(--subtle);font-weight:400}
+  .exp .amt .carryover-note{display:inline;color:var(--muted);font-weight:400;font-size:12px;margin-left:6px;white-space:normal}
   .exp .prog .pct{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);margin-bottom:6px}
   .bar{height:5px;border-radius:3px;background:var(--raised);overflow:hidden}
   .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
@@ -424,6 +465,40 @@ $monthLbl = strtoupper(date('F Y'));
 
   .empty{color:var(--muted);padding:22px 2px;text-align:center}
 
+  /* Budget adjustment (card #282). Between the header box and Expenses; long
+     names and amounts wrap, and the table stacks on phones, so nothing scrolls
+     sideways. */
+  .card.adjust{margin-bottom:18px}
+  .adj-body{display:flex;flex-direction:column;gap:10px;align-items:flex-start;
+            line-height:1.45;overflow-wrap:anywhere;min-width:0}
+  .adj-body > *{max-width:100%}
+  .adj-over{font-weight:600;color:var(--accent)}
+  .adj-note{color:var(--muted)}
+  .adj-recs{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .adj-recs li{padding-left:12px;border-left:3px solid var(--warn)}
+  .adj-details{width:100%;display:flex;flex-direction:column;gap:14px;
+               border-top:1px solid var(--border);padding-top:14px}
+  .adj-details[hidden]{display:none}
+  .adj-totals{display:flex;flex-wrap:wrap;gap:8px 24px}
+  .adj-label{color:var(--subtle)}
+  .adj-amt{font-weight:600;font-variant-numeric:tabular-nums}
+  .adj-table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .adj-table th{font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle);
+                font-weight:400;text-align:left;padding:0 8px 10px 0;border-bottom:1px solid var(--border)}
+  .adj-table td{padding:10px 8px 10px 0;border-bottom:1px solid var(--border);
+                font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .adj-table tr:last-child td{border-bottom:0}
+  .adj-table td:first-child{font-weight:600}
+  @media (max-width:560px){
+    .adj-table thead{display:none}
+    .adj-table,.adj-table tbody,.adj-table tr,.adj-table td{display:block;width:100%}
+    .adj-table tr{padding:10px 0;border-bottom:1px solid var(--border)}
+    .adj-table tr:last-child{border-bottom:0}
+    .adj-table td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:0}
+    .adj-table td::before{content:attr(data-label);color:var(--subtle);font-weight:400;flex-shrink:0}
+    .adj-table td:first-child::before{content:none}
+  }
+
   /* ---------------- forms ---------------- */
   .addform{border:1px solid var(--border);background:var(--raised);
            border-radius:9px;padding:15px 16px;margin-bottom:16px}
@@ -444,6 +519,7 @@ $monthLbl = strtoupper(date('F Y'));
     .exp-head{display:none}
     .exp,.exp.editing{grid-template-columns:1fr 1fr;row-gap:10px}
     .exp .act{justify-content:flex-start}
+    .menu-toggle,.mobile-menu .menu-close{display:inline-flex}
   }
   /* Phones: one column, so category, amounts, progress, status and the alert
      stack one under another with nothing cut off or overlapping. */
@@ -451,13 +527,14 @@ $monthLbl = strtoupper(date('F Y'));
     .exp,.exp.editing{grid-template-columns:1fr}
   }
 </style>
+<link rel="stylesheet" href="frontend/statement_download.css">
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
-  <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie</div>
+  <aside class="side" id="sidebar">
+    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
@@ -473,6 +550,7 @@ $monthLbl = strtoupper(date('F Y'));
       <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
       <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
       <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a class="sub" href="wish-list.php">Wish List</a>
       <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
@@ -481,13 +559,13 @@ $monthLbl = strtoupper(date('F Y'));
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <div class="who">
+      <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
           <?= e($username) ?>
           <small>Personal account</small>
         </div>
-      </div>
+      </a>
       <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
@@ -496,7 +574,7 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><span>Budgets</span><span>&#9788;</span></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Budgets</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
 
     <div class="wrap">
 
@@ -506,6 +584,7 @@ $monthLbl = strtoupper(date('F Y'));
           <p>Personal workspace · <?= e($username) ?></p>
         </div>
         <div class="btns">
+          <?php statement_download_controls(); ?>
           <?php if ($edit): ?>
             <a class="btn" href="budgets.php">Finish Editing</a>
           <?php else: ?>
@@ -522,16 +601,33 @@ $monthLbl = strtoupper(date('F Y'));
         <div class="err"><?= e($flashError) ?></div>
       <?php endif; ?>
 
-      <!-- ---------------- SUMMARY ---------------- -->
-      <div class="summary">
-        <div class="month"><?= e($monthLbl) ?></div>
-        <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
-        <div class="meta">
-          of <span data-money-sum="<?= e(json_encode(array_column($budgets, 'displayAmount'))) ?>">—</span> monthly budget<?php
-            if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
-            endif; ?>
+      <!-- ---------------- SUMMARY + SAVINGS RATE (card #228) ---------------- -->
+      <div class="summary-row">
+        <div class="summary">
+          <div class="month"><?= e($monthLbl) ?></div>
+          <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
+          <div class="meta">
+            of <span data-money-sum="<?= e(json_encode(array_column($budgets, 'displayAmount'))) ?>">—</span> monthly budget<?php
+              if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
+              endif; ?>
+          </div>
+        </div>
+
+        <div class="summary" id="savings-summary">
+          <div class="month">Savings rate</div>
+          <div class="total"><span id="savings-rate">—</span></div>
+          <div class="meta">Income this month: <span id="income-val">—</span></div>
+          <div class="meta">Expenses this month: <span id="expenses-val">—</span></div>
         </div>
       </div>
+
+      <!-- ---------------- BUDGET ADJUSTMENT (card #282) ---------------- -->
+      <?php if (!$edit): ?>
+        <section class="card adjust" id="budget-adjustment" aria-labelledby="budget-adjustment-title" hidden>
+          <div class="ch"><h2 id="budget-adjustment-title">Budget adjustment</h2></div>
+          <div class="adj-body" aria-live="polite"></div>
+        </section>
+      <?php endif; ?>
 
       <!-- ---------------- EXPENSES ---------------- -->
       <div class="card">
@@ -596,11 +692,11 @@ $monthLbl = strtoupper(date('F Y'));
                 $low  = (bool) $b['isLow'];
                 $cls  = $p >= 100 ? '' : ($low ? 'near' : 'ok');
           ?>
-            <div class="exp<?= $edit ? ' editing' : '' ?>">
+            <div class="exp<?= $edit ? ' editing' : '' ?>" data-category="<?= e($b['category']) ?>">
               <div class="cat"><?= e($b['category']) ?></div>
               <div class="amt">
-                <?= e(money_format($b['displaySpent'], $currency)) ?>
-                <span class="of">of <?= e(money_format($b['displayAmount'], $currency)) ?></span>
+                <span class="spent-val"><?= e(budgets_format_amount($b['displaySpent'], $currency)) ?></span>
+                <span class="of">of <span class="budget-amt"><?= e(budgets_format_amount($b['displayAmount'], $currency)) ?></span><?php if (!empty($b['note'])): ?> <span class="carryover-note"><?= e($b['note']) ?></span><?php endif; ?></span>
               </div>
               <div class="prog">
                 <?php if ($edit && $modifyId === (int) $b['id']): ?>
@@ -610,8 +706,8 @@ $monthLbl = strtoupper(date('F Y'));
                     <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
                     <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
                     <input name="amount" data-money-input required aria-label="Budget amount in <?= e($currency) ?>"
-                           data-money-original="<?= e(money_round($b['displayAmount'], money_currency($currency)['precision'])) ?>"
-                           value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['displayAmount'], money_currency($currency)['precision'])) ?>">
+                           data-money-original="<?= e(money_round($b['amount'], money_currency($currency)['precision'])) ?>"
+                           value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['amount'], money_currency($currency)['precision'])) ?>">
                     <button class="btn sm primary" type="submit">Save</button>
                     <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
                   </form>
@@ -629,7 +725,7 @@ $monthLbl = strtoupper(date('F Y'));
               <?php if (!$edit):
                     $alert = $b['budget'] > 0 && $b['spent'] >= 0
                       ? budget_alert_for_percent((string) $b['category'], $p,
-                          money_format($b['displaySpent'], $currency), money_format($b['displayAmount'], $currency))
+                          budgets_format_amount($b['displaySpent'], $currency), budgets_format_amount($b['displayAmount'], $currency))
                       : null;
                     if ($alert !== null):
                       $alertMod = $alert['level'] === 'warning' ? 'warning' : 'heads-up';
@@ -657,6 +753,48 @@ $monthLbl = strtoupper(date('F Y'));
     </div>
   </div>
 </div>
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module" src="frontend/statement_download.js"></script>
+<script type="module" src="frontend/budget_adjustment.js"></script>
+<script type="module">
+const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
+const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
+if (menuToggle && menu && sidebar) {
+  menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); const c = document.getElementById('menu-close'); if (c) c.focus(); };
+  const menuClose = document.getElementById('menu-close');
+  if (menuClose) menuClose.onclick = () => menu.close();
+  menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
+  menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
+  mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
+  window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
+}
+async function loadSavingsRate() {
+  const income = document.getElementById('income-val');
+  const expenses = document.getElementById('expenses-val');
+  const rate = document.getElementById('savings-rate');
+
+  try {
+    const res = await fetch('api/savings_rate.php', { credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+    income.textContent = money(data.income);
+    expenses.textContent = money(data.expenses);
+    if (data.savings_rate === null) {
+      rate.textContent = 'Add your income to see your savings rate.';
+      rate.classList.add('rate-note');
+    } else {
+      rate.textContent = data.savings_rate + '%';
+    }
+  } catch (err) {
+    rate.textContent = 'Savings rate is unavailable right now.';
+    rate.classList.add('rate-note');
+  }
+}
+loadSavingsRate();
+</script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

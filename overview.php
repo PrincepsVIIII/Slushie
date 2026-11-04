@@ -19,6 +19,7 @@ require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
+require_once __DIR__ . '/partials/statement_download.php';
 
 $categories = [];
 $recent     = [];
@@ -64,6 +65,7 @@ try {
               AND b.category = t.category
         WHERE   t.user_id = :uid
           AND   (t.bank_category IS NULL OR t.bank_category <> 'Payment/Credit')
+          AND   LOWER(TRIM(t.category)) <> 'income'
           AND   MONTH(t.transaction_date) = MONTH(CURDATE())
           AND   YEAR(t.transaction_date)  = YEAR(CURDATE())
         GROUP BY t.category, b.amount, b.currency
@@ -79,6 +81,7 @@ try {
         $stmt = $pdo->prepare("SELECT {$totalUsd} AS spent, {$totalDisplay} AS displaySpent
             FROM transactions WHERE user_id = ?
             AND (bank_category IS NULL OR bank_category <> 'Payment/Credit')
+            AND LOWER(TRIM(category)) <> 'income'
             AND MONTH(transaction_date) = MONTH(CURDATE()) AND YEAR(transaction_date) = YEAR(CURDATE())");
         $stmt->execute([$userId]);
         $totals = $stmt->fetch();
@@ -250,6 +253,16 @@ $monthLbl = strtoupper(date('F Y'));
   #bills-retry{margin:0 19px 17px;min-height:44px}
   #bills-retry[hidden]{display:none}
   .bills-widget a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .bill-reminders{margin-bottom:24px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;box-sizing:border-box;width:100%;max-width:100%}
+  .bill-reminders-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .bill-reminders-header h2{font-size:16px;font-weight:600;margin:0;color:var(--text)}
+  .bill-reminders-list{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:100%}
+  .bill-reminder-alert{display:flex;align-items:center;padding:12px 16px;border-radius:8px;background:rgba(255,137,104,0.12);border:1px solid rgba(255,137,104,0.35);color:var(--text);font-size:14px;line-height:1.5;box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+  .bill-reminders-empty{color:var(--muted);font-size:14px;margin:0;padding:4px 0}
+  @media(max-width:760px){
+    .bill-reminders{padding:14px 16px;margin-bottom:20px}
+    .bill-reminder-alert{padding:10px 12px;font-size:13px}
+  }
   .topbar{gap:12px}.topbar .page-name{margin-right:auto}
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
@@ -263,6 +276,9 @@ $monthLbl = strtoupper(date('F Y'));
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media (max-width:980px){.grid{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
+<link rel="stylesheet" href="frontend/statement_download.css">
+<link rel="stylesheet" href="frontend/spending-calendar-widget.css">
+<link rel="stylesheet" href="frontend/payday.css">
 </head>
 <body>
 <div class="shell">
@@ -285,6 +301,7 @@ $monthLbl = strtoupper(date('F Y'));
       <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
       <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
       <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a class="sub" href="wish-list.php">Wish List</a>
       <a href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
@@ -293,13 +310,13 @@ $monthLbl = strtoupper(date('F Y'));
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <div class="who">
+      <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
           <?= e($username) ?>
           <small>Personal account</small>
         </div>
-      </div>
+      </a>
       <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
@@ -308,7 +325,7 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><span>&#9788;</span></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
 
     <div class="wrap">
 
@@ -319,6 +336,7 @@ $monthLbl = strtoupper(date('F Y'));
         </div>
         <div class="btns">
           <a class="btn" href="export.php">Export Data</a>
+          <?php statement_download_controls(); ?>
           <a class="btn primary" href="frontend/add_transaction.php">Add transaction</a>
         </div>
       </div>
@@ -327,6 +345,16 @@ $monthLbl = strtoupper(date('F Y'));
       <?php if ($error): ?>
         <div class="err"><?= e($error) ?></div>
       <?php endif; ?>
+
+      <!-- ---------------- BILL REMINDERS ---------------- -->
+      <section class="card bill-reminders" id="bill-reminders" aria-label="Bill Reminders" data-owner="bill-reminders">
+        <div class="bill-reminders-header">
+          <h2>Bill Reminders</h2>
+        </div>
+        <div class="bill-reminders-list" id="bill-reminders-list" role="region" aria-label="Active Reminders" aria-live="polite">
+          <p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>
+        </div>
+      </section>
 
       <!-- ---------------- STAT TILES ---------------- -->
       <div class="tiles">
@@ -365,6 +393,12 @@ $monthLbl = strtoupper(date('F Y'));
           <div class="lbl">Bills due soon</div>
           <div class="big" id="bills-total">&mdash;</div>
           <div class="sub" id="bills-caption">Loading upcoming bills&hellip;</div>
+        </div>
+
+        <div class="tile paycheck-tile paycheck-countdown" id="paycheck-countdown-widget" data-owner="79" data-testid="paycheck-countdown-widget" role="button" tabindex="0" aria-label="Paycheck countdown" aria-haspopup="dialog" aria-controls="payday-dialog">
+          <div class="lbl">Paycheck countdown</div>
+          <div class="big" id="paycheck-countdown" data-testid="paycheck-countdown">&mdash;</div>
+          <div class="sub" id="paycheck-countdown-sub">Loading countdown&hellip;</div>
         </div>
 
       </div>
@@ -493,19 +527,35 @@ $monthLbl = strtoupper(date('F Y'));
           </div>
 
           <!-- Spending calendar -->
-          <div class="card" data-owner="spending-calendar-story">
+          <section class="card spending-calendar-widget" data-spending-calendar-widget aria-labelledby="calendar-widget-title">
             <div class="ch">
-              <div>
-                <h2>Spending calendar</h2>
-                <div class="sub2"><?= e(date('F Y')) ?></div>
+              <h2 id="calendar-widget-title">Spending calendar</h2>
+              <a id="calendar-widget-open" href="spending-calendar.php">Open</a>
+            </div>
+            <div class="calendar-widget-heading">
+              <h3 id="calendar-widget-month" aria-live="polite" aria-atomic="true">Calendar</h3>
+              <div class="calendar-widget-navigation" role="group" aria-label="Spending calendar month">
+                <button id="calendar-widget-previous" type="button" aria-label="Previous calendar month" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6"/></svg></button>
+                <button id="calendar-widget-next" type="button" aria-label="Next calendar month" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button>
               </div>
-              <a href="spending-calendar.php">Open</a>
             </div>
-            <div class="stub">
-              <span class="soon">Not built yet</span><br><br>
-              A month grid with each day marked under budget, over, bill, or payday.
+            <div class="calendar-widget-weekdays" aria-hidden="true">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
             </div>
-          </div>
+            <div class="calendar-days" id="calendar-widget-days" role="group" aria-label="Spending calendar dates"></div>
+            <div class="calendar-widget-legend">
+              <span><i class="calendar-widget-today-key" aria-hidden="true"></i>Today</span>
+              <span><i class="calendar-widget-bills-key" aria-hidden="true"></i>Bills due</span>
+              <span><i class="calendar-widget-over-key" aria-hidden="true"></i>Over-budget spending</span>
+            </div>
+            <p class="calendar-widget-note">Daily totals include purchases only.</p>
+            <div class="calendar-widget-state" id="calendar-widget-state">
+              <p id="calendar-widget-message" role="status">Loading calendar data&hellip;</p>
+              <button class="btn" id="calendar-widget-retry" type="button" hidden>Retry</button>
+              <a id="calendar-widget-login" href="frontend/login.php" hidden>Log in</a>
+            </div>
+            <noscript><p class="calendar-widget-note">Enable JavaScript to view the calendar.</p></noscript>
+          </section>
 
         </div>
       </div>
@@ -513,7 +563,35 @@ $monthLbl = strtoupper(date('F Y'));
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<dialog class="payday-dialog" id="payday-dialog" aria-labelledby="payday-dialog-title">
+  <form id="payday-form" method="dialog">
+    <div class="payday-dialog-header">
+      <h2 id="payday-dialog-title">Configure Payday</h2>
+      <button type="button" class="payday-close-btn" id="payday-close-btn" aria-label="Close">&times;</button>
+    </div>
+    <p class="payday-dialog-desc">Set your next payday to track days remaining.</p>
+
+    <div class="payday-field">
+      <label for="payday-input">Payday Date</label>
+      <div class="payday-input-row">
+        <input type="date" id="payday-input" name="payday" class="payday-input" required>
+        <button type="button" class="btn" id="payday-today-btn">Today</button>
+      </div>
+    </div>
+
+    <div class="payday-status" id="payday-status" role="status" aria-live="polite" hidden></div>
+    <div class="payday-error" id="payday-error" role="alert" hidden></div>
+
+    <div class="payday-actions">
+      <button type="button" class="btn" id="payday-exit-btn">Exit</button>
+      <button type="submit" class="btn primary" id="payday-save-btn">Save</button>
+    </div>
+  </form>
+</dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
+<script type="module" src="frontend/spending-calendar-widget.js"></script>
+<script type="module" src="frontend/statement_download.js"></script>
+<script type="module" src="frontend/payday.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
@@ -525,17 +603,27 @@ menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 const billsDate = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'});
+const USERNAME = <?= json_encode($username) ?>;
+
+function formatBillAmount(val) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return '—';
+  const parts = Math.abs(n).toFixed(2).split('.');
+  const whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (n < 0 ? '-' : '') + '$' + whole + '.' + parts[1];
+}
+
 async function loadUpcomingBills() {
   const container = document.getElementById('upcoming-bills');
   const retry = document.getElementById('bills-retry');
   retry.hidden = true;
   container.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch('api/bills.php?view=upcoming&limit=3', {credentials:'same-origin'});
+    const response = await fetch('api/bills.php?view=upcoming', {credentials:'same-origin'});
     if (!response.ok) throw new Error(response.status === 401 ? 'Please log in again.' : 'Could not load upcoming bills.');
     const bills = await response.json();
     if (!Array.isArray(bills)) throw new Error('Could not load upcoming bills.');
-    bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.id || 0) - (b.id || 0));
+    bills.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '') || String(a.id || '').localeCompare(String(b.id || '')));
     const list = document.createElement('ul');
     const amounts = [];
     for (const bill of bills.slice(0, 3)) {
@@ -543,14 +631,17 @@ async function loadUpcomingBills() {
       row.className = 'bill-row';
       row.innerHTML = '<div><strong></strong><small></small></div><span class="amt"></span>';
       row.querySelector('strong').textContent = bill.name;
-      row.querySelector('small').textContent = 'Due ' + billsDate.format(new Date(bill.dueDate + 'T00:00:00Z'));
-      row.querySelector('.amt').textContent = Money.format(bill.displayAmount, bill.displayCurrency);
-      amounts.push(bill.displayAmount);
+      const d = bill.dueDate ? new Date(bill.dueDate.includes('T') ? bill.dueDate : bill.dueDate + 'T00:00:00Z') : null;
+      row.querySelector('small').textContent = d ? 'Due ' + billsDate.format(d) : '';
+      const amtVal = bill.displayAmount !== undefined ? bill.displayAmount : bill.amount;
+      row.querySelector('.amt').textContent = formatBillAmount(amtVal);
+      amounts.push(parseFloat(amtVal) || 0);
       list.append(row);
     }
     container.replaceChildren(list);
     if (!list.children.length) container.textContent = 'No upcoming bills.';
-    document.getElementById('bills-total').textContent = Money.format(Money.add(amounts));
+    const totalSum = amounts.reduce((sum, v) => sum + v, 0);
+    document.getElementById('bills-total').textContent = formatBillAmount(totalSum);
     document.getElementById('bills-caption').textContent = 'Total of ' + list.children.length + ' displayed ' + (list.children.length === 1 ? 'bill' : 'bills');
   } catch (error) {
     container.textContent = error.message;
@@ -561,6 +652,75 @@ async function loadUpcomingBills() {
 }
 document.getElementById('bills-retry').addEventListener('click', loadUpcomingBills);
 window.addEventListener('pageshow', loadUpcomingBills);
+
+const reminderDateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
+function formatReminderDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00Z');
+  return reminderDateFormatter.format(d);
+}
+
+function formatReminderAmount(amt) {
+  const n = parseFloat(amt);
+  if (isNaN(n)) return '0.00';
+  return n.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+async function loadBillReminders() {
+  const container = document.getElementById('bill-reminders-list');
+  if (!container) return;
+  try {
+    let response;
+    try {
+      response = await fetch('api/' + USERNAME + '/bills/reminders', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) {
+        response = await fetch('api/bills.php?view=reminders', {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' }
+        });
+      }
+    } catch {
+      response = await fetch('api/bills.php?view=reminders', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      });
+    }
+    if (!response.ok) {
+      container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
+      return;
+    }
+    const reminders = await response.json();
+    if (!Array.isArray(reminders) || reminders.length === 0) {
+      container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
+      return;
+    }
+    container.replaceChildren();
+    for (const reminder of reminders) {
+      const alertItem = document.createElement('div');
+      alertItem.className = 'bill-reminder-alert';
+      alertItem.setAttribute('role', 'alert');
+      alertItem.textContent = `Reminder: ${reminder.name} payment of $${formatReminderAmount(reminder.amount)} is due on ${formatReminderDate(reminder.dueDate)}`;
+      container.append(alertItem);
+    }
+  } catch (err) {
+    container.innerHTML = '<p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>';
+  }
+}
+loadBillReminders();
+window.addEventListener('pageshow', loadBillReminders);
 </script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

@@ -81,6 +81,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
   #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
+  /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status{margin:12px 0 0}#password-status:empty{margin:0}
 </style>
 </head>
 <body>
@@ -102,6 +103,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a href="../financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
       <a href="../goals.php"><?= slushie_icon('goals') ?>Goals</a>
       <a class="sub" href="../financial-planning.php">Financial Planning</a>
+      <a class="sub" href="../wish-list.php">Wish List</a>
       <a href="../subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
@@ -110,13 +112,13 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
         <a class="on" href="settings.php" aria-current="page"><?= slushie_icon('settings') ?>Settings</a>
         <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <div class="who">
+      <a class="who" href="profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
           <?= e($username) ?>
           <small>Personal account</small>
         </div>
-      </div>
+      </a>
       <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
@@ -124,7 +126,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span></div>
+    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
     <main>
       <h1>Settings</h1>
       <p>Choose the currency for your money.</p>
@@ -149,11 +151,35 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
         <p>Fixed exchange rates are dated October 8, 2026. Your original amounts and currencies are preserved. New amounts and imports use your selected currency.</p>
         <p>1 Slushie = US$2.25.</p>
       </section>
+      <section class="card" aria-labelledby="password-title">
+        <h2 id="password-title">Change password</h2>
+        <form id="password-form" novalidate>
+          <div class="field">
+            <label for="current-password">Current password</label>
+            <input id="current-password" type="password" autocomplete="current-password" aria-describedby="current-password-error">
+            <p class="error" id="current-password-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password" aria-describedby="new-password-error">
+            <p class="error" id="new-password-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="confirm-password">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" aria-describedby="confirm-password-error">
+            <p class="error" id="confirm-password-error" hidden></p>
+          </div>
+          <button type="submit" class="primary" id="change-password">Change password</button>
+          <p id="password-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
     </main>
   </div>
 </div>
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/../partials/money.php'; ?>
 <script type="module" src="settings.js"></script>
+<script type="module" src="change_password.js"></script>
+<script type="module" src="avatar.js"></script>
 </body>
 </html>

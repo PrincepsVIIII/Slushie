@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     currency VARCHAR(8) NOT NULL DEFAULT 'USD',
+    payday DATE NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS bills (
     due_date             DATE           NOT NULL,
     recurrence           VARCHAR(16)    NOT NULL DEFAULT 'none',
     custom_interval_days INT            NULL,
+    reminder_days        INT            NOT NULL DEFAULT 0,
     KEY idx_bills_user_due (user_id, due_date, id),
     CONSTRAINT fk_bills_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -149,4 +151,48 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_subscriptions_user (user_id),
     CONSTRAINT fk_subscriptions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id            INT AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT            NOT NULL,
+    name          VARCHAR(255)   NOT NULL,
+    type          VARCHAR(32)    NOT NULL,
+    balance       DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    interest_rate DECIMAL(6, 2)  NULL,
+    due_date      DATE           NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_accounts_user (user_id),
+    CONSTRAINT fk_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 8. Profile pictures (card #279)
+--    At most one picture per user: user_id is the primary key, so a new upload
+--    replaces the old one. mime is 'image/jpeg' or 'image/png'.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS profile_pictures (
+    user_id    INT         NOT NULL PRIMARY KEY,
+    mime       VARCHAR(20) NOT NULL,
+    data       MEDIUMBLOB  NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_profile_pictures_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 9. Wish list items (card #262)
+--    Things a user is saving up for. price is stored in the currency it was
+--    entered in, so a later currency change converts it. added_at is the day
+--    the item was added (America/New_York).
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS wishlist_items (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT            NOT NULL,
+    name       VARCHAR(100)   NOT NULL,
+    price      DECIMAL(10, 2) NOT NULL,
+    currency   VARCHAR(8)     NOT NULL DEFAULT 'USD',
+    added_at   DATE           NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_wishlist_user (user_id, added_at),
+    CONSTRAINT fk_wishlist_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

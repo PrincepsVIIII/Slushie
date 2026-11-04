@@ -205,3 +205,234 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
   ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'amazon', 'amazon', NULL, 'Shopping',  42.13, 'imported'),
   ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'nike',   'nike',   NULL, 'Clothing',  50.00, 'imported'),
   ((SELECT id FROM users WHERE username = 'bob'), '2026-09-20', NULL, NULL, 'apple',  'apple',  NULL, 'Shopping',  50.00, 'imported');
+
+-- ===========================================================================
+-- Card #274 (income by source, backend) story account.
+-- The user story's acceptance tests log in on cattle as worker99@slushie.com
+-- with password 'secretpassword' (bcrypt hash made with PHP password_hash).
+-- Every account above is left exactly as it was. Safe to re-run: this account
+-- is deleted (its transactions go with it, ON DELETE CASCADE) and recreated.
+-- Income uses the 'Income' category and positive amounts, the same as the
+-- rest of Slushie (Add Transaction always saves positive amounts).
+--   Acme Corp         1600.00 + 1600.00 = 3200.00
+--   DoorDash           300.00 +  350.00 =  650.00
+--   Freelance Design   450.00           =  450.00
+--   Wegmans Groceries   85.20 is Groceries, not income
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'worker99@slushie.com';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('worker99@slushie.com', '$2y$12$GHMmCknNVkuuOs/Iepge1eKKvrfih6xUYub8xtUVs84exAd4hiWta', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-01', NULL, NULL, 'Acme Corp',         'Acme Corp',         NULL, 'Income',    1600.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-15', NULL, NULL, 'Acme Corp',         'Acme Corp',         NULL, 'Income',    1600.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-05', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-12', NULL, NULL, 'DoorDash',          'DoorDash',          NULL, 'Income',     350.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-08', NULL, NULL, 'Freelance Design',  'Freelance Design',  NULL, 'Income',     450.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'worker99@slushie.com'), '2026-10-03', NULL, NULL, 'Wegmans Groceries', 'Wegmans Groceries', NULL, 'Groceries',   85.20, 'imported', 'USD');
+
+-- ===========================================================================
+-- Card #196 (KeyBank CSV import, frontend) test accounts.
+-- trnscur1 is the aptitude (dev) login and trnscur1U is the cattle login used in
+-- the written tests. Both have the password 'Slushie2026!' and the same two starting
+-- transactions, so the import tests start from the same list.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('trnscur1', 'trnscur1U');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('trnscur1',  '$2y$12$Q3VvvaRVBV9p/D4MRseeDu0cOjcAHaaCaOIniysko1Ci6rhv8HR.C', 'USD'),
+  ('trnscur1U', '$2y$12$Q3VvvaRVBV9p/D4MRseeDu0cOjcAHaaCaOIniysko1Ci6rhv8HR.C', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1'),  '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-24', NULL, NULL, 'McDonald''s', 'McDonald''s', NULL, 'Eating out', 12.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trnscur1U'), '2026-09-25', NULL, NULL, 'Target',      'Target',      NULL, 'Shopping',   30.00, 'imported', 'USD');
+
+-- ===========================================================================
+-- Card #281 (budget adjustment, backend; user story #67) test accounts.
+-- Every account above is left exactly as it was. Same password as the rest:
+-- Slushie2026! (same bcrypt hash). Safe to re-run: these four accounts are
+-- deleted (their budgets and transactions go with them, ON DELETE CASCADE)
+-- and recreated.
+--
+-- Each has the budgets Food 400, Entertainment 200, Shopping 300,
+-- Transportation 150 (1,050.00 a month). Transactions are dated inside the
+-- CURRENT month (days 05-20) via DATE_FORMAT(CURDATE(), ...), so the figures
+-- hold in any month the tests run.
+--   overspent1: Food 500 (100 over); room 100 + 200 + 100 -> adjust (25 / 50 / 25)
+--   overspent2: Food 500 (100 over); every other category is at its limit -> cannot_offset
+--   overspent3: Food 500 (100 over); room 50 + 200 + 100 -> adjust (14.29 / 57.14 / 28.57)
+--   budgetok1:  nothing over -> on_track
+--
+-- Each transaction's bank_category is the same as its category, and the four
+-- category_map rows below map those names to themselves, so the category
+-- re-map in schema.sql (step 5) leaves these rows unchanged.
+-- ===========================================================================
+
+INSERT IGNORE INTO category_map (bank_category, category) VALUES
+  ('Food',           'Food'),
+  ('Entertainment',  'Entertainment'),
+  ('Shopping',       'Shopping'),
+  ('Transportation', 'Transportation');
+
+DELETE FROM users WHERE username IN ('overspent1','overspent2','overspent3','budgetok1');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('overspent1', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('overspent2', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('overspent3', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('budgetok1',  '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO budgets (user_id, category, amount, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), 'Transportation', 150.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), 'Transportation', 150.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), 'Transportation', 150.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Food',           400.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Entertainment',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Shopping',       300.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  'Transportation', 150.00, 'USD');
+
+-- ---- overspent1: Food 500.00, Entertainment 100.00, Shopping 100.00, Transportation 50.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Food',          'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'ZETTIS PIZZA',   'ZETTIS PIZZA',   'Food',          'Food',           200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Shopping',      'Shopping',       100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent1'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Transportation', 'Transportation',  50.00, 'imported', 'USD');
+
+-- ---- overspent2: Food 500.00, Entertainment 200.00, Shopping 300.00, Transportation 150.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Food',          'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'ZETTIS PIZZA',   'ZETTIS PIZZA',   'Food',          'Food',           200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Shopping',      'Shopping',       300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent2'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Transportation', 'Transportation', 150.00, 'imported', 'USD');
+
+-- ---- overspent3: Food 500.00, Entertainment 150.00 (100.00 + 50.00), Shopping 100.00, Transportation 50.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Food',          'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-08'), NULL, '3246', 'ZETTIS PIZZA',   'ZETTIS PIZZA',   'Food',          'Food',           200.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-11'), NULL, '3246', 'DAVE & BUSTERS', 'DAVE & BUSTERS', 'Entertainment', 'Entertainment',   50.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Shopping',      'Shopping',       100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'overspent3'), DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Transportation', 'Transportation',  50.00, 'imported', 'USD');
+
+-- ---- budgetok1: Food 300.00, Entertainment 100.00, Shopping 100.00, Transportation 50.00 ----
+INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merchant, description, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-05'), NULL, '3246', 'CHIPOTLE 2287',  'CHIPOTLE 2287',  'Food',          'Food',           300.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Shopping',      'Shopping',       100.00, 'imported', 'USD'),
+  ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Transportation', 'Transportation',  50.00, 'imported', 'USD');
+
+-- ===========================================================================
+-- User story #62 (savings rate on Budgets; tasks #258, #228) acceptance test accounts.
+-- Amounts are dated in the current month so the tests pass whenever they are run.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+--   saver62    / Saver62Budget!    income 2,000.00, expenses 1,500.00 -> 25%
+--   over62     / Over62Budget!     income 1,000.00, expenses 1,100.00 -> -10%
+--   noincome62 / NoIncome62Budget! income 0.00, expenses 300.00 -> no rate
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('saver62', 'over62', 'noincome62');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('saver62',    '$2y$12$o2TJyTgtAFy8yGFE/x.ZxeHlfNJyKDFSxmInVFgDoJq80V58KMyNW', 'USD'),
+  ('over62',     '$2y$12$rOpmwZn6HLZPxlGekUaaRegfc12G1OZ82KEl3U6uCLINqlMZef2cq', 'USD'),
+  ('noincome62', '$2y$12$Eo7kSBmLh4oMRilezw7q1eJZSKB0S4cAZPnsSXciVRrQFeB/BQdiu', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'saver62'),    DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', 'Income',            2000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'saver62'),    DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Rent',     'Housing and bills', 1200.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'saver62'),    DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          300.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', 'Income',            1000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Rent',     'Housing and bills',  900.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          200.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'noincome62'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          300.00, 'manual', 'USD');
+
+-- ===========================================================================
+-- User story #61 (month-over-month spending; tasks #267, #227) acceptance test accounts.
+-- "This month" and "last month" are relative to the day the seed runs.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+--   trend61   / Trend61Budget!   Groceries 120 -> 150, Dining 100 -> 80, Transportation 50 -> 50
+--   new61     / New61Budget!     Entertainment 0 -> 40
+--   stopped61 / Stopped61Budget! Shopping 60 -> 0
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('trend61', 'new61', 'stopped61');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('trend61',   '$2y$12$KC0dyEAqEh4FAjh3vRVz6Ou9j0Cglo8A/1CkO4Yrvd537KaJ4jA0S', 'USD'),
+  ('new61',     '$2y$12$djJ4.1vwQgSefeFcLitCOeZw8iKWgfsLsuY6Qmf5J9hOhyj0rWVmS', 'USD'),
+  ('stopped61', '$2y$12$xhWI6aSy3FvO9D7yDdbAdeUrEfeRgbv1ZYmatq2V2M5o.reuH4PC2', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',   'Groceries',      150.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Wegmans',   'Groceries',      120.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Chipotle',  'Dining',          80.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Chipotle',  'Dining',         100.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'NFTA',      'Transportation',  50.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'NFTA',      'Transportation',  50.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'new61'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'AMC',       'Entertainment',   40.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'stopped61'), DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Target',    'Shopping',        60.00, 'manual', 'USD');
+
+-- ===========================================================================
+-- User story #116 (monthly statement PDF; tasks #249, #248) acceptance test accounts.
+-- Password for both: Slushie2026! (same bcrypt hash as the accounts above).
+-- Safe to re-run: these accounts are deleted (their transactions and budgets go
+-- with them, ON DELETE CASCADE) and recreated.
+--   statement116  this month: Wegmans 150.00 (Groceries), Chipotle 40.00 (Eating out),
+--                 Paycheck 2,000.00 (Income, left out of the statement);
+--                 last month: Tops 90.00 (Groceries); budgets Groceries 200, Eating out 100
+--   empty116      no transactions and no budgets
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('statement116', 'empty116');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('statement116', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('empty116',     '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',  150.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Chipotle', 'Eating out',  40.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', 'Income',    2000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-12'), 'Tops', 'Groceries', 90.00, 'manual', 'USD');
+
+INSERT INTO budgets (user_id, category, amount, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'statement116'), 'Groceries',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), 'Eating out', 100.00, 'USD');
+
+-- ===========================================================================
+-- User story #81 (wish list; tasks #262, #261) acceptance test accounts.
+-- Password for both: Slushie2026! (same bcrypt hash as the accounts above).
+-- Safe to re-run: these accounts are deleted (their wish list items go with them,
+-- ON DELETE CASCADE) and recreated.
+--   wish81       one item: Nike shoes, 120.00, added 2026-10-01
+--   wishempty81  empty wish list
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('wish81', 'wishempty81');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('wish81',      '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('wishempty81', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
+  ((SELECT id FROM users WHERE username = 'wish81'), 'Nike shoes', 120.00, 'USD', '2026-10-01');

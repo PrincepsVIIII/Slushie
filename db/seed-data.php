@@ -8,6 +8,8 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
+require_once __DIR__ . '/../backend/accounts.php';
+require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
@@ -29,6 +31,9 @@ function seed_database_pool(PDO $pdo): void
 
     // 2. Goals test fixtures (goalterm1, goalterm1u)
     run_sql_file($pdo, __DIR__ . '/seed-goals.sql');
+
+    // 2b. Transaction category fixtures (catdev, catdev2)
+    run_sql_file($pdo, __DIR__ . '/seed-categories.sql');
 
     // 3. Bills test fixtures (securedev)
     // Ensure securedev exists before running seed-bills.sql
@@ -136,5 +141,92 @@ function seed_database_pool(PDO $pdo): void
             );
             $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
         }
+    }
+
+    // 5. Net worth test fixtures (networthdev, card #217)
+    accounts_seed_networthdev($pdo);
+
+    // 6. Budget carryover test fixtures (card #87)
+    require_once __DIR__ . '/../backend/budgets.php';
+    budgets_seed_carryover($pdo);
+
+    // 7. Income history test fixtures (card #207)
+    run_sql_file($pdo, __DIR__ . '/seed-income.sql');
+
+    // 8. Loan balance tracking fixtures (test12@slushie.com)
+    accounts_seed_test12($pdo);
+
+    // 9. Months covered fixtures (card #272)
+    monthscovered_seed($pdo);
+
+    // 10. Bill reminders test fixtures (parent42@slushie.com)
+    require_once __DIR__ . '/../backend/bills.php';
+    bills_ensure_table($pdo);
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['parent42@slushie.com']);
+    $parentId = $stmt->fetchColumn();
+
+    $parentHash = password_hash('secretpassword', PASSWORD_BCRYPT);
+    if (!$parentId) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['parent42@slushie.com', $parentHash]);
+        $parentId = (int) $pdo->lastInsertId();
+    } else {
+        $parentId = (int) $parentId;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$parentHash, $parentId]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM bills WHERE user_id = ?');
+    $stmt->execute([$parentId]);
+    $stmt = $pdo->prepare('DELETE FROM bills WHERE id IN (101, 102, 103, 104)');
+    $stmt->execute();
+
+    $parentBills = [
+        [101, 'Daycare', '450.00', '2026-10-25', 3],
+        [102, 'Preschool tuition', '250.00', '2026-10-23', 1],
+        [103, 'Auto insurance', '120.00', '2026-11-15', 3],
+        [104, 'Internet', '60.00', '2026-10-23', 0],
+    ];
+    $stmt = $pdo->prepare(
+        'INSERT INTO bills (id, user_id, name, amount, due_date, recurrence, custom_interval_days, currency, reminder_days) ' .
+        "VALUES (?, ?, ?, ?, ?, 'none', NULL, 'USD', ?)"
+    );
+    foreach ($parentBills as [$bId, $bName, $bAmt, $bDueDate, $bRemDays]) {
+        $stmt->execute([$bId, $parentId, $bName, $bAmt, $bDueDate, $bRemDays]);
+    }
+
+    // 11. Payday countdown fixtures (card #79)
+    require_once __DIR__ . '/../backend/payday.php';
+    payday_ensure_schema($pdo);
+
+    $paydayHash = password_hash('Slushie2026!', PASSWORD_BCRYPT);
+
+    // User 1: Username: payday1 | Password: Slushie2026!
+    // Initial State: Must be seeded with a valid configured payday date so that
+    // GET /api/payday.php immediately returns a nonnegative whole number of days remaining.
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['payday1']);
+    $payday1Id = $stmt->fetchColumn();
+    if (!$payday1Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency, payday) VALUES (?, ?, 'USD', ?)");
+        $stmt->execute(['payday1', $paydayHash, '2026-10-23']);
+    } else {
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD', payday = ? WHERE id = ?");
+        $stmt->execute([$paydayHash, '2026-10-23', (int) $payday1Id]);
+    }
+
+    // User 2: Username: payday2 | Password: Slushie2026!
+    // Initial State: Must be seeded with no configured payday (null) to support User Story Test 2 and Test 3.
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['payday2']);
+    $payday2Id = $stmt->fetchColumn();
+    if (!$payday2Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency, payday) VALUES (?, ?, 'USD', NULL)");
+        $stmt->execute(['payday2', $paydayHash]);
+    } else {
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD', payday = NULL WHERE id = ?");
+        $stmt->execute([$paydayHash, (int) $payday2Id]);
     }
 }

@@ -235,6 +235,7 @@ try {
       <a href="financial-health.php"><?= slushie_icon('health') ?>Financial Health</a>
       <a href="goals.php"><?= slushie_icon('goals') ?>Goals</a>
       <a class="sub" href="financial-planning.php">Financial Planning</a>
+      <a class="sub" href="wish-list.php">Wish List</a>
       <a class="on" href="subscriptions.php"><?= slushie_icon('subscriptions') ?>Subscriptions</a>
     </nav>
 
@@ -243,13 +244,13 @@ try {
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <div class="who">
+      <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
           <?= e($username) ?>
           <small>Personal account</small>
         </div>
-      </div>
+      </a>
       <form class="nav" style="margin-top:6px" method="post" action="api/logout.php">
         <button type="submit"><?= slushie_icon('logout') ?>Log out</button>
       </form>
@@ -268,7 +269,7 @@ try {
         </button>
         <span>Subscriptions</span>
       </div>
-      <span>&#9788;</span>
+      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
     </div>
 
     <div class="wrap">
@@ -935,5 +936,6 @@ import * as Money from './frontend/money.js';
 
 })();
 </script>
+<script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
