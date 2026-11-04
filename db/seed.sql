@@ -418,3 +418,21 @@ INSERT INTO transactions (user_id, transaction_date, merchant, category, amount,
 INSERT INTO budgets (user_id, category, amount, currency) VALUES
   ((SELECT id FROM users WHERE username = 'statement116'), 'Groceries',  200.00, 'USD'),
   ((SELECT id FROM users WHERE username = 'statement116'), 'Eating out', 100.00, 'USD');
+
+-- ===========================================================================
+-- User story #81 (wish list; tasks #262, #261) acceptance test accounts.
+-- Password for both: Slushie2026! (same bcrypt hash as the accounts above).
+-- Safe to re-run: these accounts are deleted (their wish list items go with them,
+-- ON DELETE CASCADE) and recreated.
+--   wish81       one item: Nike shoes, 120.00, added 2026-10-01
+--   wishempty81  empty wish list
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('wish81', 'wishempty81');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('wish81',      '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('wishempty81', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
+  ((SELECT id FROM users WHERE username = 'wish81'), 'Nike shoes', 120.00, 'USD', '2026-10-01');
