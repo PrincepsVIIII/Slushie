@@ -364,3 +364,30 @@ INSERT INTO transactions (user_id, transaction_date, merchant, category, amount,
   ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Rent',     'Housing and bills',  900.00, 'manual', 'USD'),
   ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          200.00, 'manual', 'USD'),
   ((SELECT id FROM users WHERE username = 'noincome62'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          300.00, 'manual', 'USD');
+
+-- ===========================================================================
+-- User story #61 (month-over-month spending; tasks #267, #227) acceptance test accounts.
+-- "This month" and "last month" are relative to the day the seed runs.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+--   trend61   / Trend61Budget!   Groceries 120 -> 150, Dining 100 -> 80, Transportation 50 -> 50
+--   new61     / New61Budget!     Entertainment 0 -> 40
+--   stopped61 / Stopped61Budget! Shopping 60 -> 0
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('trend61', 'new61', 'stopped61');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('trend61',   '$2y$12$KC0dyEAqEh4FAjh3vRVz6Ou9j0Cglo8A/1CkO4Yrvd537KaJ4jA0S', 'USD'),
+  ('new61',     '$2y$12$djJ4.1vwQgSefeFcLitCOeZw8iKWgfsLsuY6Qmf5J9hOhyj0rWVmS', 'USD'),
+  ('stopped61', '$2y$12$xhWI6aSy3FvO9D7yDdbAdeUrEfeRgbv1ZYmatq2V2M5o.reuH4PC2', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',   'Groceries',      150.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Wegmans',   'Groceries',      120.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Chipotle',  'Dining',          80.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Chipotle',  'Dining',         100.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'NFTA',      'Transportation',  50.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'NFTA',      'Transportation',  50.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'new61'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'AMC',       'Entertainment',   40.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'stopped61'), DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Target',    'Shopping',        60.00, 'manual', 'USD');
