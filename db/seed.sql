@@ -338,3 +338,29 @@ INSERT INTO transactions (user_id, transaction_date, posted_date, card_no, merch
   ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-10'), NULL, '3246', 'AMC THEATRES',   'AMC THEATRES',   'Entertainment', 'Entertainment',  100.00, 'imported', 'USD'),
   ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-12'), NULL, '3246', 'TARGET 1234',    'TARGET 1234',    'Shopping',      'Shopping',       100.00, 'imported', 'USD'),
   ((SELECT id FROM users WHERE username = 'budgetok1'),  DATE_FORMAT(CURDATE(), '%Y-%m-15'), NULL, '3246', 'NFTA METRO',     'NFTA METRO',     'Transportation', 'Transportation',  50.00, 'imported', 'USD');
+
+-- ===========================================================================
+-- User story #62 (savings rate on Budgets; tasks #258, #228) acceptance test accounts.
+-- Amounts are dated in the current month so the tests pass whenever they are run.
+-- Safe to re-run: these accounts are deleted (their transactions go with them,
+-- ON DELETE CASCADE) and recreated.
+--   saver62    / Saver62Budget!    income 2,000.00, expenses 1,500.00 -> 25%
+--   over62     / Over62Budget!     income 1,000.00, expenses 1,100.00 -> -10%
+--   noincome62 / NoIncome62Budget! income 0.00, expenses 300.00 -> no rate
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('saver62', 'over62', 'noincome62');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('saver62',    '$2y$12$o2TJyTgtAFy8yGFE/x.ZxeHlfNJyKDFSxmInVFgDoJq80V58KMyNW', 'USD'),
+  ('over62',     '$2y$12$rOpmwZn6HLZPxlGekUaaRegfc12G1OZ82KEl3U6uCLINqlMZef2cq', 'USD'),
+  ('noincome62', '$2y$12$Eo7kSBmLh4oMRilezw7q1eJZSKB0S4cAZPnsSXciVRrQFeB/BQdiu', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'saver62'),    DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', 'Income',            2000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'saver62'),    DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Rent',     'Housing and bills', 1200.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'saver62'),    DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          300.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', 'Income',            1000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Rent',     'Housing and bills',  900.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'over62'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          200.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'noincome62'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',          300.00, 'manual', 'USD');
