@@ -73,10 +73,13 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   p{line-height:1.6;margin:12px 0;color:var(--muted)}.card{margin-top:24px;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
   button{padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px}
   button:disabled{opacity:.5;cursor:default}
-  .error{color:var(--accent)}#menu-toggle,#menu-close{display:none}.who{overflow-wrap:anywhere}
+  .error{color:var(--accent)}.who{overflow-wrap:anywhere}
+  .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
+  .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.menu-close{margin-left:auto}
+  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
   #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
-  @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
+  @media(max-width:980px){.shell>.side{display:none}.menu-toggle,#mobile-menu .menu-close{display:inline-flex}main{padding:24px 16px}.card{padding:20px}}
   /* Profile picture (card #280) */
   .pfp-row{display:flex;align-items:flex-start;gap:10px}
   .pfp-box{width:180px;height:180px;flex:0 0 180px;background:var(--raised);border:1px solid var(--border);border-radius:11px;overflow:hidden}
@@ -94,7 +97,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie<button type="button" id="menu-close" aria-label="Close navigation menu">×</button></div>
+    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Workspace</h6>
     <div class="ws"><span>Personal</span><span>&#9662;</span></div>
@@ -133,7 +136,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Profile</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span>Profile</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
     <main>
       <h1>Profile</h1>
       <section class="card" aria-label="Profile picture">
