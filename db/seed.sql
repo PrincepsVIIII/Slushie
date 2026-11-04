@@ -391,3 +391,30 @@ INSERT INTO transactions (user_id, transaction_date, merchant, category, amount,
   ((SELECT id FROM users WHERE username = 'trend61'),   DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'NFTA',      'Transportation',  50.00, 'manual', 'USD'),
   ((SELECT id FROM users WHERE username = 'new61'),     DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'AMC',       'Entertainment',   40.00, 'manual', 'USD'),
   ((SELECT id FROM users WHERE username = 'stopped61'), DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-01'), 'Target',    'Shopping',        60.00, 'manual', 'USD');
+
+-- ===========================================================================
+-- User story #116 (monthly statement PDF; tasks #249, #248) acceptance test accounts.
+-- Password for both: Slushie2026! (same bcrypt hash as the accounts above).
+-- Safe to re-run: these accounts are deleted (their transactions and budgets go
+-- with them, ON DELETE CASCADE) and recreated.
+--   statement116  this month: Wegmans 150.00 (Groceries), Chipotle 40.00 (Eating out),
+--                 Paycheck 2,000.00 (Income, left out of the statement);
+--                 last month: Tops 90.00 (Groceries); budgets Groceries 200, Eating out 100
+--   empty116      no transactions and no budgets
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('statement116', 'empty116');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('statement116', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD'),
+  ('empty116',     '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  'Groceries',  150.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Chipotle', 'Eating out',  40.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', 'Income',    2000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 1 MONTH), '%Y-%m-12'), 'Tops', 'Groceries', 90.00, 'manual', 'USD');
+
+INSERT INTO budgets (user_id, category, amount, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'statement116'), 'Groceries',  200.00, 'USD'),
+  ((SELECT id FROM users WHERE username = 'statement116'), 'Eating out', 100.00, 'USD');
