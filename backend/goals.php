@@ -80,7 +80,7 @@ function goals_input(): array
  */
 function goals_fields(array $input, string $currency): array
 {
-    $allowed = ['name', 'targetAmount', 'savedAmount', 'targetDate', 'monthlyContribution', 'term', 'inputCurrency'];
+    $allowed = ['name', 'targetAmount', 'savedAmount', 'targetDate', 'monthlyContribution', 'term', 'inputCurrency', 'isEssential'];
     if (!$input || array_diff(array_keys($input), $allowed)) {
         goals_error(400, 'Unknown or missing goal fields.');
     }
@@ -152,6 +152,13 @@ function goals_fields(array $input, string $currency): array
         $fields['term'] = $term;
     }
 
+    if (array_key_exists('isEssential', $input)) {
+        if (!is_bool($input['isEssential'])) {
+            goals_error(400, 'isEssential must be a boolean.');
+        }
+        $fields['isEssential'] = $input['isEssential'];
+    }
+
     if (!$fields) {
         goals_error(400, 'Unknown or missing goal fields.');
     }
@@ -178,7 +185,7 @@ function goals_parse_money(mixed $value, bool $allowZero, string $currency): ?in
  */
 function goals_new_fields(array $input, string $currency): array
 {
-    if (array_diff(array_keys($input), ['name', 'targetAmount', 'startingAmount', 'targetDate', 'inputCurrency'])) {
+    if (array_diff(array_keys($input), ['name', 'targetAmount', 'startingAmount', 'targetDate', 'inputCurrency', 'isEssential'])) {
         goals_error(400, 'Unknown goal fields.');
     }
 
@@ -218,12 +225,21 @@ function goals_new_fields(array $input, string $currency): array
         }
     }
 
+    $isEssential = false;
+    if (array_key_exists('isEssential', $input)) {
+        if (!is_bool($input['isEssential'])) {
+            goals_error(400, 'isEssential must be a boolean.');
+        }
+        $isEssential = $input['isEssential'];
+    }
+
     return [
         'name' => $name,
         'target' => $target,
         'starting' => $starting,
         'term' => $term,
         'date' => ($date !== null && $date !== '') ? $date : null,
+        'isEssential' => $isEssential,
     ];
 }
 
@@ -265,6 +281,7 @@ function goals_row(array $row): array
         'monthlyContribution' => $row['monthly_contribution'],
         'monthlyContributionCurrency' => $row['monthly_currency'],
         'displayMonthlyContribution' => $row['displayMonthlyContribution'],
+        'isEssential' => (bool) $row['is_essential'],
     ];
 }
 
@@ -285,7 +302,7 @@ function goals_select(PDO $connection, int $userId): string
     $targetUsd = money_sql_convert('g.target_amount', 'g.currency', 'USD');
     $contributions = GOALS_CONTRIBUTIONS;
     return "SELECT g.id, g.name, g.term, g.target_amount, g.currency,
-        g.target_date, g.monthly_contribution, g.monthly_currency,
+        g.target_date, g.monthly_contribution, g.monthly_currency, g.is_essential,
         {$displayMonthly} AS displayMonthlyContribution,
         '{$currency}' AS displayCurrency, {$saved} AS saved_amount,
         {$displaySaved} AS displaySavedAmount, {$displayTarget} AS displayTargetAmount,
@@ -296,7 +313,7 @@ function goals_select(PDO $connection, int $userId): string
         FROM goals g LEFT JOIN {$contributions} c ON c.goal_id = g.id ";
 }
 const GOALS_GROUP = ' GROUP BY g.id, g.name, g.term, g.target_amount, g.currency, g.completed_on, '
-    . 'g.target_date, g.monthly_contribution, g.monthly_currency';
+    . 'g.target_date, g.monthly_contribution, g.monthly_currency, g.is_essential';
 
 /**
  * Add missing edit fields once per connection. Older monthly values were USD;
@@ -314,7 +331,8 @@ function goals_ensure_columns(PDO $connection): void
     );
     $have = array_map('strtolower', $query->fetchAll(PDO::FETCH_COLUMN));
     foreach (['target_date' => 'DATE NULL', 'monthly_contribution' => 'DECIMAL(10, 2) NULL',
-        'monthly_currency' => "VARCHAR(8) NOT NULL DEFAULT 'USD'"] as $column => $definition) {
+        'monthly_currency' => "VARCHAR(8) NOT NULL DEFAULT 'USD'",
+        'is_essential' => 'TINYINT(1) NOT NULL DEFAULT 0'] as $column => $definition) {
         if (!in_array($column, $have, true)) {
             try {
                 $connection->exec("ALTER TABLE goals ADD COLUMN {$column} {$definition}");
@@ -401,8 +419,8 @@ function goals_handle_request(string $method): void
             $today = (new DateTimeImmutable('today', new DateTimeZone('America/New_York')))->format('Y-m-d');
             $connection->beginTransaction();
             $insert = $connection->prepare(
-                'INSERT INTO goals (user_id, name, term, target_amount, currency, completed_on, target_date) '
-                . 'VALUES (:user_id, :name, :term, :target, :currency, :completed_on, :target_date)'
+                'INSERT INTO goals (user_id, name, term, target_amount, currency, completed_on, target_date, is_essential) '
+                . 'VALUES (:user_id, :name, :term, :target, :currency, :completed_on, :target_date, :is_essential)'
             );
             $insert->execute([
                 'user_id' => $userId,
@@ -412,6 +430,7 @@ function goals_handle_request(string $method): void
                 'target' => goals_money_string($new['target']),
                 'completed_on' => $new['starting'] >= $new['target'] ? $today : null,
                 'target_date' => $new['date'],
+                'is_essential' => $new['isEssential'] ? 1 : 0,
             ]);
             $goalId = (int) $connection->lastInsertId();
             if ($new['starting'] > 0) {
@@ -512,6 +531,10 @@ function goals_handle_request(string $method): void
             $set[] = 'monthly_contribution = :monthly, monthly_currency = :monthly_currency';
             $params['monthly'] = $monthlyFields['amount'];
             $params['monthly_currency'] = $monthlyFields['currency'];
+        }
+        if (array_key_exists('isEssential', $fields)) {
+            $set[] = 'is_essential = :is_essential';
+            $params['is_essential'] = $fields['isEssential'] ? 1 : 0;
         }
 
         if ($set) {

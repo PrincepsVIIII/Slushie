@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS goals (
     target_date   DATE           NULL,
     monthly_contribution DECIMAL(10, 2) NULL,
     monthly_currency VARCHAR(8) NOT NULL DEFAULT 'USD',
+    is_essential     TINYINT(1) NOT NULL DEFAULT 0,
     KEY idx_goals_user (user_id, id),
     CONSTRAINT fk_goals_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
