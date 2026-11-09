@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "style": "cartoon-sticker",
+  "displaySize": {
+    "desktop": 40,
+    "phone": 32
+  },
+  "fractionTreatment": {
+    "direction": "left-to-right",
+    "coloredWidthBasis": "visible object bounding box",
+    "remainder": "muted neutral gray; whole silhouette retained"
+  },
+  "fractions": {
+    "full": 1,
+    "three-quarter": 0.75,
+    "half": 0.5,
+    "quarter": 0.25
+  },
+  "objects": [
+    {
+      "id": "slushie",
+      "singular": "slushie",
+      "plural": "slushies",
+      "estimatedUnitPriceUSD": "4.00",
+      "sprites": {
+        "full": "slushie-full.png",
+        "three-quarter": "slushie-three-quarter.png",
+        "half": "slushie-half.png",
+        "quarter": "slushie-quarter.png"
+      }
+    },
+    {
+      "id": "rubber-duck",
+      "singular": "rubber duck",
+      "plural": "rubber ducks",
+      "estimatedUnitPriceUSD": "3.00",
+      "sprites": {
+        "full": "rubber-duck-full.png",
+        "three-quarter": "rubber-duck-three-quarter.png",
+        "half": "rubber-duck-half.png",
+        "quarter": "rubber-duck-quarter.png"
+      }
+    },
+    {
+      "id": "tiny-dinosaur",
+      "singular": "tiny plastic dinosaur",
+      "plural": "tiny plastic dinosaurs",
+      "estimatedUnitPriceUSD": "2.00",
+      "sprites": {
+        "full": "tiny-dinosaur-full.png",
+        "three-quarter": "tiny-dinosaur-three-quarter.png",
+        "half": "tiny-dinosaur-half.png",
+        "quarter": "tiny-dinosaur-quarter.png"
+      }
+    }
+  ]
+}
