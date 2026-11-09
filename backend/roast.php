@@ -2,9 +2,18 @@
 /**
  * Slushie - Roast my spending (Card #315, backend; user story #95).
  *
- * GET api/roast.php teases the logged-in user about their biggest spending
- * category from the last 30 days (today and the 29 days before it, using the
+ * GET api/roast.php teases the logged-in user about one of their spending
+ * categories from the last 30 days (today and the 29 days before it, using the
  * real current date in America/New_York).
+ *
+ * Which category: a category qualifies when its 30-day total is at least
+ * ROAST_MIN_AMOUNT. The (at most) ROAST_ROTATION_SIZE biggest qualifying
+ * categories are roasted in turn, one per request, biggest first, then back
+ * to the start. The position is kept in the session ($_SESSION['roast_rotation'])
+ * together with the user id and a fingerprint of the qualifying list, so the
+ * rotation starts over at the biggest whenever that list (categories or
+ * amounts) changes, and never carries over to another user. When no category
+ * qualifies, the single biggest category is roasted.
  *
  * Spending uses the same rules as the My Budget page (backend/budgets.php):
  * Payment/Credit rows and Income rows are skipped, and signed amounts are
@@ -15,8 +24,8 @@
  *   200 {"roast": null, "message": "No recent spending to roast yet."}
  *   401 {"error": "Not logged in."}
  *
- * The biggest category is the one with the largest total; ties go to the
- * category name A to Z. Only categories with a total above zero count.
+ * Categories are ranked by total, largest first; ties go to the category
+ * name A to Z. Only categories with a total above zero count.
  * The user is taken from the session only, and every query is a prepared
  * statement scoped to that user. Called by api/roast.php (GET only).
  */
@@ -30,6 +39,11 @@ require_once __DIR__ . '/money.php';
 const ROAST_WINDOW_DAYS = 30;
 const ROAST_TIMEZONE = 'America/New_York';
 const ROAST_NOTHING_MESSAGE = 'No recent spending to roast yet.';
+/** A category needs at least this much recent spending (display currency) to join the rotation. */
+const ROAST_MIN_AMOUNT = '50.00';
+/** How many of the biggest qualifying categories take turns. */
+const ROAST_ROTATION_SIZE = 3;
+const ROAST_SESSION_KEY = 'roast_rotation';
 
 /**
  * Roast templates. {category} and {amount} are always filled in; every
@@ -146,21 +160,72 @@ function roast_category_totals(PDO $pdo, int $userId, string $currency, DateTime
     return $totals;
 }
 
-/** The biggest category above zero as [category, cents], ties A to Z, or null when there is none. */
-function roast_pick_category(array $totals): ?array
+/** Categories above zero as [[category, cents], ...], biggest first, ties A to Z. */
+function roast_rank_categories(array $totals): array
 {
-    $best = null;
+    $ranked = [];
     foreach ($totals as $category => $cents) {
-        $category = (string) $category;
-        if ($cents <= 0) {
-            continue;
-        }
-        if ($best === null || $cents > $best[1]
-            || ($cents === $best[1] && (strcasecmp($category, $best[0]) ?: strcmp($category, $best[0])) < 0)) {
-            $best = [$category, $cents];
+        if ($cents > 0) {
+            $ranked[] = [(string) $category, $cents];
         }
     }
-    return $best;
+    usort($ranked, static function (array $a, array $b): int {
+        return ($b[1] <=> $a[1]) ?: (strcasecmp($a[0], $b[0]) ?: strcmp($a[0], $b[0]));
+    });
+    return $ranked;
+}
+
+/** The biggest ROAST_ROTATION_SIZE ranked categories with at least ROAST_MIN_AMOUNT. */
+function roast_qualifying(array $ranked): array
+{
+    $minimum = roast_cents(ROAST_MIN_AMOUNT);
+    $qualifying = array_values(array_filter($ranked, static fn (array $pick): bool => $pick[1] >= $minimum));
+    return array_slice($qualifying, 0, ROAST_ROTATION_SIZE);
+}
+
+/**
+ * The next category to roast from the qualifying list, advancing the
+ * position stored in $session. The position starts over at the biggest when
+ * the user or the list (categories and amounts) differs from last time.
+ */
+function roast_next_in_rotation(array $qualifying, int $userId, array &$session): array
+{
+    $fingerprint = hash('sha256', json_encode($qualifying));
+    $state = $session[ROAST_SESSION_KEY] ?? null;
+    $position = 0;
+    if (is_array($state)
+        && ($state['user_id'] ?? null) === $userId
+        && ($state['fingerprint'] ?? null) === $fingerprint
+        && is_int($state['next'] ?? null)) {
+        $position = $state['next'] % count($qualifying);
+    }
+
+    $session[ROAST_SESSION_KEY] = [
+        'user_id'     => $userId,
+        'fingerprint' => $fingerprint,
+        'next'        => ($position + 1) % count($qualifying),
+    ];
+    return $qualifying[$position];
+}
+
+/**
+ * The category to roast as [category, cents], or null when there is none:
+ * the next qualifying category in turn, else the single biggest one.
+ */
+function roast_pick_category(array $totals, int $userId, array &$session): ?array
+{
+    $ranked = roast_rank_categories($totals);
+    if ($ranked === []) {
+        unset($session[ROAST_SESSION_KEY]);
+        return null;
+    }
+
+    $qualifying = roast_qualifying($ranked);
+    if ($qualifying === []) {
+        unset($session[ROAST_SESSION_KEY]);
+        return $ranked[0];
+    }
+    return roast_next_in_rotation($qualifying, $userId, $session);
 }
 
 /** The template list for a category (matched ignoring case and spaces), or the default list. */
@@ -182,12 +247,15 @@ function roast_sentence(string $category, string $amount): string
     return roast_fill($templates[random_int(0, count($templates) - 1)], $category, $amount);
 }
 
-/** Response body for one user: the roast, or the "nothing to roast" message. */
-function roast_build(PDO $pdo, int $userId, DateTimeImmutable $today): array
+/**
+ * Response body for one user: the roast, or the "nothing to roast" message.
+ * $session holds the rotation position (normally $_SESSION).
+ */
+function roast_build(PDO $pdo, int $userId, DateTimeImmutable $today, array &$session): array
 {
     $currency = money_user_currency($pdo, $userId);
     $start = $today->modify('-' . (ROAST_WINDOW_DAYS - 1) . ' days');
-    $pick = roast_pick_category(roast_category_totals($pdo, $userId, $currency, $start, $today));
+    $pick = roast_pick_category(roast_category_totals($pdo, $userId, $currency, $start, $today), $userId, $session);
     if ($pick === null) {
         return ['roast' => null, 'message' => ROAST_NOTHING_MESSAGE];
     }
@@ -223,7 +291,7 @@ function roast_handle_request(): void
     }
 
     try {
-        $out = roast_build(db(), $userId, roast_today());
+        $out = roast_build(db(), $userId, roast_today(), $_SESSION);
     } catch (Throwable $ex) {
         // Never leak the driver message; it carries the database name/user.
         error_log('Slushie roast error: ' . $ex->getMessage());
