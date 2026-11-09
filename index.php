@@ -9,7 +9,7 @@
 <body>
   <header class="top">
     <a class="brand" href="./">
-      <img src="frontend/assets/slushie-logo.png" alt="Slushie logo" width="32" height="32">
+      <img src="frontend/assets/slushie-cup.svg" alt="Slushie logo" width="32" height="38">
       <span>slushie</span>
     </a>
     <nav class="actions" aria-label="Account">
@@ -44,6 +44,8 @@
         </li>
       </ol>
     </section>
+
+    <img class="cup-art" src="frontend/assets/slushie-cup.svg" alt="" width="140" height="168">
   </main>
 </body>
 </html>
