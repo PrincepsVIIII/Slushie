@@ -279,6 +279,7 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 <link rel="stylesheet" href="frontend/payday.css">
+<link rel="stylesheet" href="frontend/roast.css">
 </head>
 <body>
 <div class="shell">
@@ -498,6 +499,13 @@ $monthLbl = strtoupper(date('F Y'));
             </div>
           </div>
 
+          <!-- Slushie Roast (card #316, user story #95) -->
+          <section class="card" id="roast-card" data-owner="95" aria-labelledby="roast-title">
+            <div class="ch"><h2 id="roast-title">Slushie Roast</h2></div>
+            <p id="roast-text" aria-live="polite">Loading...</p>
+            <button class="btn" id="roast-again" type="button" disabled>Roast me again</button>
+          </section>
+
           <!-- Bills due soon -->
           <div class="card bills-widget" data-owner="bills-story">
             <a href="frontend/bills.php">
@@ -592,6 +600,7 @@ $monthLbl = strtoupper(date('F Y'));
 <script type="module" src="frontend/spending-calendar-widget.js"></script>
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/payday.js"></script>
+<script type="module" src="frontend/roast.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
