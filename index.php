@@ -42,6 +42,10 @@
     <span class="p cherry sc" style="--x:65%;--s:12px;--d:19s;--delay:-18s;--drift:-28px;--spin:-240deg"></span>
     <span class="p cherry sa" style="--x:95%;--s:9px;--d:20s;--delay:-9s;--drift:-3px;--spin:-180deg"></span>
     <span class="p ice sa" style="--x:42%;--s:8px;--d:17s;--delay:-2s;--drift:0px;--spin:240deg"></span>
+    <span class="p coin" style="--x:82%;--s:20px;--d:21s;--delay:-25s;--drift:27px;--spin:-30deg">$</span>
+    <span class="p coin" style="--x:34%;--s:16px;--d:18s;--delay:-3s;--drift:7px;--spin:30deg">$</span>
+    <span class="p coin" style="--x:51%;--s:16px;--d:25s;--delay:-7s;--drift:-39px;--spin:-20deg">$</span>
+    <span class="p bill" style="--x:38%;--s:18px;--d:22s;--delay:-5s;--drift:-31px;--spin:-60deg">$</span>
   </div>
 
   <header class="top">
