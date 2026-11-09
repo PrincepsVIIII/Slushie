@@ -13,6 +13,25 @@
   font-size: 13px;
 }
 
+.perspective-card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.perspective-card-tools .btn {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.spending-perspective-card [hidden] {
+  display: none;
+}
+
 .perspective-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
@@ -31,12 +50,54 @@
 }
 
 .perspective-total {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
   color: var(--text);
   font-size: clamp(26px, 3vw, 36px);
   font-weight: 600;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
+}
+
+.perspective-number {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perspective-total .perspective-number {
+  flex: 0 1 auto;
+}
+
+.perspective-layout.perspective-expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.perspective-expanded .perspective-comparison {
+  border-left: 0;
+  border-top: 1px solid var(--border);
+  padding: 20px 0 0;
+}
+
+.perspective-unit {
+  flex-shrink: 0;
+}
+
+.perspective-expanded .perspective-total,
+.perspective-expanded .perspective-equivalent,
+.perspective-equivalent.perspective-empty {
+  display: block;
+}
+
+.perspective-expanded .perspective-number,
+.perspective-empty .perspective-number {
+  overflow: visible;
+  white-space: normal;
   overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .perspective-comparison {
@@ -51,6 +112,10 @@
 }
 
 .perspective-equivalent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .25em;
   flex: 1;
   min-width: 0;
   font-size: 21px;
@@ -58,6 +123,10 @@
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+.perspective-equivalent .perspective-unit {
+  max-width: 100%;
 }
 
 .perspective-swap {
@@ -88,7 +157,7 @@
 }
 
 .perspective-price,
-.perspective-remainder {
+.perspective-range {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -106,11 +175,6 @@
   margin-top: 16px;
 }
 
-.perspective-sprites[hidden],
-.perspective-remainder[hidden] {
-  display: none;
-}
-
 .perspective-sprites img {
   display: block;
   width: 40px;
@@ -118,8 +182,45 @@
   object-fit: contain;
 }
 
-.perspective-remainder {
-  margin-top: 12px;
+.perspective-ellipsis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 24px;
+}
+
+.perspective-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.perspective-range {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.perspective-page-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.perspective-page-buttons .btn {
+  min-height: 44px;
+}
+
+.perspective-page-buttons .btn:disabled {
+  opacity: .45;
+  cursor: default;
 }
 
 .perspective-actions {
@@ -306,7 +407,8 @@ body:has(.perspective-dialog[open]) {
     gap: 6px;
   }
 
-  .perspective-sprites img {
+  .perspective-sprites img,
+  .perspective-ellipsis {
     width: 32px;
     height: 32px;
   }

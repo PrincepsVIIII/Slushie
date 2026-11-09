@@ -56,9 +56,25 @@ slushies, rubber ducks, and tiny plastic dinosaurs. Quantities round to the
 nearest quarter with upward ties; rounded values use “About,” and tiny positive
 values use “Less than ¼.” Zero spending has its own message and disabled swap.
 
-At most 48 sprites render. Larger comparisons retain their full text quantity
-and show a remaining-quantity label. Large-value expansion/pagination belongs to
-the next review group.
+Collapsed comparisons show the first 48 sprites and a trailing ellipsis when
+more objects exist. Overflowing numeric amounts and quantities use an ellipsis;
+currency and object labels remain readable, and assistive technology retains
+the complete numeric text. The header shows “Expand comparison” when either a
+number is clipped or more sprites exist. Container resizing updates this control.
+
+Expansion uses the full card width for complete wrapping numbers and up to 240 sprites per page.
+The range label counts illustrated objects, including one fractional object at
+the end when needed. Previous/Next controls appear when more than one page is
+needed. Only the current page is rendered; quantities, page indices, and ranges
+use scaled integers/BigInts so counts beyond JavaScript's safe integer range
+remain exact. Paging and expansion send no API requests.
+
+“Collapse comparison” returns to the compact view. Collapsing or swapping resets
+pagination to the first page; page reload starts collapsed. Successful category
+saves preserve expansion and the selected equivalent while resetting the page.
+Failed saves leave the current comparison and page intact. Focus stays on usable
+controls when pagination reaches a boundary or resizing removes the need to
+expand.
 
 “Choose essential categories” opens a native modal dialog. Its checkboxes are a
 draft; the card and saved selection change only after a valid successful PATCH
@@ -94,6 +110,13 @@ not establish backend persistence or spending-total calculations.
 Category tests cover request payloads and CSRF headers, successful updates,
 cancel/reopen behavior, all/none/empty selections, duplicate and Income filtering,
 failure/retry/timeout behavior, pending-save guards, and responsive dialog access.
+
+Expansion tests cover 48/49 and 240/241 object boundaries, fractional final pages,
+complete accessible numbers, extremely large counts, pagination bounds and
+resets, preserved expansion after swaps/saves, keyboard use, and responsive
+number wrapping without horizontal overflow. Together the suite covers all nine
+supplied frontend scenarios with controlled responses; live persistence still
+requires the proposed backend endpoint and seed fixture.
 
 Set `SLUSHIE_TEST_ARTIFACTS` to an output directory to capture responsive review
 screenshots during the suite.

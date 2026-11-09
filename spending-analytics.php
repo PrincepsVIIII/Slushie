@@ -261,7 +261,10 @@ try {
       <section class="card spending-perspective-card" id="spending-perspective" aria-labelledby="spending-perspective-title">
         <div class="ch">
           <h2 id="spending-perspective-title">Spending in perspective</h2>
-          <p id="spending-perspective-month"></p>
+          <div class="perspective-card-tools">
+            <p id="spending-perspective-month"></p>
+            <button class="btn" id="spending-perspective-expand" type="button" aria-expanded="false" aria-controls="spending-perspective-content" hidden>Expand comparison</button>
+          </div>
         </div>
         <div id="spending-perspective-content" aria-busy="true">
           <p class="note" role="status">Loading your spending comparison…</p>
