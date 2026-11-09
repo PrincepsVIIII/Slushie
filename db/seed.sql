@@ -436,3 +436,15 @@ INSERT INTO users (username, password, currency) VALUES
 
 INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
   ((SELECT id FROM users WHERE username = 'wish81'), 'Nike shoes', 120.00, 'USD', '2026-10-01');
+
+-- ===========================================================================
+-- User story #284 (landing page; tasks #285, #286) acceptance test account.
+-- Password: TeamSlushie!
+-- Safe to re-run: the account is deleted and recreated, so it is never duplicated.
+--   landing284  logs in to check the landing page still shows when logged in
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'landing284';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('landing284', '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD');
