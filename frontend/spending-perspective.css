@@ -1,0 +1,148 @@
+.spending-perspective-card {
+  margin-bottom: 20px;
+}
+
+.spending-perspective-card .ch {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+#spending-perspective-month {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.perspective-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 24px;
+}
+
+.perspective-summary,
+.perspective-comparison {
+  min-width: 0;
+}
+
+.perspective-label {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.perspective-total {
+  color: var(--text);
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.perspective-comparison {
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.perspective-comparison-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.perspective-equivalent {
+  flex: 1;
+  min-width: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.perspective-swap {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.perspective-swap:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.perspective-swap:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.spending-perspective-card button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.perspective-price,
+.perspective-remainder {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.perspective-price {
+  margin-top: 6px;
+}
+
+.perspective-sprites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 40px);
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.perspective-sprites[hidden],
+.perspective-remainder[hidden] {
+  display: none;
+}
+
+.perspective-sprites img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.perspective-remainder {
+  margin-top: 12px;
+}
+
+@media (max-width: 700px) {
+  .perspective-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .perspective-comparison {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: 20px 0 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .perspective-sprites {
+    grid-template-columns: repeat(auto-fill, 32px);
+    gap: 6px;
+  }
+
+  .perspective-sprites img {
+    width: 32px;
+    height: 32px;
+  }
+}
