@@ -319,7 +319,7 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
         expect(page.locator(".perspective-equivalent")).to_have_text("249,999,999,999,999,999¾ slushies")
         expect(page.locator(".perspective-sprites img")).to_have_count(48)
 
-    def test_sprite_boundaries_and_fractional_final_pages(self):
+    def test_ellipsis_expands_every_sprite_including_the_final_fraction(self):
         for total, count, last_fraction in [
             ("192.00", 48, "full"), ("193.00", 49, "quarter"), ("196.00", 49, "full"),
             ("960.00", 240, "full"), ("961.00", 241, "quarter"), ("964.00", 241, "full"),
@@ -334,49 +334,29 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
                 expect(page.locator(".perspective-ellipsis")).to_have_count(1)
                 expand = page.get_by_role("button", name="Expand comparison", exact=True)
                 expect(expand).to_have_attribute("aria-controls", "spending-perspective-content")
-                expand.click()
+                ellipsis = page.get_by_role("button", name="Show all slushies", exact=True)
+                expect(ellipsis).to_have_text("…")
+                ellipsis.click()
                 expect(page.locator("#spending-perspective-expand")).to_have_attribute("aria-expanded", "true")
+                expect(page.get_by_role("button", name="Collapse comparison", exact=True)).to_be_focused()
                 expect(page.locator(".perspective-ellipsis")).to_have_count(0)
-                expect(page.locator(".perspective-sprites img")).to_have_count(min(count, 240))
-                expect(page.locator(".perspective-range")).to_have_text(f"Showing objects 1–{min(count, 240)} of {count}")
-                if count > 240:
-                    expect(page.get_by_role("button", name="Previous", exact=True)).to_be_disabled()
-                    page.get_by_role("button", name="Next", exact=True).click()
-                    expect(page.locator(".perspective-sprites img")).to_have_count(1)
-                    expect(page.locator(".perspective-range")).to_have_text("Showing objects 241–241 of 241")
-                    expect(page.get_by_role("button", name="Next", exact=True)).to_be_disabled()
-                else:
-                    expect(page.locator(".perspective-page-buttons")).not_to_be_visible()
+                expect(page.locator(".perspective-sprites img")).to_have_count(count)
+                expect(page.locator(".perspective-pagination, .perspective-range, .perspective-page-buttons")).to_have_count(0)
                 expect(page.locator(".perspective-sprites img").last).to_have_attribute(
                     "src", f"frontend/assets/spending-perspective/slushie-{last_fraction}.png")
 
-    def test_page_navigation_collapse_and_reload_reset_without_requests(self):
+    def test_expansion_collapse_and_reload_without_requests(self):
         page, state = self.open_card(total="1923.00")
         page.get_by_role("button", name="Expand comparison", exact=True).click()
-        next_button = page.get_by_role("button", name="Next", exact=True)
-        previous = page.get_by_role("button", name="Previous", exact=True)
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 1–240 of 481")
-        expect(previous).to_be_disabled()
-        next_button.click()
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 241–480 of 481")
-        expect(page.locator(".perspective-sprites img")).to_have_count(240)
-        next_button.click()
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 481–481 of 481")
-        expect(page.locator(".perspective-sprites img")).to_have_count(1)
+        expect(page.locator(".perspective-sprites img")).to_have_count(481)
         expect(page.locator(".perspective-sprites img").last).to_have_attribute(
             "src", "frontend/assets/spending-perspective/slushie-three-quarter.png")
-        expect(next_button).to_be_disabled()
-        expect(previous).to_be_focused()
-        previous.click()
-        previous.click()
-        expect(previous).to_be_disabled()
-        expect(next_button).to_be_focused()
-        next_button.click()
+        expect(page.get_by_role("button", name="Previous", exact=True)).to_have_count(0)
+        expect(page.get_by_role("button", name="Next", exact=True)).to_have_count(0)
         page.get_by_role("button", name="Collapse comparison", exact=True).click()
         expect(page.locator(".perspective-sprites img")).to_have_count(48)
-        expect(page.locator(".perspective-pagination")).not_to_be_visible()
-        page.get_by_role("button", name="Expand comparison", exact=True).click()
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 1–240 of 481")
+        page.get_by_role("button", name="Show all slushies", exact=True).click()
+        expect(page.locator(".perspective-sprites img")).to_have_count(481)
         self.assertEqual([request.method for request in state["requests"]], ["GET"])
         self.assertEqual(state["csrf_requests"], [])
         self.assertEqual(state["documents"], 1)
@@ -384,7 +364,37 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
         expect(page.locator("#spending-perspective-expand")).to_have_attribute("aria-expanded", "false")
         expect(page.locator(".perspective-sprites img")).to_have_count(48)
 
-    def test_expansion_reveals_complete_numbers_and_keeps_huge_counts_bounded(self):
+    def test_all_icon_types_flow_down_the_page_without_pagination(self):
+        for width in [1440, 768, 375]:
+            with self.subTest(width=width):
+                page, state = self.open_card(total="12003.00", width=width)
+                for label, count, icon, fraction in [
+                    ("slushies", 3001, "slushie", "three-quarter"),
+                    ("rubber ducks", 4001, "rubber-duck", "full"),
+                    ("tiny plastic dinosaurs", 6002, "tiny-dinosaur", "half"),
+                ]:
+                    ellipsis = page.get_by_role("button", name="Show all " + label, exact=True)
+                    ellipsis.focus()
+                    page.keyboard.press("Enter")
+                    expect(page.locator(".perspective-sprites img")).to_have_count(count)
+                    expect(page.locator(".perspective-sprites img").last).to_have_attribute(
+                        "src", f"frontend/assets/spending-perspective/{icon}-{fraction}.png")
+                    expect(page.locator(".perspective-pagination, .perspective-range")).to_have_count(0)
+                    self.assertTrue(page.locator(".perspective-sprites").evaluate(
+                        "node => node.clientHeight > window.innerHeight && node.scrollHeight === node.clientHeight"))
+                    self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    artifact_dir = os.environ.get("SLUSHIE_TEST_ARTIFACTS")
+                    if artifact_dir and icon == "slushie":
+                        output = Path(artifact_dir)
+                        output.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(output / f"spending-perspective-expanded-{width}.png"), full_page=True)
+                    page.get_by_role("button", name="Collapse comparison", exact=True).click()
+                    expect(page.locator(".perspective-sprites img")).to_have_count(48)
+                    page.locator(".perspective-swap").click()
+                self.assertEqual([request.method for request in state["requests"]], ["GET"])
+                self.assertEqual(self.errors, [])
+
+    def test_expansion_reveals_complete_numbers_and_huge_rendering_can_be_cancelled(self):
         for width, height in [(1440, 1000), (768, 700), (375, 667)]:
             with self.subTest(width=width):
                 page, state = self.open_card(total="999999999999999999.00", width=width, height=height)
@@ -411,27 +421,21 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
                 self.assertEqual(quantity.evaluate("node => getComputedStyle(node).whiteSpace"), "normal")
                 for number in [amount, quantity]:
                     self.assertTrue(number.evaluate("node => { const parent = node.parentElement.getBoundingClientRect(); return [...node.getClientRects()].every(rect => rect.left >= parent.left - 1 && rect.right <= parent.right + 1); }"))
-                expect(page.locator(".perspective-range")).to_have_text("Showing objects 1–240 of 250,000,000,000,000,000")
-                expect(page.locator(".perspective-sprites img")).to_have_count(240)
+                page.wait_for_function("document.querySelectorAll('.perspective-sprites img').length > 500")
+                expect(page.locator(".perspective-pagination")).to_have_count(0)
                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
-                if artifact_dir:
-                    page.screenshot(path=str(output / f"spending-perspective-expanded-{width}.png"), full_page=True)
-                next_button = page.get_by_role("button", name="Next", exact=True)
-                next_button.focus()
-                page.keyboard.press("Space")
-                expect(page.locator(".perspective-range")).to_have_text("Showing objects 241–480 of 250,000,000,000,000,000")
-                expect(page.locator(".perspective-sprites img")).to_have_count(240)
+                page.get_by_role("button", name="Collapse comparison", exact=True).click()
+                page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                expect(page.locator(".perspective-sprites img")).to_have_count(48)
                 self.assertEqual(len(state["requests"]), 1)
 
-    def test_expansion_survives_swapping_and_saving_but_resets_the_page(self):
+    def test_expansion_survives_swapping_and_saving(self):
         page, state = self.open_card(total="1923.00")
         page.get_by_role("button", name="Expand comparison", exact=True).click()
-        page.get_by_role("button", name="Next", exact=True).click()
         page.locator(".perspective-swap").click()
         expect(page.locator("#spending-perspective-expand")).to_have_attribute("aria-expanded", "true")
         expect(page.locator(".perspective-equivalent")).to_have_text("641 rubber ducks")
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 1–240 of 641")
-        page.get_by_role("button", name="Next", exact=True).click()
+        expect(page.locator(".perspective-sprites img")).to_have_count(641)
         page.get_by_role("button", name="Choose essential categories", exact=True).click()
         dialog = page.locator("#spending-essential-dialog")
         dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
@@ -440,14 +444,13 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
         state["save_mode"] = "blocked"
         dialog.get_by_role("button", name="Save", exact=True).click()
         expect(dialog.locator("#spending-essential-error")).to_be_visible()
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 241–480 of 641")
+        expect(page.locator(".perspective-sprites img")).to_have_count(641)
         state["save_mode"] = "success"
         dialog.get_by_role("button", name="Save", exact=True).click()
         expect(dialog).not_to_be_visible()
         expect(page.locator("#spending-perspective-expand")).to_have_attribute("aria-expanded", "true")
         expect(page.locator(".perspective-equivalent")).to_have_text("481 rubber ducks")
-        expect(page.locator(".perspective-range")).to_have_text("Showing objects 1–240 of 481")
-        expect(page.get_by_role("button", name="Previous", exact=True)).to_be_disabled()
+        expect(page.locator(".perspective-sprites img")).to_have_count(481)
         self.assertTrue(all(source.endswith("rubber-duck-full.png") for source in
                             page.locator(".perspective-sprites img").evaluate_all("nodes => nodes.map(node => node.src)")))
 

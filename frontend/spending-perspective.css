@@ -156,8 +156,7 @@
   outline-offset: 3px;
 }
 
-.perspective-price,
-.perspective-range {
+.perspective-price {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
@@ -188,39 +187,18 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 7px;
-  background: var(--raised);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--muted);
+  font-family: inherit;
   font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.perspective-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.perspective-range {
-  min-width: 0;
-  flex: 1 1 180px;
-}
-
-.perspective-page-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
-}
-
-.perspective-page-buttons .btn {
-  min-height: 44px;
-}
-
-.perspective-page-buttons .btn:disabled {
-  opacity: .45;
-  cursor: default;
+.perspective-ellipsis:hover {
+  color: var(--accent);
 }
 
 .perspective-actions {
