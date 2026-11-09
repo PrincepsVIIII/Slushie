@@ -32,6 +32,23 @@ escaped JSON. The frontend requires the response and prices to share a currency,
 then uses the shared money formatter and scaled integer arithmetic. The 4 USD
 slushie comparison estimate does not redefine the app's custom Slushies currency.
 
+`PATCH api/spending_perspective.php` is also **proposed**. It must accept only
+the selected category values and return status `200` with the same complete
+representation as GET, including the recalculated total and saved selection:
+
+```json
+{
+  "essentialCategories": ["Housing and bills", "Groceries", "Transport", "Fuel", "Eating out"]
+}
+```
+
+The frontend obtains a fresh token through the existing `GET api/csrf.php`
+endpoint for each save attempt, then sends JSON with
+`Content-Type: application/json` and `X-CSRF-Token`. Reads and writes use same-origin session
+credentials. All or none of the available expense categories may be selected;
+Income is excluded and category values are sent once each. Saving this
+preference must not change the existing category chart's spending totals.
+
 ## Current behavior
 
 Slushies are selected on page load. The swap button cycles locally through
@@ -40,8 +57,21 @@ nearest quarter with upward ties; rounded values use “About,” and tiny posit
 values use “Less than ¼.” Zero spending has its own message and disabled swap.
 
 At most 48 sprites render. Larger comparisons retain their full text quantity
-and show a remaining-quantity label. The category dialog and large-value
-expansion/pagination belong to the next two review groups.
+and show a remaining-quantity label. Large-value expansion/pagination belongs to
+the next review group.
+
+“Choose essential categories” opens a native modal dialog. Its checkboxes are a
+draft; the card and saved selection change only after a valid successful PATCH
+response. Saving preserves the selected equivalent. Cancel, Escape, and backdrop
+dismissal discard the draft and return focus to the opener. Opening the dialog
+and cancelling do not make write or CSRF requests. It remains available when
+nonessential spending is zero.
+
+While saving, checkboxes and buttons are disabled, dismissal is prevented, and a
+live status announces progress. A failed token request or save keeps the dialog
+open, retains the draft and previous card, and shows an inline error. Retry
+obtains a new token. The category list scrolls independently so the actions stay
+reachable on small screens.
 
 Requests time out after 15 seconds. Non-success statuses, malformed data, and
 missing prices use the unavailable state. Retry reloads only the comparison.
@@ -60,6 +90,10 @@ registry, swap order, fractional rounding, large values, empty/error/retry/timeo
 states, keyboard use, missing images, and desktop/tablet/phone layouts. It does
 not alter database data, application configuration, or user accounts, and does
 not establish backend persistence or spending-total calculations.
+
+Category tests cover request payloads and CSRF headers, successful updates,
+cancel/reopen behavior, all/none/empty selections, duplicate and Income filtering,
+failure/retry/timeout behavior, pending-save guards, and responsive dialog access.
 
 Set `SLUSHIE_TEST_ARTIFACTS` to an output directory to capture responsive review
 screenshots during the suite.

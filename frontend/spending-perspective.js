@@ -5,11 +5,37 @@ import * as Money from './money.js';
 
 const content = document.getElementById('spending-perspective-content');
 const month = document.getElementById('spending-perspective-month');
+const categoryOpener = document.getElementById('spending-essential-open');
+const categoryDialog = document.getElementById('spending-essential-dialog');
+const categoryForm = document.getElementById('spending-essential-form');
+const categoryList = document.getElementById('spending-essential-categories');
+const categoryCancel = document.getElementById('spending-essential-cancel');
+const categorySave = document.getElementById('spending-essential-save');
+const categoryError = document.getElementById('spending-essential-error');
+const categoryStatus = document.getElementById('spending-essential-status');
 const fractionNames = ['', 'quarter', 'half', 'three-quarter'];
 const fractionLabels = ['', '¼', '½', '¾'];
 const spriteLimit = 48;
 let selectedIndex = 0;
 let loading = false;
+let saving = false;
+let savedData = null;
+let savedConfig = null;
+
+async function requestJson(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(url, {
+      method: 'GET', credentials: 'same-origin', cache: 'no-store', ...options,
+      headers: {Accept: 'application/json', ...options.headers}, signal: controller.signal,
+    });
+    if (response.status !== 200) throw new Error('Comparison request failed.');
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function decimal(value) {
   if (typeof value !== 'string' || !/^\d+(?:\.\d{1,12})?$/.test(value)) {
@@ -151,6 +177,109 @@ function render(data, config) {
   updateComparison();
 }
 
+function expenseCategories(data) {
+  return [...new Set(data.availableCategories)].filter(category => category !== 'Income');
+}
+
+function openCategories() {
+  if (!savedData || loading || saving || categoryDialog.open) return;
+  const selected = new Set(savedData.essentialCategories);
+  const categories = expenseCategories(savedData);
+  categoryError.hidden = true;
+  categoryStatus.textContent = '';
+  categoryList.replaceChildren();
+  for (const category of categories) {
+    const label = element('label', 'perspective-category');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.name = 'essentialCategories';
+    checkbox.value = category;
+    checkbox.checked = selected.has(category);
+    label.append(checkbox, element('span', '', category));
+    categoryList.append(label);
+  }
+  if (categories.length === 0) {
+    categoryList.append(element('p', 'perspective-category-empty', 'No expense categories are available yet.'));
+  }
+  categoryDialog.showModal();
+  (categoryList.querySelector('input') || categoryCancel).focus();
+}
+
+function setSaving(value) {
+  saving = value;
+  categoryForm.setAttribute('aria-busy', String(value));
+  categoryForm.querySelectorAll('input, button').forEach(control => { control.disabled = value; });
+  categorySave.textContent = value ? 'Saving…' : 'Save';
+  categoryStatus.textContent = value ? 'Saving essential categories…' : '';
+}
+
+async function saveCategories(event) {
+  event.preventDefault();
+  if (saving || !categoryDialog.open || !savedData) return;
+  const available = new Set(expenseCategories(savedData));
+  const selected = [...new Set([...categoryList.querySelectorAll('input:checked')]
+    .map(input => input.value).filter(category => available.has(category)))];
+  categoryError.hidden = true;
+  setSaving(true);
+  try {
+    // Bootstrap a fresh session token for every save/retry, including sessions
+    // that have changed since the comparison was initially loaded.
+    const token = await requestJson('api/csrf.php');
+    if (!token || typeof token.csrfToken !== 'string' || !/^[0-9a-f]{64}$/.test(token.csrfToken)) {
+      throw new Error('Invalid CSRF token.');
+    }
+    const data = validateResponse(await requestJson('api/spending_perspective.php', {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': token.csrfToken},
+      body: JSON.stringify({essentialCategories: selected}),
+    }), savedConfig.currency);
+    render(data, savedConfig);
+    savedData = data;
+    categoryDialog.close();
+  } catch {
+    // Keep both the draft checkboxes and the previously rendered card intact.
+    categoryError.hidden = false;
+  } finally {
+    setSaving(false);
+    if (categoryDialog.open) categorySave.focus({preventScroll: true});
+  }
+}
+
+if (categoryOpener && categoryDialog && categoryForm) {
+  categoryOpener.addEventListener('click', openCategories);
+  categoryForm.addEventListener('submit', saveCategories);
+  categoryCancel.addEventListener('click', () => { if (!saving) categoryDialog.close(); });
+  categoryDialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  categoryDialog.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const controls = [...categoryForm.querySelectorAll('input:not(:disabled), button:not(:disabled)')];
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (!first) {
+      event.preventDefault();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  categoryDialog.addEventListener('click', event => {
+    const bounds = categoryDialog.getBoundingClientRect();
+    if (!saving && event.target === categoryDialog
+      && (event.clientX < bounds.left || event.clientX > bounds.right
+        || event.clientY < bounds.top || event.clientY > bounds.bottom)) categoryDialog.close();
+  });
+  categoryDialog.addEventListener('close', () => {
+    // Ignore an older close event if the dialog has already reopened.
+    if (categoryDialog.open) return;
+    categoryList.replaceChildren();
+    categoryError.hidden = true;
+    categoryOpener.focus({preventScroll: true});
+  });
+}
+
 function showFailure() {
   month.textContent = '';
   const note = element('div', 'note');
@@ -167,24 +296,23 @@ async function load() {
   if (loading) return;
   loading = true;
   const restoreFocus = content.contains(document.activeElement);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  if (categoryOpener) categoryOpener.disabled = true;
   content.setAttribute('aria-busy', 'true');
   const status = element('p', 'note', 'Loading your spending comparison…');
   status.setAttribute('role', 'status');
   content.replaceChildren(status);
   try {
     const config = readConfiguration();
-    const response = await fetch('api/spending_perspective.php', {
-      method: 'GET', credentials: 'same-origin', cache: 'no-store',
-      headers: {Accept: 'application/json'}, signal: controller.signal,
-    });
-    if (!response.ok) throw new Error('Comparison request failed.');
-    render(validateResponse(await response.json(), config.currency), config);
+    const data = validateResponse(await requestJson('api/spending_perspective.php'), config.currency);
+    render(data, config);
+    savedData = data;
+    savedConfig = config;
+    if (categoryOpener) categoryOpener.disabled = false;
   } catch {
+    savedData = null;
+    savedConfig = null;
     showFailure();
   } finally {
-    clearTimeout(timer);
     loading = false;
     content.setAttribute('aria-busy', 'false');
     if (restoreFocus) content.querySelector('button')?.focus({preventScroll: true});

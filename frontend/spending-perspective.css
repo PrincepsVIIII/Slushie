@@ -122,6 +122,171 @@
   margin-top: 12px;
 }
 
+.perspective-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.perspective-actions .btn,
+.perspective-dialog-actions .btn {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.perspective-actions .btn:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.perspective-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.perspective-dialog[open] {
+  display: flex;
+}
+
+.perspective-dialog::backdrop {
+  background: #0009;
+}
+
+body:has(.perspective-dialog[open]) {
+  overflow: hidden;
+}
+
+.perspective-dialog form {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-height: calc(100dvh - 34px);
+}
+
+.perspective-dialog-header {
+  flex-shrink: 0;
+  padding: 20px;
+}
+
+.perspective-dialog-header h2 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.perspective-dialog-header p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.perspective-category-scroll {
+  min-height: 0;
+  margin: 0 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.perspective-category-scroll fieldset {
+  min-inline-size: 0;
+  border: 0;
+}
+
+.perspective-category-scroll legend {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.perspective-category {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.perspective-category:last-child {
+  border-bottom: 0;
+}
+
+.perspective-category input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.perspective-category span {
+  min-width: 0;
+}
+
+.perspective-category input:disabled {
+  cursor: progress;
+}
+
+.perspective-category-empty {
+  color: var(--muted);
+  padding: 12px 0;
+  line-height: 1.5;
+}
+
+.perspective-save-error {
+  flex-shrink: 0;
+  margin: 16px 20px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.perspective-save-error[hidden] {
+  display: none;
+}
+
+.perspective-dialog-actions {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 20px;
+}
+
+.perspective-dialog-actions .btn:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+.perspective-dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.perspective-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media (max-width: 700px) {
   .perspective-layout {
     grid-template-columns: minmax(0, 1fr);

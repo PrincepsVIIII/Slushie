@@ -27,7 +27,9 @@ ORIGIN = "http://slushie.test"
 REGISTRY = json.loads((ROOT / "backend/currencies.json").read_text())
 CATALOG = json.loads((ROOT / "frontend/assets/spending-perspective/manifest.json").read_text())
 DEFAULT_ESSENTIAL = ["Housing and bills", "Groceries", "Transport", "Fuel"]
-AVAILABLE = DEFAULT_ESSENTIAL + ["Shopping", "Eating out", "Entertainment", "Coffee", "Other"]
+AVAILABLE = ["Shopping", "Groceries", "Eating out", "Transport", "Housing and bills", "Bills",
+             "Streaming", "Subscriptions", "Entertainment", "Other", "Coffee", "Fuel", "Health",
+             "Gifts", "Books", "Education"]
 
 
 def converted(amount, currency):
@@ -99,14 +101,16 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
         for context in self.contexts:
             context.close()
 
-    def open_card(self, currency="USD", total="84.00", width=1440, mode="success", config=None, wait=True, missing_images=False):
-        context = self.browser.new_context(viewport={"width": width, "height": 1000})
+    def open_card(self, currency="USD", total="84.00", width=1440, mode="success", config=None, wait=True, missing_images=False, height=1000):
+        context = self.browser.new_context(viewport={"width": width, "height": height})
         self.contexts.append(context)
         page = context.new_page()
         self.errors = []
         page.on("pageerror", lambda error: self.errors.append(str(error)))
         state = {
             "mode": mode, "requests": [], "documents": 0, "pending": [],
+            "save_mode": "success", "save_response": None, "csrf_mode": "success",
+            "csrf_token": "a" * 64, "csrf_requests": [],
             "response": {"month": "2026-11", "currency": currency,
                          "nonessentialTotal": total, "essentialCategories": DEFAULT_ESSENTIAL,
                          "availableCategories": AVAILABLE},
@@ -118,9 +122,34 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
             if path == "/spending-analytics.php":
                 state["documents"] += 1
                 route.fulfill(status=200, content_type="text/html", body=html)
+            elif path == "/api/csrf.php":
+                state["csrf_requests"].append(route.request)
+                if state["csrf_mode"] == "blocked":
+                    route.abort("failed")
+                elif state["csrf_mode"] == "pending":
+                    state["pending"].append(route)
+                else:
+                    route.fulfill(status=503 if state["csrf_mode"] == "http-error" else 200,
+                                  json={"csrfToken": "invalid" if state["csrf_mode"] == "invalid" else state["csrf_token"]})
             elif path == "/api/spending_perspective.php":
                 state["requests"].append(route.request)
-                if state["mode"] == "blocked":
+                if route.request.method == "PATCH":
+                    if state["save_mode"] == "blocked":
+                        route.abort("failed")
+                    elif state["save_mode"] == "pending":
+                        state["pending"].append(route)
+                    elif state["save_mode"] == "invalid-json":
+                        route.fulfill(status=200, content_type="application/json", body="not JSON")
+                    elif state["save_mode"] in {"http-error", "forbidden", "wrong-status"}:
+                        route.fulfill(status={"http-error": 500, "forbidden": 403, "wrong-status": 201}[state["save_mode"]],
+                                      json={"error": "Controlled save failure"})
+                    else:
+                        state["response"] = state["save_response"] or {
+                            **state["response"],
+                            "essentialCategories": route.request.post_data_json["essentialCategories"],
+                        }
+                        route.fulfill(status=200, json=state["response"])
+                elif state["mode"] == "blocked":
                     route.abort("failed")
                 elif state["mode"] == "pending":
                     state["pending"].append(route)
@@ -288,6 +317,267 @@ class SpendingPerspectiveFrontend(unittest.TestCase):
         expect(page.locator(".perspective-total")).to_have_text("999,999,999,999,999,999.00 USD")
         expect(page.locator(".perspective-equivalent")).to_have_text("249,999,999,999,999,999¾ slushies")
         expect(page.locator(".perspective-sprites img")).to_have_count(48)
+
+    def test_category_defaults_save_contract_and_saved_response_after_refresh(self):
+        page, state = self.open_card()
+        opener = page.get_by_role("button", name="Choose essential categories", exact=True)
+        opener.click()
+        dialog = page.locator("#spending-essential-dialog")
+        expect(dialog).to_be_visible()
+        self.assertCountEqual(dialog.locator("input:checked").evaluate_all("nodes => nodes.map(n => n.value)"), DEFAULT_ESSENTIAL)
+        expect(dialog.get_by_role("checkbox")).to_have_count(len(AVAILABLE))
+        expect(dialog.get_by_role("checkbox", name="Income", exact=True)).to_have_count(0)
+        dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+        selection = DEFAULT_ESSENTIAL + ["Eating out"]
+        state["save_response"] = {**state["response"], "nonessentialTotal": "48.00", "essentialCategories": selection}
+        dialog.get_by_role("button", name="Save", exact=True).click()
+        expect(dialog).not_to_be_visible()
+        expect(opener).to_be_focused()
+        expect(page.locator(".perspective-total")).to_have_text("48.00 USD")
+        expect(page.locator(".perspective-equivalent")).to_have_text("12 slushies")
+        expect(page.locator("#spending-category-content")).to_contain_text("36.00 USD")
+        patches = [request for request in state["requests"] if request.method == "PATCH"]
+        self.assertEqual(len(patches), 1)
+        self.assertEqual(set(patches[0].post_data_json), {"essentialCategories"})
+        self.assertCountEqual(patches[0].post_data_json["essentialCategories"], selection)
+        self.assertEqual(patches[0].headers["content-type"], "application/json")
+        self.assertEqual(patches[0].headers["x-csrf-token"], "a" * 64)
+        self.assertEqual(state["csrf_requests"][0].method, "GET")
+        self.assertEqual(state["documents"], 1)
+        opener.click()
+        expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).to_be_checked()
+        dialog.get_by_role("button", name="Cancel", exact=True).click()
+        # The fixture now supplies the saved GET representation. This verifies
+        # refresh rendering, not database persistence.
+        page.reload()
+        expect(page.locator(".perspective-equivalent")).to_have_text("12 slushies")
+        page.get_by_role("button", name="Choose essential categories", exact=True).click()
+        expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).to_be_checked()
+
+    def test_cancel_escape_and_backdrop_discard_drafts_and_restore_focus(self):
+        page, state = self.open_card()
+        opener = page.get_by_role("button", name="Choose essential categories", exact=True)
+        dialog = page.locator("#spending-essential-dialog")
+        for close_method in ["cancel", "escape", "backdrop"]:
+            with self.subTest(close=close_method):
+                opener.click()
+                dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+                dialog.get_by_role("checkbox", name="Coffee", exact=True).check()
+                if close_method == "cancel":
+                    dialog.get_by_role("button", name="Cancel", exact=True).click()
+                elif close_method == "escape":
+                    page.keyboard.press("Escape")
+                else:
+                    page.mouse.click(2, 2)
+                expect(dialog).not_to_be_visible()
+                expect(opener).to_be_focused()
+                expect(page.locator(".perspective-total")).to_have_text("84.00 USD")
+                expect(page.locator(".perspective-equivalent")).to_have_text("21 slushies")
+                opener.click()
+                expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).not_to_be_checked()
+                expect(dialog.get_by_role("checkbox", name="Coffee", exact=True)).not_to_be_checked()
+                dialog.get_by_role("button", name="Cancel", exact=True).click()
+        self.assertEqual([request.method for request in state["requests"]], ["GET"])
+        self.assertEqual(state["csrf_requests"], [])
+
+    def test_zero_spending_keeps_default_preferences_accessible(self):
+        page, _ = self.open_card(total="0.00")
+        opener = page.get_by_role("button", name="Choose essential categories", exact=True)
+        expect(opener).to_be_enabled()
+        opener.click()
+        dialog = page.locator("#spending-essential-dialog")
+        self.assertCountEqual(dialog.locator("input:checked").evaluate_all("nodes => nodes.map(n => n.value)"), DEFAULT_ESSENTIAL)
+        dialog.get_by_role("button", name="Cancel", exact=True).click()
+        expect(page.locator(".perspective-equivalent")).to_have_text("No nonessential spending this month.")
+
+    def test_all_or_no_categories_are_valid_and_income_and_duplicates_are_excluded(self):
+        for select_all in [True, False]:
+            with self.subTest(all_categories=select_all):
+                page, state = self.open_card()
+                state["response"]["availableCategories"] = AVAILABLE + ["Income", "Eating out", "Groceries"]
+                page.reload()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                expect(dialog.get_by_role("checkbox")).to_have_count(len(AVAILABLE))
+                expect(dialog.get_by_role("checkbox", name="Income", exact=True)).to_have_count(0)
+                for checkbox in dialog.get_by_role("checkbox").all():
+                    checkbox.set_checked(select_all)
+                selected = AVAILABLE if select_all else []
+                state["save_response"] = {**state["response"], "nonessentialTotal": "0.00" if select_all else "84.00",
+                                          "essentialCategories": selected}
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog).not_to_be_visible()
+                patch = [request for request in state["requests"] if request.method == "PATCH"]
+                self.assertEqual(len(patch), 1)
+                self.assertCountEqual(patch[0].post_data_json["essentialCategories"], selected)
+                expect(page.locator(".perspective-total")).to_have_text("0.00 USD" if select_all else "84.00 USD")
+                if select_all:
+                    expect(page.locator(".perspective-equivalent")).to_have_text("No nonessential spending this month.")
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                expect(dialog.locator("input:checked")).to_have_count(len(selected))
+
+    def test_failed_saves_keep_drafts_and_retry_with_a_fresh_token(self):
+        for failure in ["blocked", "http-error", "forbidden", "wrong-status", "invalid-json"]:
+            with self.subTest(failure=failure):
+                page, state = self.open_card()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+                state["save_mode"] = failure
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog.locator("#spending-essential-error")).to_be_visible()
+                expect(dialog).to_be_visible()
+                expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).to_be_checked()
+                expect(page.locator(".perspective-total")).to_have_text("84.00 USD")
+                expect(page.locator(".perspective-equivalent")).to_have_text("21 slushies")
+                state["save_mode"] = "success"
+                state["csrf_token"] = "b" * 64
+                state["save_response"] = {**state["response"], "nonessentialTotal": "48.00",
+                                          "essentialCategories": DEFAULT_ESSENTIAL + ["Eating out"]}
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog).not_to_be_visible()
+                expect(page.locator(".perspective-equivalent")).to_have_text("12 slushies")
+                self.assertEqual(len(state["csrf_requests"]), 2)
+                patches = [request for request in state["requests"] if request.method == "PATCH"]
+                self.assertEqual(len(patches), 2)
+                self.assertEqual(patches[-1].headers["x-csrf-token"], "b" * 64)
+                self.assertEqual(state["documents"], 1)
+
+    def test_csrf_failures_send_no_patch_and_retain_the_draft(self):
+        for failure in ["blocked", "invalid", "http-error"]:
+            with self.subTest(failure=failure):
+                page, state = self.open_card()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+                state["csrf_mode"] = failure
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog.locator("#spending-essential-error")).to_have_text("Couldn’t save your essential categories. Please try again.")
+                expect(dialog.locator("#spending-essential-error")).to_be_visible()
+                expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).to_be_checked()
+                expect(dialog.get_by_role("button", name="Save", exact=True)).to_be_enabled()
+                self.assertEqual([request.method for request in state["requests"]], ["GET"])
+                state["csrf_mode"] = "success"
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog).not_to_be_visible()
+
+    def test_pending_save_blocks_dismissal_and_duplicate_submissions(self):
+        page, state = self.open_card()
+        page.get_by_role("button", name="Choose essential categories", exact=True).click()
+        dialog = page.locator("#spending-essential-dialog")
+        dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+        state["save_mode"] = "pending"
+        with page.expect_request(lambda request: request.method == "PATCH"):
+            dialog.get_by_role("button", name="Save", exact=True).click()
+        expect(dialog.get_by_role("button", name="Saving…", exact=True)).to_be_disabled()
+        expect(dialog.locator("form")).to_have_attribute("aria-busy", "true")
+        self.assertTrue(dialog.locator("input, button").evaluate_all("nodes => nodes.every(node => node.disabled)"))
+        page.keyboard.press("Escape")
+        page.mouse.click(2, 2)
+        dialog.locator("form").evaluate("form => { form.requestSubmit(); form.requestSubmit(); }")
+        expect(dialog).to_be_visible()
+        self.assertEqual(len([request for request in state["requests"] if request.method == "PATCH"]), 1)
+        self.assertEqual(len(state["csrf_requests"]), 1)
+        self.assertEqual(len(state["pending"]), 1)
+        state["pending"].pop().fulfill(status=200, json={**state["response"], "nonessentialTotal": "48.00",
+                                                       "essentialCategories": DEFAULT_ESSENTIAL + ["Eating out"]})
+        expect(dialog).not_to_be_visible()
+        expect(page.locator(".perspective-equivalent")).to_have_text("12 slushies")
+
+    def test_csrf_and_save_timeouts_restore_controls_and_keep_drafts(self):
+        for stage in ["csrf", "save"]:
+            with self.subTest(stage=stage):
+                page, state = self.open_card()
+                page.clock.install()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+                state[stage + "_mode"] = "pending"
+                endpoint = "/api/csrf.php" if stage == "csrf" else "/api/spending_perspective.php"
+                with page.expect_request(lambda request: urlparse(request.url).path == endpoint):
+                    dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog.locator("form")).to_have_attribute("aria-busy", "true")
+                page.clock.fast_forward(15001)
+                expect(dialog.locator("#spending-essential-error")).to_be_visible()
+                expect(dialog.get_by_role("button", name="Save", exact=True)).to_be_enabled()
+                expect(dialog.get_by_role("button", name="Cancel", exact=True)).to_be_enabled()
+                expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).to_be_checked()
+                expect(page.locator(".perspective-total")).to_have_text("84.00 USD")
+                while state["pending"]:
+                    state["pending"].pop().abort("timedout")
+
+    def test_malformed_save_response_does_not_replace_the_card(self):
+        for fields in [{"nonessentialTotal": "NaN"}, {"currency": "EUR"}, {"essentialCategories": None}]:
+            with self.subTest(fields=fields):
+                page, state = self.open_card()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+                state["save_response"] = {**state["response"], **fields}
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog.locator("#spending-essential-error")).to_be_visible()
+                expect(dialog.get_by_role("checkbox", name="Eating out", exact=True)).to_be_checked()
+                expect(page.locator(".perspective-total")).to_have_text("84.00 USD")
+
+    def test_saving_preserves_the_selected_equivalent_and_currency(self):
+        for currency in ["USD", "EUR", "JPY", "SLUSHIE"]:
+            with self.subTest(currency=currency):
+                page, state = self.open_card(currency, converted("84.00", currency))
+                page.locator(".perspective-swap").click()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                dialog.get_by_role("checkbox", name="Eating out", exact=True).check()
+                state["save_response"] = {**state["response"], "nonessentialTotal": converted("48.00", currency),
+                                          "essentialCategories": DEFAULT_ESSENTIAL + ["Eating out"]}
+                dialog.get_by_role("button", name="Save", exact=True).click()
+                expect(dialog).not_to_be_visible()
+                expect(page.locator(".perspective-total")).to_have_text(money_text(converted("48.00", currency), currency))
+                expect(page.locator(".perspective-equivalent")).to_contain_text("16 rubber ducks")
+
+    def test_dialog_responsive_scrolling_keyboard_access_and_safe_labels(self):
+        for width, height in [(768, 700), (375, 667)]:
+            with self.subTest(width=width):
+                page, state = self.open_card(width=width, height=height)
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                dialog = page.locator("#spending-essential-dialog")
+                bounds = dialog.bounding_box()
+                self.assertGreaterEqual(bounds["x"], 0)
+                self.assertGreaterEqual(bounds["y"], 0)
+                self.assertLessEqual(bounds["x"] + bounds["width"], width)
+                self.assertLessEqual(bounds["y"] + bounds["height"], height)
+                artifact_dir = os.environ.get("SLUSHIE_TEST_ARTIFACTS")
+                if artifact_dir:
+                    output = Path(artifact_dir)
+                    output.mkdir(parents=True, exist_ok=True)
+                    page.screenshot(path=str(output / f"spending-essential-dialog-{width}.png"))
+                dialog.get_by_role("button", name="Cancel", exact=True).click()
+                html_like = '<img src=x onerror="window.categoryCodeRan=true">'
+                state["response"]["availableCategories"] = AVAILABLE + [html_like] + ["Long category " + str(index) + "x" * 160 for index in range(40)]
+                page.reload()
+                page.get_by_role("button", name="Choose essential categories", exact=True).click()
+                expect(dialog.get_by_role("checkbox", name=html_like, exact=True)).to_have_count(1)
+                expect(dialog.locator("img")).to_have_count(0)
+                self.assertFalse(page.evaluate("Boolean(window.categoryCodeRan)"))
+                self.assertTrue(page.locator(".perspective-category-scroll").evaluate("node => node.scrollHeight > node.clientHeight"))
+                first = dialog.get_by_role("checkbox").first
+                first.focus()
+                page.keyboard.press("Shift+Tab")
+                expect(dialog.get_by_role("button", name="Save", exact=True)).to_be_focused()
+                page.keyboard.press("Tab")
+                expect(first).to_be_focused()
+                last = dialog.get_by_role("checkbox").last
+                last.focus()
+                page.keyboard.press("Space")
+                expect(last).to_be_checked()
+                for label in ["Cancel", "Save"]:
+                    button = dialog.get_by_role("button", name=label, exact=True)
+                    expect(button).to_be_visible()
+                    bounds = button.bounding_box()
+                    self.assertGreaterEqual(bounds["y"], 0)
+                    self.assertLessEqual(bounds["y"] + bounds["height"], height)
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                dialog.get_by_role("button", name="Cancel", exact=True).click()
+                expect(page.get_by_role("button", name="Choose essential categories", exact=True)).to_be_focused()
 
     def test_tablet_phone_layout_and_mobile_navigation(self):
         for width in [1440, 768, 375]:

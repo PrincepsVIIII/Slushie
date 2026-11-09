@@ -266,6 +266,9 @@ try {
         <div id="spending-perspective-content" aria-busy="true">
           <p class="note" role="status">Loading your spending comparison…</p>
         </div>
+        <div class="perspective-actions">
+          <button class="btn" id="spending-essential-open" type="button" aria-haspopup="dialog" aria-controls="spending-essential-dialog" disabled>Choose essential categories</button>
+        </div>
       </section>
 
       <section class="card spending-category-card" aria-labelledby="spending-category-title">
@@ -286,6 +289,26 @@ try {
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<dialog class="perspective-dialog" id="spending-essential-dialog" aria-labelledby="spending-essential-title" aria-describedby="spending-essential-description">
+  <form id="spending-essential-form" aria-busy="false">
+    <header class="perspective-dialog-header">
+      <h2 id="spending-essential-title">Choose essential categories</h2>
+      <p id="spending-essential-description">Selected categories won’t count toward your nonessential spending.</p>
+    </header>
+    <div class="perspective-category-scroll">
+      <fieldset>
+        <legend>Expense categories</legend>
+        <div id="spending-essential-categories"></div>
+      </fieldset>
+    </div>
+    <p class="perspective-save-error" id="spending-essential-error" role="alert" hidden>Couldn’t save your essential categories. Please try again.</p>
+    <footer class="perspective-dialog-actions">
+      <button class="btn" id="spending-essential-cancel" type="button">Cancel</button>
+      <button class="btn primary" id="spending-essential-save" type="submit">Save</button>
+    </footer>
+  </form>
+  <p class="perspective-sr-only" id="spending-essential-status" role="status"></p>
+</dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script id="spending-perspective-config" type="application/json"><?= json_encode($perspectiveConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module" src="frontend/statement_download.js"></script>
