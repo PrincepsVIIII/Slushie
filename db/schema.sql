@@ -211,3 +211,15 @@ CREATE TABLE IF NOT EXISTS spending_perspective_preferences (
     CONSTRAINT fk_spending_perspective_preferences_user
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 10. Help / FAQ entries (card #331)
+--     Shared by every user. Shown in sort_order, then id, so the order is stable.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS faq_items (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    question   VARCHAR(255) NOT NULL,
+    answer     TEXT         NOT NULL,
+    sort_order INT          NOT NULL DEFAULT 0,
+    KEY idx_faq_order (sort_order, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
