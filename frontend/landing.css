@@ -1,0 +1,102 @@
+/* Slushie landing page (card #285, story #284). Colors match the rest of the app. */
+:root{
+  --canvas:#101214; --surface:#191d20; --border:#30363a;
+  --text:#f4f5f5; --muted:#a1aaaf; --accent:#ff8968;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{display:flex;flex-direction:column;min-height:100vh;background:var(--canvas);color:var(--text);
+     font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5}
+a{color:inherit;text-decoration:none}
+
+.top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+     max-width:1100px;margin:0 auto;padding:20px 24px}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600}
+.brand .logo{width:32px;height:38px;flex:0 0 32px}
+.actions{display:flex;gap:10px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;
+     border:1px solid var(--border);font-weight:500;font-size:15px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0d06}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:0 24px 64px}
+.hero{text-align:center;padding:72px 0 56px}
+.hero h1{font-size:44px;line-height:1.2;font-weight:700;max-width:760px;margin:0 auto}
+.hero .accent{color:var(--accent)}
+.hero h1{padding-bottom:.3em}
+.hero p{color:var(--muted);text-shadow:0 0 6px var(--canvas),0 0 2px var(--canvas);font-size:18px;max-width:560px;margin:18px auto 0}
+
+.how h2{color:var(--accent);font-size:14px;font-weight:600;text-transform:none;text-align:center;
+        letter-spacing:.5px;margin-bottom:18px}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.step .num{color:var(--accent);font-size:14px;font-weight:600}
+.step h3{font-size:18px;font-weight:600;margin:6px 0 4px}
+.step p{color:var(--muted);font-size:14px}
+
+@media (max-width:700px){
+  .top{padding:16px}
+  .brand{font-size:19px}
+  .btn{padding:0 14px;font-size:14px}
+  main{padding:0 16px 48px}
+  .hero{padding:48px 0 40px}
+  .hero h1{font-size:30px}
+  .hero p{font-size:16px}
+  .steps{grid-template-columns:1fr}
+}
+@media (max-width:360px){
+  .actions{gap:6px}
+  .btn{padding:0 10px}
+}
+
+/* Big slushie cup rising from the bottom of the page (decoration only). */
+.slush{height:300px;overflow:hidden;display:flex;justify-content:center;margin-top:auto;padding-top:24px}
+.slush .big-cup{width:300px;height:360px;flex:0 0 auto}
+@media (max-width:700px){.slush{height:210px}.slush .big-cup{width:210px;height:252px}}
+
+/* "without the brain freeze." looks frozen: frosty letters with icicles dripping off each one. */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ice-word .ice{position:relative;display:inline-block;
+  background:linear-gradient(180deg,#ffffff 0%,#ffe1d6 22%,#ff8968 50%,#f66646 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:1px #e6f4f1;paint-order:stroke fill;
+  filter:drop-shadow(0 0 6px rgba(207,227,221,.35))}
+.ice-word .ice::after{content:"";position:absolute;left:50%;top:.9em;width:.22em;height:calc(var(--drip) * 1.5);
+  transform:translateX(-50%);background:linear-gradient(180deg,#e6f4f1,#bfe0e8);
+  clip-path:polygon(0 0,100% 0,50% 100%);opacity:.95}
+.frozen{display:block}
+.ice-word .w{white-space:nowrap}
+@media (max-width:700px){
+  .ice-word .w{display:inline-block;margin-bottom:.45em}
+  .ice-word .ice::after{height:var(--drip)}
+}
+
+/* Slushie particles: crushed-ice chunks and slush bits tumbling down behind the page (decoration only). */
+body{position:relative;overflow-x:hidden}
+.top,main,.slush{position:relative;z-index:1}
+.particles{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.particles .p{position:absolute;top:-30px;left:var(--x);width:var(--s);height:var(--s);opacity:.75;
+  animation:slush-fall var(--d) linear var(--delay) infinite}
+.particles .sa{clip-path:polygon(18% 0,82% 8%,100% 55%,70% 100%,12% 88%,0 40%)}
+.particles .sb{clip-path:polygon(40% 0,100% 22%,88% 78%,35% 100%,0 62%,8% 15%)}
+.particles .sc{clip-path:polygon(0 20%,60% 0,100% 35%,85% 100%,20% 82%)}
+.particles .ice{background:linear-gradient(135deg,#ffffff 0%,#e6f4f1 45%,#bfe0e8 100%)}
+.particles .drop{background:linear-gradient(135deg,#ffe1d6 0%,#ffb39d 50%,#ff8968 100%)}
+.particles .cherry{background:linear-gradient(135deg,#ffb39d 0%,#f66646 70%,#d4492c 100%)}
+@keyframes slush-fall{
+  0%{transform:translate(0,-30px) rotate(0deg)}
+  50%{transform:translate(calc(var(--drift) * -0.5),55vh) rotate(calc(var(--spin) / 2))}
+  100%{transform:translate(var(--drift),110vh) rotate(var(--spin))}
+}
+/* A few money pieces mixed into the slush, to show Slushie is about your money. */
+.particles .coin,.particles .bill{display:flex;align-items:center;justify-content:center;opacity:.5;
+  font-weight:800;line-height:1;color:#1f4d3a;font-size:calc(var(--s) * .62)}
+.particles .coin{border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9f2e6 0%,#97cfb3 55%,#6fb394 100%);
+  box-shadow:inset 0 0 0 2px rgba(31,77,58,.35)}
+.particles .bill{width:calc(var(--s) * 1.7);height:var(--s);border-radius:3px;
+  background:linear-gradient(135deg,#d9f2e6 0%,#97cfb3 100%);box-shadow:inset 0 0 0 2px rgba(31,77,58,.35)}
+@media (prefers-reduced-motion:reduce){
+  .particles .p{animation:none;top:calc(var(--x) * 0.9)}
+}
