@@ -133,7 +133,10 @@ function spending_perspective_summary(PDO $connection, int $userId, ?DateTimeImm
     return [
         'month' => $start->format('Y-m'),
         'currency' => $currency,
-        'nonessentialTotal' => money_round($total, money_currency($currency)['precision']),
+        // Keep the money helper's 12 decimal places for comparison arithmetic;
+        // the frontend applies currency precision only when displaying money.
+        // Refunds still offset purchases, but a net refund buys zero objects.
+        'nonessentialTotal' => str_starts_with($total, '-') ? '0.000000000000' : $total,
         'essentialCategories' => $essential,
         'availableCategories' => spending_perspective_available_categories(),
     ];
