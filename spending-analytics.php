@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/partials/icons.php';
 require_once __DIR__ . '/partials/statement_download.php';
 
@@ -39,6 +40,39 @@ try {
     $username = (string) ($stmt->fetchColumn() ?: 'there');
 } catch (Throwable $ex) {
     error_log('Slushie spending analytics error: ' . $ex->getMessage());
+}
+
+// Comparison prices are estimates anchored in USD, separate from the app's
+// custom Slushies currency. Keep all conversion on the server and retain the
+// unrounded decimal prices for the browser's quantity calculation.
+$moneyContext = null;
+$perspectiveConfig = null;
+try {
+    $connection = db();
+    $moneyContext = money_context($connection, $userId);
+    $catalog = json_decode(
+        file_get_contents(__DIR__ . '/frontend/assets/spending-perspective/manifest.json'),
+        true, 512, JSON_THROW_ON_ERROR
+    );
+    $comparisons = [];
+    foreach ($catalog['objects'] as $object) {
+        $sprites = [];
+        foreach ($object['sprites'] as $fraction => $filename) {
+            $sprites[$fraction] = 'frontend/assets/spending-perspective/' . $filename;
+        }
+        $comparisons[] = [
+            'id' => $object['id'],
+            'singular' => $object['singular'],
+            'plural' => $object['plural'],
+            'unitPrice' => money_convert($connection, $object['estimatedUnitPriceUSD'], 'USD', $moneyContext['currency']),
+            'sprites' => $sprites,
+        ];
+    }
+    $perspectiveConfig = ['currency' => $moneyContext['currency'], 'objects' => $comparisons];
+} catch (Throwable $ex) {
+    // A missing currency context or price must not become zero spending, and
+    // must not prevent the existing analytics from loading independently.
+    error_log('Slushie spending comparison configuration error: ' . $ex->getMessage());
 }
 ?>
 <!DOCTYPE html>
@@ -164,6 +198,7 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-analytics.css">
+<link rel="stylesheet" href="frontend/spending-perspective.css">
 </head>
 <body>
 <div class="shell">
@@ -223,6 +258,22 @@ try {
         </div>
       </div>
 
+      <section class="card spending-perspective-card" id="spending-perspective" aria-labelledby="spending-perspective-title">
+        <div class="ch">
+          <h2 id="spending-perspective-title">Spending in perspective</h2>
+          <div class="perspective-card-tools">
+            <p id="spending-perspective-month"></p>
+            <button class="btn" id="spending-perspective-expand" type="button" aria-expanded="false" aria-controls="spending-perspective-content" hidden>Expand comparison</button>
+          </div>
+        </div>
+        <div id="spending-perspective-content" aria-busy="true">
+          <p class="note" role="status">Loading your spending comparison…</p>
+        </div>
+        <div class="perspective-actions">
+          <button class="btn" id="spending-essential-open" type="button" aria-haspopup="dialog" aria-controls="spending-essential-dialog" disabled>Choose essential categories</button>
+        </div>
+      </section>
+
       <section class="card spending-category-card" aria-labelledby="spending-category-title">
         <div class="ch">
           <h2 id="spending-category-title">Spending by category</h2>
@@ -241,6 +292,28 @@ try {
   </div>
 </div>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<dialog class="perspective-dialog" id="spending-essential-dialog" aria-labelledby="spending-essential-title" aria-describedby="spending-essential-description">
+  <form id="spending-essential-form" aria-busy="false">
+    <header class="perspective-dialog-header">
+      <h2 id="spending-essential-title">Choose essential categories</h2>
+      <p id="spending-essential-description">Selected categories won’t count toward your nonessential spending.</p>
+    </header>
+    <div class="perspective-category-scroll">
+      <fieldset>
+        <legend>Expense categories</legend>
+        <div id="spending-essential-categories"></div>
+      </fieldset>
+    </div>
+    <p class="perspective-save-error" id="spending-essential-error" role="alert" hidden>Couldn’t save your essential categories. Please try again.</p>
+    <footer class="perspective-dialog-actions">
+      <button class="btn" id="spending-essential-cancel" type="button">Cancel</button>
+      <button class="btn primary" id="spending-essential-save" type="submit">Save</button>
+    </footer>
+  </form>
+  <p class="perspective-sr-only" id="spending-essential-status" role="status"></p>
+</dialog>
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script id="spending-perspective-config" type="application/json"><?= json_encode($perspectiveConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
@@ -256,6 +329,7 @@ if (menuToggle && menu && sidebar) {
 }
 </script>
 <script type="module" src="frontend/spending-analytics.js"></script>
+<script type="module" src="frontend/spending-perspective.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
