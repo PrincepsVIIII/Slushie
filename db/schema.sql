@@ -197,3 +197,17 @@ CREATE TABLE IF NOT EXISTS wishlist_items (
     KEY idx_wishlist_user (user_id, added_at),
     CONSTRAINT fk_wishlist_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- 10. Spending perspective preferences (card #144)
+--     No row uses the feature's default essential categories. A stored [] is
+--     an explicit selection of no essential categories, not a request to reset.
+--     Existing databases should use migrate-spending-perspective.sql so the
+--     transaction-category backfill above is not run again.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS spending_perspective_preferences (
+    user_id              INT  NOT NULL PRIMARY KEY,
+    essential_categories JSON NOT NULL,
+    CONSTRAINT fk_spending_perspective_preferences_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
