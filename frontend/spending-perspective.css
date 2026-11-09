@@ -1,0 +1,415 @@
+.spending-perspective-card {
+  margin-bottom: 20px;
+}
+
+.spending-perspective-card .ch {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+#spending-perspective-month {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.perspective-card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.perspective-card-tools .btn {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.spending-perspective-card [hidden] {
+  display: none;
+}
+
+.perspective-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 24px;
+}
+
+.perspective-summary,
+.perspective-comparison {
+  min-width: 0;
+}
+
+.perspective-label {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.perspective-total {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+  color: var(--text);
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.perspective-number {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perspective-total .perspective-number {
+  flex: 0 1 auto;
+}
+
+.perspective-layout.perspective-expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.perspective-expanded .perspective-comparison {
+  border-left: 0;
+  border-top: 1px solid var(--border);
+  padding: 20px 0 0;
+}
+
+.perspective-unit {
+  flex-shrink: 0;
+}
+
+.perspective-expanded .perspective-total,
+.perspective-expanded .perspective-equivalent,
+.perspective-equivalent.perspective-empty {
+  display: block;
+}
+
+.perspective-expanded .perspective-number,
+.perspective-empty .perspective-number {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+.perspective-comparison {
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.perspective-comparison-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.perspective-equivalent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 .25em;
+  flex: 1;
+  min-width: 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.perspective-equivalent .perspective-unit {
+  max-width: 100%;
+}
+
+.perspective-swap {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.perspective-swap:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.perspective-swap:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.spending-perspective-card button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.perspective-price,
+.perspective-range {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.perspective-price {
+  margin-top: 6px;
+}
+
+.perspective-sprites {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 40px);
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.perspective-sprites img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.perspective-ellipsis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 24px;
+}
+
+.perspective-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.perspective-range {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.perspective-page-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.perspective-page-buttons .btn {
+  min-height: 44px;
+}
+
+.perspective-page-buttons .btn:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.perspective-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.perspective-actions .btn,
+.perspective-dialog-actions .btn {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.perspective-actions .btn:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.perspective-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.perspective-dialog[open] {
+  display: flex;
+}
+
+.perspective-dialog::backdrop {
+  background: #0009;
+}
+
+body:has(.perspective-dialog[open]) {
+  overflow: hidden;
+}
+
+.perspective-dialog form {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-height: calc(100dvh - 34px);
+}
+
+.perspective-dialog-header {
+  flex-shrink: 0;
+  padding: 20px;
+}
+
+.perspective-dialog-header h2 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.perspective-dialog-header p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.perspective-category-scroll {
+  min-height: 0;
+  margin: 0 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.perspective-category-scroll fieldset {
+  min-inline-size: 0;
+  border: 0;
+}
+
+.perspective-category-scroll legend {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.perspective-category {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.perspective-category:last-child {
+  border-bottom: 0;
+}
+
+.perspective-category input {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.perspective-category span {
+  min-width: 0;
+}
+
+.perspective-category input:disabled {
+  cursor: progress;
+}
+
+.perspective-category-empty {
+  color: var(--muted);
+  padding: 12px 0;
+  line-height: 1.5;
+}
+
+.perspective-save-error {
+  flex-shrink: 0;
+  margin: 16px 20px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.perspective-save-error[hidden] {
+  display: none;
+}
+
+.perspective-dialog-actions {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 20px;
+}
+
+.perspective-dialog-actions .btn:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+.perspective-dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.perspective-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .perspective-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .perspective-comparison {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: 20px 0 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .perspective-sprites {
+    grid-template-columns: repeat(auto-fill, 32px);
+    gap: 6px;
+  }
+
+  .perspective-sprites img,
+  .perspective-ellipsis {
+    width: 32px;
+    height: 32px;
+  }
+}
