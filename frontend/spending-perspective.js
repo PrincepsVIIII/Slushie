@@ -17,7 +17,7 @@ const categoryStatus = document.getElementById('spending-essential-status');
 const fractionNames = ['', 'quarter', 'half', 'three-quarter'];
 const fractionLabels = ['', '¼', '½', '¾'];
 const spriteLimit = 48;
-const pageSize = 240n;
+const spriteBatchSize = 500n;
 let selectedIndex = 0;
 let expanded = false;
 let disposeComparison = () => {};
@@ -103,6 +103,7 @@ function sprite(object, fraction) {
   image.alt = '';
   image.width = 40;
   image.height = 40;
+  image.loading = 'lazy';
   image.decoding = 'async';
   // The readable quantity remains available even if an image cannot load.
   image.addEventListener('error', () => { image.style.visibility = 'hidden'; }, {once: true});
@@ -142,26 +143,11 @@ function render(data, config) {
   const price = element('p', 'perspective-price');
   const sprites = element('div', 'perspective-sprites');
   sprites.id = 'spending-perspective-sprites';
-  sprites.setAttribute('aria-hidden', 'true');
-  const pagination = element('nav', 'perspective-pagination');
-  pagination.setAttribute('aria-label', 'Comparison illustration pages');
-  const range = element('p', 'perspective-range');
-  range.setAttribute('role', 'status');
-  range.setAttribute('aria-atomic', 'true');
-  const pageButtons = element('div', 'perspective-page-buttons');
-  const previous = element('button', 'btn', 'Previous');
-  const next = element('button', 'btn', 'Next');
-  for (const button of [previous, next]) {
-    button.type = 'button';
-    button.setAttribute('aria-controls', sprites.id);
-  }
-  pageButtons.append(previous, next);
-  pagination.append(range, pageButtons);
   heading.append(quantity, swap);
-  comparison.append(heading, price, pagination, sprites);
+  comparison.append(heading, price, sprites);
   layout.append(summary, comparison);
   content.replaceChildren(layout);
-  let pageIndex = 0n;
+  let spriteFrame = 0;
   let object = config.objects[selectedIndex];
   let whole = 0n;
   let fraction = 0;
@@ -181,45 +167,42 @@ function render(data, config) {
   }
 
   function renderSprites() {
-    const start = expanded ? pageIndex * pageSize : 0n;
-    const limit = start + (expanded ? pageSize : BigInt(spriteLimit));
+    cancelAnimationFrame(spriteFrame);
+    sprites.replaceChildren();
+    const limit = expanded ? spriteCount : BigInt(spriteLimit);
     const end = limit < spriteCount ? limit : spriteCount;
-    const fragment = document.createDocumentFragment();
-    // Only the current page is materialized, even for counts beyond Number's
-    // safe integer range. The fractional object follows all whole objects.
-    for (let index = start; index < end; index++) {
-      fragment.append(sprite(object, index < whole ? 'full' : fractionNames[fraction]));
+    let index = 0n;
+    function appendBatch() {
+      const fragment = document.createDocumentFragment();
+      const batchEnd = index + spriteBatchSize < end ? index + spriteBatchSize : end;
+      // Append every object to the same flowing grid. Yield between batches so
+      // large comparisons can still be collapsed or swapped while they render.
+      for (; index < batchEnd; index++) {
+        fragment.append(sprite(object, index < whole ? 'full' : fractionNames[fraction]));
+      }
+      sprites.append(fragment);
+      if (index < end) spriteFrame = requestAnimationFrame(appendBatch);
     }
+    appendBatch();
     if (!expanded && spriteCount > BigInt(spriteLimit)) {
-      fragment.append(element('span', 'perspective-ellipsis', '…'));
+      const more = element('button', 'perspective-ellipsis', '…');
+      more.type = 'button';
+      more.setAttribute('aria-label', 'Show all ' + object.plural);
+      more.setAttribute('aria-expanded', 'false');
+      more.setAttribute('aria-controls', sprites.id);
+      more.addEventListener('click', () => {
+        expanded = true;
+        renderSprites();
+        expander.focus({preventScroll: true});
+      });
+      sprites.append(more);
     }
-    sprites.replaceChildren(fragment);
     sprites.hidden = spriteCount === 0n;
-    pagination.hidden = !expanded || spriteCount === 0n;
-    pageButtons.hidden = spriteCount <= pageSize;
-    previous.disabled = pageIndex === 0n;
-    next.disabled = end >= spriteCount;
-    range.textContent = expanded && spriteCount > 0n
-      ? 'Showing objects ' + (start + 1n).toLocaleString('en-US') + '–' + end.toLocaleString('en-US')
-        + ' of ' + spriteCount.toLocaleString('en-US')
-      : '';
     updateExpansion();
   }
 
-  function changePage(delta, button, fallback) {
-    const destination = pageIndex + delta;
-    if (!expanded || destination < 0n || destination * pageSize >= spriteCount) return;
-    const restoreFocus = document.activeElement === button;
-    pageIndex = destination;
-    renderSprites();
-    if (button.disabled && restoreFocus) fallback.focus({preventScroll: true});
-  }
-
-  previous.addEventListener('click', () => changePage(-1n, previous, next));
-  next.addEventListener('click', () => changePage(1n, next, previous));
   expander.onclick = () => {
     expanded = !expanded;
-    pageIndex = 0n;
     renderSprites();
   };
 
@@ -252,7 +235,6 @@ function render(data, config) {
 
   swap.addEventListener('click', () => {
     selectedIndex = (selectedIndex + 1) % config.objects.length;
-    pageIndex = 0n;
     updateComparison();
   });
   updateComparison();
@@ -260,6 +242,7 @@ function render(data, config) {
   resizeObserver.observe(summary);
   resizeObserver.observe(heading);
   disposeComparison = () => {
+    cancelAnimationFrame(spriteFrame);
     resizeObserver.disconnect();
     expander.onclick = null;
   };
