@@ -231,6 +231,57 @@ function seed_database_pool(PDO $pdo): void
     }
 
     // 12. Essential saving goals fixtures (card #145: test145@slushie.com and other145@slushie.com)
+    require_once __DIR__ . '/../backend/goals.php';
+    goals_ensure_columns($pdo);
+
+    $userPassHash = password_hash('secretpassword', PASSWORD_BCRYPT);
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['test145@slushie.com']);
+    $test145Id = $stmt->fetchColumn();
+    if (!$test145Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['test145@slushie.com', $userPassHash]);
+        $test145Id = (int) $pdo->lastInsertId();
+    } else {
+        $test145Id = (int) $test145Id;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$userPassHash, $test145Id]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
+    $stmt->execute([$test145Id]);
+
+    $test145Goals = [
+        ['Emergency Fund', 'long', '5000.00', 1],
+        ['Medical Fund', 'short', '1500.00', 1],
+        ['Vacation Trip', 'short', '2000.00', 0],
+        ['New Laptop', 'short', '1200.00', 0],
+    ];
+    $stmt = $pdo->prepare(
+        'INSERT INTO goals (user_id, name, term, target_amount, currency, is_essential) VALUES (?, ?, ?, ?, \'USD\', ?)'
+    );
+    foreach ($test145Goals as [$name, $term, $targetAmount, $isEssential]) {
+        $stmt->execute([$test145Id, $name, $term, $targetAmount, $isEssential]);
+    }
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['other145@slushie.com']);
+    $other145Id = $stmt->fetchColumn();
+    if (!$other145Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['other145@slushie.com', $userPassHash]);
+        $other145Id = (int) $pdo->lastInsertId();
+    } else {
+        $other145Id = (int) $other145Id;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$userPassHash, $other145Id]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
+    $stmt->execute([$other145Id]);
+
+    // 12. Essential saving goals fixtures (card #145: test145@slushie.com and other145@slushie.com)
     try {
         $cols = $pdo->query('SHOW COLUMNS FROM goals')->fetchAll(PDO::FETCH_COLUMN);
         if (!in_array('is_essential', array_map('strtolower', $cols), true)) {
