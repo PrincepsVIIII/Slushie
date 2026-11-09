@@ -70,6 +70,7 @@ try {
             'displayTargetAmount' => $g['displayTargetAmount'],
             'target_date' => $g['targetDate'],
             'monthly' => $g['displayMonthlyContribution'],
+            'isEssential' => !empty($g['isEssential']),
         ];
     }
     $month = new DateTimeImmutable('first day of this month', new DateTimeZone('America/New_York'));
@@ -186,11 +187,15 @@ function pct(int $saved, int $target): int
   .bar{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}
   .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
   .bar i.done{background:var(--success)}
-  .goal-meta{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--subtle)}
+  .goal-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:12px;color:var(--subtle)}
   .term-tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;
             border:1px solid var(--border);color:var(--muted);background:var(--raised)}
   .term-tag.short{color:var(--accent);border-color:var(--accent);background:var(--accent-tint)}
   .term-tag.long{color:var(--success);border-color:var(--success);background:var(--success-tint)}
+  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:rgba(232,177,122,0.15)}
+  .checkbox-field{margin-top:4px;margin-bottom:4px}
+  .checkbox-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;user-select:none}
+  .checkbox-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}
   .dots{background:none;border:1px solid transparent;border-radius:7px;color:var(--muted);
         width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 34px}
   .dots:hover{background:var(--raised);border-color:var(--border);color:var(--text)}
@@ -367,10 +372,12 @@ function pct(int $saved, int $target): int
         <p class="empty" id="goals-empty"<?= (!$error && count($goals) === 0) ? '' : ' hidden' ?>>No goals yet.</p>
         <ul class="goal-list">
           <?php foreach ($goals as $g):
-                $p    = $g['progressPercent'];
-                $term = $g['term'] === 'long' ? 'long' : 'short';
+                $p           = $g['progressPercent'];
+                $term        = $g['term'] === 'long' ? 'long' : 'short';
+                $isEssential = !empty($g['isEssential']);
           ?>
             <li class="goal-item" data-goal-id="<?= (int) $g['id'] ?>" data-term="<?= $term ?>"
+                data-essential="<?= $isEssential ? 'true' : 'false' ?>"
                 data-saved="<?= (int) $g['saved'] ?>" data-target="<?= (int) $g['target'] ?>"
                 data-display-saved="<?= e($g['displaySavedAmount']) ?>" data-display-target="<?= e($g['displayTargetAmount']) ?>"
                 data-date="<?= e($g['target_date']) ?>" data-monthly="<?= e($g['monthly']) ?>">
@@ -385,6 +392,9 @@ function pct(int $saved, int $target): int
                 </div>
                 <div class="goal-meta">
                   <span class="term-tag <?= $term ?>"><?= $term === 'long' ? 'Long Term' : 'Short Term' ?></span>
+                  <?php if ($isEssential): ?>
+                    <span class="term-tag essential">Essential</span>
+                  <?php endif; ?>
                   <span><?= $p ?>% complete</span>
                 </div>
               </div>
@@ -432,6 +442,12 @@ function pct(int $saved, int $target): int
           <label for="goal-monthly">Monthly contribution (<span data-currency-label></span>) <small>Optional</small></label>
           <input type="text" id="goal-monthly" data-money-input autocomplete="off">
           <p class="hint">Only used for the plan preview.</p>
+        </div>
+        <div class="field full checkbox-field">
+          <label class="checkbox-label" for="goal-essential">
+            <input type="checkbox" id="goal-essential" name="isEssential">
+            <span>Essential goal</span>
+          </label>
         </div>
       </div>
       <div class="plan" aria-live="polite">
@@ -485,6 +501,12 @@ function pct(int $saved, int $target): int
             <button type="button" class="btn" id="edit-goal-change">Change Term</button>
           </div>
         </div>
+        <div class="field full checkbox-field">
+          <label class="checkbox-label" for="edit-essential">
+            <input type="checkbox" id="edit-essential" name="isEssential">
+            <span>Essential goal</span>
+          </label>
+        </div>
       </div>
       <div class="plan" aria-live="polite">
         <h3>Your savings plan</h3>
@@ -529,432 +551,548 @@ window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
-// Edit Goal pop-up. Each goal's overflow (three dots) button opens it, prefilled
-// with that goal's name, goal amount, total so far, desired date and monthly
-// contribution. The savings plan panel works like the Create Goal one.
-// "Change Term" flips Short Term / Long Term. "Okay" validates, sends only the
-// changed fields with PATCH api/goals.php?id=<id> and reloads the page on
-// success. Cancel, Escape or a click outside the box closes it without saving.
-// "Delete" is handled by the Delete Goal block below.
-(function () {
-  'use strict';
 
-  var popup   = document.getElementById('edit-goal-popup');
-  var form    = document.getElementById('edit-goal-form');
-  var nameIn  = document.getElementById('edit-name');
-  var amtIn   = document.getElementById('edit-amount');
-  var savedIn = document.getElementById('edit-saved');
-  var dateIn  = document.getElementById('edit-date');
-  var monthIn = document.getElementById('edit-monthly');
-  var termEl  = document.getElementById('edit-goal-term');
-  var change  = document.getElementById('edit-goal-change');
-  var okay    = document.getElementById('edit-goal-okay');
-  var cancel  = document.getElementById('edit-goal-cancel');
-  var errEl   = document.getElementById('edit-goal-error');
-  var planTitle = document.getElementById('edit-plan-title');
-  var planText  = document.getElementById('edit-plan-text');
-  var inputs = [nameIn, amtIn, savedIn, dateIn, monthIn];
-  var item = null;      // the goal <li> being edited
-  var original = null;  // the values the pop-up was opened with
-  var pending = null;   // 'short' or 'long', not applied until Okay
+function escapeHtml(str) {
+  var div = document.createElement('div');
+  div.textContent = str || '';
+  return div.innerHTML;
+}
 
-  function label(t) { return t === 'long' ? 'Long Term' : 'Short Term'; }
-
-  function todayStr() {
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-
-  function renderPlan() {
-    var target = Money.parse(amtIn.value);
-    var saved = savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
-    if (target === null || saved === null || Money.units(target) <= 0n) {
-      planTitle.textContent = "Let's make a plan";
-      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
-      return;
-    }
-    var remaining = Money.units(target) - Money.units(saved);
-    if (remaining <= 0n) {
-      planTitle.textContent = 'Already there';
-      planText.textContent = 'Your total so far covers this goal.';
-      return;
-    }
-    var monthly = Money.parse(monthIn.value);
-    if (monthly !== null) {
-      var contribution = Money.units(monthly);
-      var months = Number((remaining + contribution - 1n) / contribution);
-      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
-      planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
-      return;
-    }
-    if (dateIn.value && dateIn.value > todayStr()) {
-      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
-      var m = Math.max(1, Math.ceil(days / 30.44));
-      planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
-      planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
-      return;
-    }
-    planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
-    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
-  }
-
-  function open(li) {
-    item = li;
-    popup._goalItem = li; // the Delete Goal block reads this
-    original = {
-      name:    li.querySelector('.goal-name').textContent,
-      target:  li.getAttribute('data-display-target'),
-      saved:   li.getAttribute('data-display-saved'),
-      date:    li.getAttribute('data-date') || '',
-      monthly: li.getAttribute('data-monthly') || '',
-      term:    li.getAttribute('data-term')
-    };
-    nameIn.value  = original.name;
-    Money.prefill(amtIn, original.target);
-    Money.prefill(savedIn, original.saved);
-    dateIn.value  = original.date;
-    delete monthIn.dataset.moneyOriginal;
-    monthIn.value = '';
-    if (original.monthly !== '') Money.prefill(monthIn, original.monthly);
-    pending = original.term;
-    termEl.textContent = label(pending);
-    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
-    errEl.hidden = true;
-    okay.disabled = false;
-    renderPlan();
-    popup.hidden = false;
-    nameIn.focus();
-  }
-
-  function close() {
-    popup.hidden = true;
-    item = null;
-  }
-
-  function fail(input, message) {
-    input.setAttribute('aria-invalid', 'true');
-    errEl.textContent = message;
-    errEl.hidden = false;
-    input.focus();
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll('.goal-item .dots'), function (btn) {
-    btn.addEventListener('click', function () { open(btn.closest('.goal-item')); });
+function updateOverviewTotals() {
+  var list = document.querySelector('#goals-list .goal-list');
+  if (!list) return;
+  var saved = [], target = [], savedUnits = 0n, targetUnits = 0n;
+  Array.prototype.forEach.call(list.querySelectorAll('.goal-item'), function (li) {
+    var s = li.getAttribute('data-display-saved') || '0';
+    var t = li.getAttribute('data-display-target') || '0';
+    saved.push(s);
+    target.push(t);
+    try {
+      savedUnits += Money.units(s);
+      targetUnits += Money.units(t);
+    } catch (e) {}
   });
 
-  change.addEventListener('click', function () {
-    pending = pending === 'long' ? 'short' : 'long';
-    termEl.textContent = label(pending);
-  });
+  var totalSavedEl = document.getElementById('total-saved-amount');
+  var totalTargetEl = document.getElementById('total-target-amount');
+  var totalPctEl = document.getElementById('total-saved-pct');
 
-  inputs.forEach(function (i) {
-    i.addEventListener('input', function () {
-      i.removeAttribute('aria-invalid');
-      errEl.hidden = true;
-      renderPlan();
+  if (totalSavedEl) totalSavedEl.textContent = Money.format(Money.add(saved));
+  if (totalTargetEl) totalTargetEl.textContent = Money.format(Money.add(target));
+  if (totalPctEl) {
+    totalPctEl.textContent = targetUnits <= 0n ? 0 : Math.min(100, Number(savedUnits * 100n / targetUnits));
+  }
+}
+
+function renderGoalItem(g) {
+  var li = document.createElement('li');
+  li.className = 'goal-item';
+  li.setAttribute('data-goal-id', g.id);
+  var term = g.term === 'long' ? 'long' : 'short';
+  li.setAttribute('data-term', term);
+  var isEssential = Boolean(g.isEssential);
+  li.setAttribute('data-essential', isEssential ? 'true' : 'false');
+
+  var savedDisplay = g.displaySavedAmount || g.savedAmount || '0.00';
+  var targetDisplay = g.displayTargetAmount || g.targetAmount || '0.00';
+  li.setAttribute('data-display-saved', savedDisplay);
+  li.setAttribute('data-display-target', targetDisplay);
+  if (g.targetDate) li.setAttribute('data-date', g.targetDate);
+  var monthly = g.displayMonthlyContribution || g.monthlyContribution || '';
+  if (monthly) li.setAttribute('data-monthly', monthly);
+
+  var p = g.progressPercent;
+  if (p === undefined || p === null) {
+    try {
+      var sUnits = Money.units(savedDisplay);
+      var tUnits = Money.units(targetDisplay);
+      p = tUnits <= 0n ? 0 : Math.min(100, Number(sUnits * 100n / tUnits));
+    } catch (e) {
+      p = 0;
+    }
+  }
+
+  var savedFmt = Money.format(savedDisplay);
+  var targetFmt = Money.format(targetDisplay);
+  var essentialBadge = isEssential ? '<span class="term-tag essential">Essential</span>' : '';
+
+  li.innerHTML =
+    '<div class="goal-main">' +
+      '<div class="goal-line">' +
+        '<span class="goal-name">' + escapeHtml(g.name) + '</span>' +
+        '<span class="goal-amt">' + savedFmt + ' <span class="of">of ' + targetFmt + '</span></span>' +
+      '</div>' +
+      '<div class="bar" role="progressbar" aria-label="' + escapeHtml(g.name) + ' progress"' +
+           ' aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '">' +
+        '<i class="' + (p >= 100 ? 'done' : '') + '" style="width:' + p + '%"></i>' +
+      '</div>' +
+      '<div class="goal-meta">' +
+        '<span class="term-tag ' + term + '">' + (term === 'long' ? 'Long Term' : 'Short Term') + '</span>' +
+        essentialBadge +
+        '<span>' + p + '% complete</span>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="dots" aria-label="Edit ' + escapeHtml(g.name) + '">' +
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>' +
+      '</svg>' +
+    '</button>';
+
+  return li;
+}
+
+function renderGoals(goals) {
+  var list = document.querySelector('#goals-list .goal-list');
+  var emptyEl = document.getElementById('goals-empty');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!goals || goals.length === 0) {
+    if (emptyEl) emptyEl.hidden = false;
+  } else {
+    if (emptyEl) emptyEl.hidden = true;
+    goals.forEach(function (g) {
+      list.appendChild(renderGoalItem(g));
     });
-  });
+  }
+  updateOverviewTotals();
+}
 
-  cancel.addEventListener('click', close);
-  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !popup.hidden) { close(); }
-  });
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (!item || okay.disabled) { return; }
-    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
-    errEl.hidden = true;
-
-    var name = nameIn.value.replace(/\s+/g, ' ').trim();
-    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
-      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
-    }
-    var target = Money.unchanged(amtIn) ? amtIn.value : Money.parse(amtIn.value, true);
-    if (target === null || (!Money.unchanged(amtIn) && Money.units(target) <= 0n)) {
-      return fail(amtIn, Money.inputError(amtIn) || 'Enter a goal amount above zero.');
-    }
-    var saved = Money.unchanged(savedIn) ? savedIn.value
-      : savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
-    if (saved === null || ((!Money.unchanged(amtIn) || !Money.unchanged(savedIn)) && Money.units(saved) > Money.units(target))) {
-      return fail(savedIn, saved === null ? Money.inputError(savedIn) : 'Total so far cannot be more than the goal amount.');
-    }
-    if (dateIn.value && dateIn.value !== original.date && dateIn.value <= todayStr()) {
-      return fail(dateIn, 'Pick a date in the future.');
-    }
-    var monthly = null;
-    if (monthIn.value.trim() !== '') {
-      monthly = Money.unchanged(monthIn) ? monthIn.value : Money.parse(monthIn.value);
-      if (monthly === null) return fail(monthIn, Money.inputError(monthIn));
-    }
-    if (!form.reportValidity()) return;
-
-    // Omit rounded prefills so editing other fields preserves original amounts.
-    var body = {};
-    if (name !== original.name) { body.name = name; }
-    if (!Money.unchanged(amtIn)) { body.targetAmount = target; }
-    if (!Money.unchanged(savedIn)) { body.savedAmount = saved; }
-    if (dateIn.value !== original.date) { body.targetDate = dateIn.value === '' ? null : dateIn.value; }
-    if (monthly === null && original.monthly !== '') { body.monthlyContribution = null; }
-    else if (monthly !== null && !Money.unchanged(monthIn)) { body.monthlyContribution = monthly; }
-    if (pending !== original.term) { body.term = pending; }
-    if (Object.keys(body).length === 0) { close(); return; }
-    body.inputCurrency = Money.currency;
-
-    okay.disabled = true;
-    fetch('api/goals.php?id=' + encodeURIComponent(item.getAttribute('data-goal-id')), {
-      method: 'PATCH',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+function loadGoals() {
+  return fetch('api/goals.php', {
+    credentials: 'same-origin',
+    headers: { 'Accept': 'application/json' }
+  })
+    .then(function (res) {
+      if (!res.ok) throw res.status;
+      return res.json();
     })
-      .then(function (res) {
-        if (!res.ok) { throw res.status; }
-        window.location.reload();
-      })
-      .catch(function (status) {
-        errEl.textContent = status === 401
-          ? 'Your session expired. Please log in again.'
-          : status === 409
-            ? 'Currency changed. Reload the form and try again.'
+    .then(function (goals) {
+      if (Array.isArray(goals)) {
+        renderGoals(goals);
+      }
+      return goals;
+    })
+    .catch(function () {
+      // Best effort load
+    });
+}
+
+// Edit Goal pop-up logic
+var editPopup = document.getElementById('edit-goal-popup');
+var editForm  = document.getElementById('edit-goal-form');
+var nameIn    = document.getElementById('edit-name');
+var amtIn     = document.getElementById('edit-amount');
+var savedIn   = document.getElementById('edit-saved');
+var dateIn    = document.getElementById('edit-date');
+var monthIn   = document.getElementById('edit-monthly');
+var termEl    = document.getElementById('edit-goal-term');
+var change    = document.getElementById('edit-goal-change');
+var okay      = document.getElementById('edit-goal-okay');
+var cancel    = document.getElementById('edit-goal-cancel');
+var errEl     = document.getElementById('edit-goal-error');
+var planTitle = document.getElementById('edit-plan-title');
+var planText  = document.getElementById('edit-plan-text');
+var editEssentialIn = document.getElementById('edit-essential');
+var inputs    = [nameIn, amtIn, savedIn, dateIn, monthIn];
+var item      = null;
+var original  = null;
+var pending   = null;
+
+function label(t) { return t === 'long' ? 'Long Term' : 'Short Term'; }
+
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function renderPlan() {
+  var target = Money.parse(amtIn.value);
+  var saved = savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
+  if (target === null || saved === null || Money.units(target) <= 0n) {
+    planTitle.textContent = "Let's make a plan";
+    planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+    return;
+  }
+  var remaining = Money.units(target) - Money.units(saved);
+  if (remaining <= 0n) {
+    planTitle.textContent = 'Already there';
+    planText.textContent = 'Your total so far covers this goal.';
+    return;
+  }
+  var monthly = Money.parse(monthIn.value);
+  if (monthly !== null) {
+    var contribution = Money.units(monthly);
+    var months = Number((remaining + contribution - 1n) / contribution);
+    planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+    planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
+    return;
+  }
+  if (dateIn.value && dateIn.value > todayStr()) {
+    var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+    var m = Math.max(1, Math.ceil(days / 30.44));
+    planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
+    planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+    return;
+  }
+  planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
+  planText.textContent = 'Add a target date to see a recommended monthly contribution.';
+}
+
+function openEdit(li) {
+  item = li;
+  editPopup._goalItem = li;
+  original = {
+    name:        li.querySelector('.goal-name').textContent,
+    target:      li.getAttribute('data-display-target'),
+    saved:       li.getAttribute('data-display-saved'),
+    date:        li.getAttribute('data-date') || '',
+    monthly:     li.getAttribute('data-monthly') || '',
+    term:        li.getAttribute('data-term'),
+    isEssential: li.getAttribute('data-essential') === 'true'
+  };
+  nameIn.value  = original.name;
+  Money.prefill(amtIn, original.target);
+  Money.prefill(savedIn, original.saved);
+  dateIn.value  = original.date;
+  delete monthIn.dataset.moneyOriginal;
+  monthIn.value = '';
+  if (original.monthly !== '') Money.prefill(monthIn, original.monthly);
+  pending = original.term;
+  termEl.textContent = label(pending);
+  if (editEssentialIn) editEssentialIn.checked = original.isEssential;
+  inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
+  errEl.hidden = true;
+  okay.disabled = false;
+  renderPlan();
+  editPopup.hidden = false;
+  nameIn.focus();
+}
+
+function closeEdit() {
+  editPopup.hidden = true;
+  item = null;
+}
+
+function fail(input, message) {
+  input.setAttribute('aria-invalid', 'true');
+  errEl.textContent = message;
+  errEl.hidden = false;
+  input.focus();
+}
+
+// Event delegation for opening Edit modal from any goal row dots button
+var goalsListCard = document.getElementById('goals-list');
+if (goalsListCard) {
+  goalsListCard.addEventListener('click', function (e) {
+    var btn = e.target.closest('.dots');
+    if (btn) {
+      var li = btn.closest('.goal-item');
+      if (li) openEdit(li);
+    }
+  });
+}
+
+change.addEventListener('click', function () {
+  pending = pending === 'long' ? 'short' : 'long';
+  termEl.textContent = label(pending);
+});
+
+inputs.forEach(function (i) {
+  i.addEventListener('input', function () {
+    i.removeAttribute('aria-invalid');
+    errEl.hidden = true;
+    renderPlan();
+  });
+});
+
+cancel.addEventListener('click', closeEdit);
+editPopup.addEventListener('click', function (e) { if (e.target === editPopup) { closeEdit(); } });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !editPopup.hidden) { closeEdit(); }
+});
+
+editForm.addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (!item || okay.disabled) { return; }
+  inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+  errEl.hidden = true;
+
+  var name = nameIn.value.replace(/\s+/g, ' ').trim();
+  if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+    return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
+  }
+  var target = Money.unchanged(amtIn) ? amtIn.value : Money.parse(amtIn.value, true);
+  if (target === null || (!Money.unchanged(amtIn) && Money.units(target) <= 0n)) {
+    return fail(amtIn, Money.inputError(amtIn) || 'Enter a goal amount above zero.');
+  }
+  var saved = Money.unchanged(savedIn) ? savedIn.value
+    : savedIn.value.trim() === '' ? '0' : Money.parse(savedIn.value, true);
+  if (saved === null || ((!Money.unchanged(amtIn) || !Money.unchanged(savedIn)) && Money.units(saved) > Money.units(target))) {
+    return fail(savedIn, saved === null ? Money.inputError(savedIn) : 'Total so far cannot be more than the goal amount.');
+  }
+  if (dateIn.value && dateIn.value !== original.date && dateIn.value <= todayStr()) {
+    return fail(dateIn, 'Pick a date in the future.');
+  }
+  var monthly = null;
+  if (monthIn.value.trim() !== '') {
+    monthly = Money.unchanged(monthIn) ? monthIn.value : Money.parse(monthIn.value);
+    if (monthly === null) return fail(monthIn, Money.inputError(monthIn));
+  }
+  if (!editForm.reportValidity()) return;
+
+  var body = {};
+  if (name !== original.name) { body.name = name; }
+  if (!Money.unchanged(amtIn)) { body.targetAmount = target; }
+  if (!Money.unchanged(savedIn)) { body.savedAmount = saved; }
+  if (dateIn.value !== original.date) { body.targetDate = dateIn.value === '' ? null : dateIn.value; }
+  if (monthly === null && original.monthly !== '') { body.monthlyContribution = null; }
+  else if (monthly !== null && !Money.unchanged(monthIn)) { body.monthlyContribution = monthly; }
+  if (pending !== original.term) { body.term = pending; }
+  if (editEssentialIn && editEssentialIn.checked !== original.isEssential) {
+    body.isEssential = editEssentialIn.checked;
+  }
+  if (Object.keys(body).length === 0) { closeEdit(); return; }
+  body.inputCurrency = Money.currency;
+
+  okay.disabled = true;
+  fetch('api/goals.php?id=' + encodeURIComponent(item.getAttribute('data-goal-id')), {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+    .then(function (res) {
+      if (!res.ok) { throw res.status; }
+      closeEdit();
+      loadGoals();
+    })
+    .catch(function (status) {
+      errEl.textContent = status === 401
+        ? 'Your session expired. Please log in again.'
+        : status === 409
+          ? 'Currency changed. Reload the form and try again.'
+        : status === 400
+          ? 'Some of those details are not valid. Please check them and try again.'
+          : 'Could not save the changes. Please try again.';
+      errEl.hidden = false;
+      okay.disabled = false;
+    });
+});
+
+// Delete Goal confirmation
+var deletePopup = document.getElementById('delete-goal-popup');
+var deleteTextEl = document.getElementById('delete-goal-text');
+var deleteErrEl = document.getElementById('delete-goal-error');
+var deleteCancel = document.getElementById('delete-goal-cancel');
+var deleteConfirmBtn = document.getElementById('delete-goal-confirm');
+var deleteOpenBtn = document.getElementById('edit-goal-delete');
+var deleteItem = null;
+
+function openDeleteConfirm() {
+  var current = editPopup._goalItem;
+  if (!current) { return; }
+  deleteItem = current;
+  deleteTextEl.textContent = 'Are you sure you want to delete "' +
+    deleteItem.querySelector('.goal-name').textContent + '"? This cannot be undone.';
+  deleteErrEl.hidden = true;
+  deleteConfirmBtn.disabled = false;
+  deleteCancel.disabled = false;
+  editPopup.hidden = true;
+  deletePopup.hidden = false;
+  deleteCancel.focus();
+}
+
+function closeDelete() {
+  deletePopup.hidden = true;
+  deleteItem = null;
+}
+
+deleteOpenBtn.addEventListener('click', openDeleteConfirm);
+deleteCancel.addEventListener('click', closeDelete);
+deletePopup.addEventListener('click', function (e) { if (e.target === deletePopup && !deleteConfirmBtn.disabled) { closeDelete(); } });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !deletePopup.hidden && !deleteConfirmBtn.disabled) { closeDelete(); }
+});
+
+deleteConfirmBtn.addEventListener('click', function () {
+  var target = deleteItem;
+  if (!target) { return; }
+  deleteConfirmBtn.disabled = true;
+  deleteCancel.disabled = true;
+  deleteErrEl.hidden = true;
+
+  fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
+    method: 'DELETE',
+    credentials: 'same-origin'
+  })
+    .then(function (res) {
+      if (!res.ok) { throw res.status; }
+      target.parentNode.removeChild(target);
+      updateOverviewTotals();
+      var list = document.querySelector('#goals-list .goal-list');
+      if (list && list.querySelectorAll('.goal-item').length === 0) {
+        var emptyEl = document.getElementById('goals-empty');
+        if (emptyEl) emptyEl.hidden = false;
+      }
+      closeDelete();
+    })
+    .catch(function (status) {
+      deleteErrEl.textContent = status === 401
+        ? 'Your session expired. Please log in again.'
+        : 'Could not delete the goal. Please try again.';
+      deleteErrEl.hidden = false;
+      deleteConfirmBtn.disabled = false;
+      deleteCancel.disabled = false;
+    });
+});
+
+// Create Goal pop-up logic
+var createPopup = document.getElementById('create-goal-popup');
+var createForm  = document.getElementById('create-goal-form');
+var createNameIn = document.getElementById('goal-name');
+var createAmtIn  = document.getElementById('goal-amount');
+var createStartIn = document.getElementById('goal-start');
+var createDateIn = document.getElementById('goal-date');
+var createMonthIn = document.getElementById('goal-monthly');
+var createEssentialIn = document.getElementById('goal-essential');
+var createErrEl  = document.getElementById('create-goal-error');
+var createSubmit = document.getElementById('create-goal-submit');
+var createPlanTitle = document.getElementById('plan-title');
+var createPlanText  = document.getElementById('plan-text');
+var createInputs = [createNameIn, createAmtIn, createStartIn, createDateIn, createMonthIn];
+
+function renderCreatePlan() {
+  var target = Money.parse(createAmtIn.value);
+  var start = createStartIn.value.trim() === '' ? '0' : Money.parse(createStartIn.value, true);
+  if (target === null || start === null || Money.units(target) <= 0n) {
+    createPlanTitle.textContent = "Let's make a plan";
+    createPlanText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
+    return;
+  }
+  var remaining = Money.units(target) - Money.units(start);
+  if (remaining <= 0n) {
+    createPlanTitle.textContent = 'Already there';
+    createPlanText.textContent = 'Your starting amount covers this goal, so it will be marked completed.';
+    return;
+  }
+  var monthly = Money.parse(createMonthIn.value);
+  if (monthly !== null) {
+    var contribution = Money.units(monthly);
+    var months = Number((remaining + contribution - 1n) / contribution);
+    createPlanTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
+    createPlanText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
+    return;
+  }
+  if (createDateIn.value && createDateIn.value > todayStr()) {
+    var days = (new Date(createDateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+    var m = Math.max(1, Math.ceil(days / 30.44));
+    createPlanTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
+    createPlanText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
+    return;
+  }
+  createPlanTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
+  createPlanText.textContent = 'Add a target date to see a recommended monthly contribution.';
+}
+
+function openCreate() {
+  createForm.reset();
+  if (createEssentialIn) createEssentialIn.checked = false;
+  createInputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
+  createErrEl.hidden = true;
+  createDateIn.min = todayStr();
+  renderCreatePlan();
+  createPopup.hidden = false;
+  createNameIn.focus();
+}
+
+function closeCreate() {
+  createPopup.hidden = true;
+}
+
+document.getElementById('new-goal-button').addEventListener('click', openCreate);
+document.getElementById('create-goal-cancel').addEventListener('click', closeCreate);
+createPopup.addEventListener('click', function (e) { if (e.target === createPopup) { closeCreate(); } });
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !createPopup.hidden) { closeCreate(); }
+});
+createInputs.forEach(function (i) {
+  i.addEventListener('input', function () {
+    i.removeAttribute('aria-invalid');
+    createErrEl.hidden = true;
+    renderCreatePlan();
+  });
+});
+
+function failCreate(input, message) {
+  input.setAttribute('aria-invalid', 'true');
+  createErrEl.textContent = message;
+  createErrEl.hidden = false;
+  input.focus();
+}
+
+createForm.addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (createSubmit.disabled) return;
+  createInputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
+  createErrEl.hidden = true;
+
+  var name = createNameIn.value.replace(/\s+/g, ' ').trim();
+  if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
+    return failCreate(createNameIn, 'Goal name must be letters, numbers and spaces only.');
+  }
+  var target = Money.parse(createAmtIn.value);
+  if (target === null || Money.units(target) <= 0n) {
+    return failCreate(createAmtIn, Money.inputError(createAmtIn));
+  }
+  var start = createStartIn.value.trim() === '' ? '0' : Money.parse(createStartIn.value, true);
+  if (start === null || Money.units(start) > Money.units(target)) {
+    return failCreate(createStartIn, start === null ? Money.inputError(createStartIn) : 'Starting amount cannot be more than the goal amount.');
+  }
+  if (createDateIn.value && createDateIn.value <= todayStr()) {
+    return failCreate(createDateIn, 'Pick a date in the future.');
+  }
+
+  if (createMonthIn.value.trim() && Money.parse(createMonthIn.value) === null) {
+    return failCreate(createMonthIn, Money.inputError(createMonthIn));
+  }
+  if (!createForm.reportValidity()) return;
+
+  var body = {
+    name: name,
+    targetAmount: target,
+    startingAmount: start,
+    inputCurrency: Money.currency,
+    isEssential: createEssentialIn ? Boolean(createEssentialIn.checked) : false
+  };
+  if (createDateIn.value) { body.targetDate = createDateIn.value; }
+
+  createSubmit.disabled = true;
+  fetch('api/goals.php', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+    .then(function (res) {
+      if (!res.ok) { throw res.status; }
+      closeCreate();
+      loadGoals();
+    })
+    .catch(function (status) {
+      createErrEl.textContent = status === 401
+        ? 'Your session expired. Please log in again.'
+        : status === 409
+          ? 'Currency changed. Reload the form and try again.'
           : status === 400
-            ? 'Some of those details are not valid. Please check them and try again.'
-            : 'Could not save the changes. Please try again.';
-        errEl.hidden = false;
-        okay.disabled = false;
-      });
-  });
-})();
-
-// Delete Goal. The Delete button in the Edit Goal pop-up opens a confirmation
-// prompt. Cancel closes it and keeps the goal. Confirm sends
-// DELETE api/goals.php?id=<id>; once that succeeds the goal is removed from the
-// list (no reload), the overview totals are updated, and the empty state shows
-// if it was the last goal.
-(function () {
-  'use strict';
-
-  var editPopup = document.getElementById('edit-goal-popup');
-  var popup     = document.getElementById('delete-goal-popup');
-  var textEl    = document.getElementById('delete-goal-text');
-  var errEl     = document.getElementById('delete-goal-error');
-  var cancel    = document.getElementById('delete-goal-cancel');
-  var confirmBtn = document.getElementById('delete-goal-confirm');
-  var openBtn   = document.getElementById('edit-goal-delete');
-  var list      = document.querySelector('#goals-list .goal-list');
-  var emptyEl   = document.getElementById('goals-empty');
-  var item = null;
-
-  function updateTotals() {
-    var saved = [], target = [], savedUsd = 0n, targetUsd = 0n;
-    Array.prototype.forEach.call(list.querySelectorAll('.goal-item'), function (li) {
-      saved.push(li.getAttribute('data-display-saved'));
-      target.push(li.getAttribute('data-display-target'));
-      savedUsd += BigInt(li.getAttribute('data-saved'));
-      targetUsd += BigInt(li.getAttribute('data-target'));
+          ? 'Some of those details are not valid. Please check them and try again.'
+          : 'Could not create the goal. Please try again.';
+      createErrEl.hidden = false;
+      createSubmit.disabled = false;
     });
-    document.getElementById('total-saved-amount').textContent = Money.format(Money.add(saved));
-    document.getElementById('total-target-amount').textContent = Money.format(Money.add(target));
-    document.getElementById('total-saved-pct').textContent =
-      targetUsd <= 0n ? 0 : Math.min(100, Number(savedUsd * 100n / targetUsd));
-  }
+});
 
-  function openConfirm() {
-    var current = document.getElementById('edit-goal-popup')._goalItem;
-    if (!current) { return; }
-    item = current;
-    textEl.textContent = 'Are you sure you want to delete "' +
-      item.querySelector('.goal-name').textContent + '"? This cannot be undone.';
-    errEl.hidden = true;
-    confirmBtn.disabled = false;
-    cancel.disabled = false;
-    editPopup.hidden = true;
-    popup.hidden = false;
-    cancel.focus();
-  }
-
-  function close() {
-    popup.hidden = true;
-    item = null;
-  }
-
-  openBtn.addEventListener('click', openConfirm);
-  cancel.addEventListener('click', close);
-  popup.addEventListener('click', function (e) { if (e.target === popup && !confirmBtn.disabled) { close(); } });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !popup.hidden && !confirmBtn.disabled) { close(); }
-  });
-
-  confirmBtn.addEventListener('click', function () {
-    var target = item;
-    if (!target) { return; }
-    confirmBtn.disabled = true;
-    cancel.disabled = true;
-    errEl.hidden = true;
-
-    fetch('api/goals.php?id=' + encodeURIComponent(target.getAttribute('data-goal-id')), {
-      method: 'DELETE',
-      credentials: 'same-origin'
-    })
-      .then(function (res) {
-        if (!res.ok) { throw res.status; }
-        target.parentNode.removeChild(target);
-        updateTotals();
-        if (list.querySelectorAll('.goal-item').length === 0) { emptyEl.hidden = false; }
-        close();
-      })
-      .catch(function (status) {
-        errEl.textContent = status === 401
-          ? 'Your session expired. Please log in again.'
-          : 'Could not delete the goal. Please try again.';
-        errEl.hidden = false;
-        confirmBtn.disabled = false;
-        cancel.disabled = false;
-      });
-  });
-})();
-
-// Create Goal pop-up. "+ New goal" opens it. The savings plan panel recommends
-// a monthly amount from the goal amount, starting amount and date. Create goal
-// sends POST api/goals.php and reloads the page on success.
-(function () {
-  'use strict';
-
-  var popup  = document.getElementById('create-goal-popup');
-  var form   = document.getElementById('create-goal-form');
-  var nameIn = document.getElementById('goal-name');
-  var amtIn  = document.getElementById('goal-amount');
-  var startIn = document.getElementById('goal-start');
-  var dateIn = document.getElementById('goal-date');
-  var monthIn = document.getElementById('goal-monthly');
-  var errEl  = document.getElementById('create-goal-error');
-  var submit = document.getElementById('create-goal-submit');
-  var planTitle = document.getElementById('plan-title');
-  var planText  = document.getElementById('plan-text');
-  var inputs = [nameIn, amtIn, startIn, dateIn, monthIn];
-
-  function todayStr() {
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-
-  function renderPlan() {
-    var target = Money.parse(amtIn.value);
-    var start = startIn.value.trim() === '' ? '0' : Money.parse(startIn.value, true);
-    if (target === null || start === null || Money.units(target) <= 0n) {
-      planTitle.textContent = "Let's make a plan";
-      planText.textContent = "Add a goal amount and a target date. We'll recommend a monthly contribution to help you get there.";
-      return;
-    }
-    var remaining = Money.units(target) - Money.units(start);
-    if (remaining <= 0n) {
-      planTitle.textContent = 'Already there';
-      planText.textContent = 'Your starting amount covers this goal, so it will be marked completed.';
-      return;
-    }
-    var monthly = Money.parse(monthIn.value);
-    if (monthly !== null) {
-      var contribution = Money.units(monthly);
-      var months = Number((remaining + contribution - 1n) / contribution);
-      planTitle.textContent = months + (months === 1 ? ' month' : ' months') + ' to go';
-      planText.textContent = 'Saving ' + Money.format(monthly) + ' a month, you would reach ' + Money.format(target) + '.';
-      return;
-    }
-    if (dateIn.value && dateIn.value > todayStr()) {
-      var days = (new Date(dateIn.value + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
-      var m = Math.max(1, Math.ceil(days / 30.44));
-      planTitle.textContent = Money.format(Money.ratio(Money.decimal(remaining), 1, m, true)) + ' a month';
-      planText.textContent = 'Recommended to save ' + Money.format(Money.decimal(remaining)) + ' over ' + m + (m === 1 ? ' month.' : ' months.');
-      return;
-    }
-    planTitle.textContent = Money.format(Money.decimal(remaining)) + ' left to save';
-    planText.textContent = 'Add a target date to see a recommended monthly contribution.';
-  }
-
-  function open() {
-    form.reset();
-    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
-    errEl.hidden = true;
-    dateIn.min = todayStr();
-    renderPlan();
-    popup.hidden = false;
-    nameIn.focus();
-  }
-  function close() { popup.hidden = true; }
-
-  document.getElementById('new-goal-button').addEventListener('click', open);
-  document.getElementById('create-goal-cancel').addEventListener('click', close);
-  popup.addEventListener('click', function (e) { if (e.target === popup) { close(); } });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !popup.hidden) { close(); }
-  });
-  inputs.forEach(function (i) {
-    i.addEventListener('input', function () {
-      i.removeAttribute('aria-invalid');
-      errEl.hidden = true;
-      renderPlan();
-    });
-  });
-
-  function fail(input, message) {
-    input.setAttribute('aria-invalid', 'true');
-    errEl.textContent = message;
-    errEl.hidden = false;
-    input.focus();
-  }
-
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (submit.disabled) return;
-    inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); });
-    errEl.hidden = true;
-
-    var name = nameIn.value.replace(/\s+/g, ' ').trim();
-    if (!/^[A-Za-z0-9 ]{1,100}$/.test(name)) {
-      return fail(nameIn, 'Goal name must be letters, numbers and spaces only.');
-    }
-    var target = Money.parse(amtIn.value);
-    if (target === null || Money.units(target) <= 0n) {
-      return fail(amtIn, Money.inputError(amtIn));
-    }
-    var start = startIn.value.trim() === '' ? '0' : Money.parse(startIn.value, true);
-    if (start === null || Money.units(start) > Money.units(target)) {
-      return fail(startIn, start === null ? Money.inputError(startIn) : 'Starting amount cannot be more than the goal amount.');
-    }
-    if (dateIn.value && dateIn.value <= todayStr()) {
-      return fail(dateIn, 'Pick a date in the future.');
-    }
-
-    if (monthIn.value.trim() && Money.parse(monthIn.value) === null) return fail(monthIn, Money.inputError(monthIn));
-    if (!form.reportValidity()) return;
-    var body = { name: name, targetAmount: target, startingAmount: start, inputCurrency: Money.currency };
-    if (dateIn.value) { body.targetDate = dateIn.value; }
-
-    submit.disabled = true;
-    fetch('api/goals.php', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    })
-      .then(function (res) {
-        if (!res.ok) { throw res.status; }
-        window.location.reload();
-      })
-      .catch(function (status) {
-        errEl.textContent = status === 401
-          ? 'Your session expired. Please log in again.'
-          : status === 409
-            ? 'Currency changed. Reload the form and try again.'
-            : status === 400
-            ? 'Some of those details are not valid. Please check them and try again.'
-            : 'Could not create the goal. Please try again.';
-        errEl.hidden = false;
-        submit.disabled = false;
-      });
-  });
-})();
+// Load goals dynamically on page load to support network interception
+loadGoals();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
