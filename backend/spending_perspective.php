@@ -130,13 +130,21 @@ function spending_perspective_summary(PDO $connection, int $userId, ?DateTimeImm
         throw new RuntimeException('Could not calculate spending in the selected currency.');
     }
 
+    // Refunds offset purchases, but net refunds buy zero objects. Calculation
+    // failures were rejected above and must never be presented as zero spending.
+    if (str_starts_with($total, '-')) {
+        $total = '0';
+    }
+    // Remove padding without rounding significant conversion digits. Exact USD
+    // totals use two places; converted values retain any extra precision needed.
+    [$whole, $fraction] = array_pad(explode('.', $total, 2), 2, '');
+    $fraction = str_pad(rtrim($fraction, '0'), money_currency($currency)['precision'], '0');
+    $total = $whole . ($fraction === '' ? '' : '.' . $fraction);
+
     return [
         'month' => $start->format('Y-m'),
         'currency' => $currency,
-        // Keep the money helper's 12 decimal places for comparison arithmetic;
-        // the frontend applies currency precision only when displaying money.
-        // Refunds still offset purchases, but a net refund buys zero objects.
-        'nonessentialTotal' => str_starts_with($total, '-') ? '0.000000000000' : $total,
+        'nonessentialTotal' => $total,
         'essentialCategories' => $essential,
         'availableCategories' => spending_perspective_available_categories(),
     ];
