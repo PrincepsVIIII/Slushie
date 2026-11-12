@@ -280,6 +280,7 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 <link rel="stylesheet" href="frontend/payday.css">
 <link rel="stylesheet" href="frontend/roast.css">
+<link rel="stylesheet" href="frontend/theme.css">
 </head>
 <body>
 <div class="shell">
@@ -326,7 +327,7 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><a href="frontend/not_found.php" id="theme-toggle" class="theme-toggle" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-expanded="false" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
 
     <div class="wrap">
 
@@ -601,6 +602,7 @@ $monthLbl = strtoupper(date('F Y'));
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/payday.js"></script>
 <script type="module" src="frontend/roast.js"></script>
+<script type="module" src="frontend/theme.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');

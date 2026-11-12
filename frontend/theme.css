@@ -1,0 +1,134 @@
+/**
+ * Slushie Color Themes (frontend/theme.css)
+ * 
+ * Provides color variables and styling for Slushie theme presets:
+ * - Slushie (Default Orange): #ff8968 / #35221d
+ * - Berry (Purple):           #b784f7 / #2c1a3f
+ * - Mint (Green):             #34d399 / #142e23
+ * - Ocean (Blue):             #38bdf8 / #142838
+ */
+
+:root,
+html[data-theme="slushie"] {
+  --accent: #ff8968;
+  --accent-tint: #35221d;
+}
+
+html[data-theme="berry"] {
+  --accent: #b784f7;
+  --accent-tint: #2c1a3f;
+}
+
+html[data-theme="mint"] {
+  --accent: #34d399;
+  --accent-tint: #142e23;
+}
+
+html[data-theme="ocean"] {
+  --accent: #38bdf8;
+  --accent-tint: #142838;
+}
+
+/* Ensure focus rings and buttons adapt cleanly across themes */
+.theme-toggle,
+.topbar a[href*="not_found.php"],
+.topbar [aria-label*="Theme"] {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Theme Menu Popover Container */
+.theme-menu {
+  position: fixed;
+  z-index: 10000;
+  width: 200px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface, #191d20);
+  border: 1px solid var(--border, #30363a);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.theme-menu[hidden] {
+  display: none !important;
+}
+
+.theme-menu-header {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--subtle, #748087);
+  padding: 6px 10px 8px;
+}
+
+.theme-menu-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text, #f4f5f5);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.theme-option:hover {
+  background: var(--raised, #22272b);
+}
+
+.theme-option.active,
+.theme-option[aria-checked="true"] {
+  background: var(--accent-tint, #35221d);
+  color: var(--accent, #ff8968);
+  font-weight: 600;
+}
+
+.theme-color-preview {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.theme-option-name {
+  flex: 1;
+}
+
+.theme-check {
+  font-size: 14px;
+  color: var(--accent, #ff8968);
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.theme-option:focus-visible {
+  outline: 2px solid var(--accent, #ff8968);
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .theme-menu {
+    right: 12px !important;
+    width: min(220px, calc(100vw - 24px));
+  }
+}
