@@ -128,6 +128,14 @@ try {
   .acct-list .rate{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .empty{color:var(--muted);font-size:13px}
 
+  .util{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);min-width:0;overflow-wrap:anywhere}
+  .util .util-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+  .util .util-lbl{font-size:13px;color:var(--muted)}
+  .util .util-big{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+  .util .util-sub{color:var(--subtle);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .util .util-msg{color:var(--muted);font-size:12px}
+  .util .util-msg.err{color:#ff9d9d}
+
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;
          justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
@@ -364,6 +372,10 @@ try {
     <div class="field"><label for="add-name">Name</label><input id="add-name" name="name" type="text" autocomplete="off"></div>
     <div class="field"><label for="add-type">Type</label><select id="add-type" name="type"></select></div>
     <div class="field"><label for="add-balance">Balance</label><input id="add-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="add-credit-limit-group" hidden>
+      <label for="add-credit-limit">Credit Limit</label>
+      <input id="add-credit-limit" name="creditLimit" type="text" inputmode="decimal" autocomplete="off">
+    </div>
     <div class="field" id="add-interest-rate-group" hidden>
       <label for="add-interest-rate">Interest Rate</label>
       <input id="add-interest-rate" name="interestRate" type="text" autocomplete="off">
@@ -584,11 +596,13 @@ try {
       var list = accounts.filter(function (a) { return a.cat === c.key; });
       out += '<section class="card category" data-cat="' + c.key + '"><div class="ch"><h2>' + c.label +
              '</h2><span class="total">' + fmt(t.by[c.key]) + '</span></div>';
+      if (c.key === 'creditCards') out += utilHtml();
       if (!list.length) out += '<p class="empty">No accounts yet.</p>';
       else {
         out += '<ul class="acct-list">';
         list.forEach(function (a) {
           var rateHtml = '';
+          if (c.key === 'creditCards') rateHtml = utilPctHtml(a.name);
           if (c.key === 'loans' && a.interestRate != null && a.interestRate !== '') {
             rateHtml = '<span class="rate interest-rate">' + fmtRate(a.interestRate) + '</span>';
           }
@@ -609,6 +623,68 @@ try {
     });
   }
 
+  // ---- credit utilization ----
+  var UTIL_ERROR = 'Couldn’t load your credit utilization. Try again.';
+  var util = {status: 'loading', data: null};
+
+  // "1500.00" -> "1,500.00"
+  function withCommas(text) {
+    var parts = String(text).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+  function esc(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function utilHtml() {
+    var html = '<div class="util" id="credit-utilization" aria-live="polite">';
+    if (util.status === 'loading') {
+      html += '<p class="util-msg">Loading credit utilization…</p>';
+    } else if (util.status === 'error') {
+      html += '<p class="util-msg err">' + UTIL_ERROR + '</p>';
+    } else if (util.status === 'empty') {
+      html += '<p class="util-msg">' + esc(util.data.message) + '</p>';
+    } else {
+      var d = util.data;
+      html += '<div class="util-row"><span class="util-lbl">Credit utilization</span>' +
+              '<span class="util-big">' + esc(d.utilization) + '%</span></div>' +
+              '<div class="util-sub">' + withCommas(esc(d.totalBalance)) + ' USD of ' +
+              withCommas(esc(d.totalLimit)) + ' USD used</div>';
+    }
+    return html + '</div>';
+  }
+
+  // small per-card percentage shown next to a card's balance
+  function utilPctHtml(name) {
+    if (util.status !== 'ok') return '';
+    var hit = util.data.cards.filter(function (card) { return card.name === name; })[0];
+    return hit ? '<span class="rate util-pct">' + esc(hit.utilization) + '%</span>' : '';
+  }
+
+  var utilRequestId = 0;
+  function loadUtilization() {
+    var requestId = ++utilRequestId;
+    fetch('api/credit_utilization.php', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error('bad status');
+        return r.json();
+      })
+      .then(function (j) {
+        if (requestId !== utilRequestId) return;
+        if (!j || (j.utilization !== null && !Array.isArray(j.cards))) throw new Error('bad data');
+        util = j.utilization === null
+          ? {status: 'empty', data: {message: j.message || 'Add a credit card with a credit limit to see your utilization.'}}
+          : {status: 'ok', data: j};
+        render();
+      })
+      .catch(function () {
+        if (requestId !== utilRequestId) return;
+        util = {status: 'error', data: null};
+        render();
+      });
+  }
+
   // ---- pop-ups ----
   function openModal(m, focusId) { m.hidden = false; $(focusId).focus(); }
   function closeModal(m) { m.hidden = true; }
@@ -624,6 +700,7 @@ try {
     var isLoan = $('add-type').value === 'loans';
     $('add-interest-rate-group').hidden = !isLoan;
     $('add-due-date-group').hidden = !isLoan;
+    $('add-credit-limit-group').hidden = $('add-type').value !== 'creditCards';
   }
   typeSel.addEventListener('change', syncAddLoanFields);
 
@@ -643,6 +720,14 @@ try {
       type: CAT_TO_TYPE[cat],
       balance: Number(plain(cents))
     };
+
+    if (cat === 'creditCards') {
+      var limitCents = parse($('add-credit-limit').value);
+      if (limitCents === null || limitCents <= 0n) {
+        return showErr('add-error', 'Please enter a credit limit greater than 0.');
+      }
+      payload.creditLimit = Number(plain(limitCents));
+    }
 
     if (cat === 'loans') {
       var rateRaw = $('add-interest-rate').value.trim();
@@ -778,7 +863,7 @@ try {
     if (!a) return closeModal($('delete-popup'));
     accounts = accounts.filter(function (x) { return x !== a; });
     render(); closeModal($('delete-popup'));
-    send('DELETE', accountUrl(a.id));
+    send('DELETE', accountUrl(a.id), undefined, function () { loadUtilization(); });
   });
 
   [$('add-popup'), $('edit-popup'), $('delete-popup')].forEach(function (m) {
@@ -805,6 +890,7 @@ try {
 
   function load() {
     setAccountsError(null);
+    loadUtilization();
     try {
       fetch(accountUrl(), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
         .then(function (r) {
