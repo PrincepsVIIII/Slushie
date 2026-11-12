@@ -1,3 +1,7 @@
+:root {
+  --accent: #ff8968;
+  --accent-tint: #35221d;
+}
 .spending-calendar-page {
   color-scheme: dark;
   --canvas: #101214;
@@ -8,8 +12,6 @@
   --text: #f4f5f5;
   --muted: #a1aaaf;
   --subtle: #748087;
-  --accent: #ff8968;
-  --accent-tint: #35221d;
   margin: 0;
   background: var(--canvas);
   color: var(--text);
