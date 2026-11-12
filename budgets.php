@@ -529,6 +529,9 @@ $monthLbl = strtoupper(date('F Y'));
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/theme.css">
+<script>
+(function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
+</script>
 </head>
 <body>
 <div class="shell">

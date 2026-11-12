@@ -9,24 +9,42 @@
  */
 
 :root,
-html[data-theme="slushie"] {
+html[data-theme="slushie"],
+body[data-theme="slushie"],
+.spending-calendar-page,
+.spending-calendar-page[data-theme="slushie"] {
   --accent: #ff8968;
   --accent-tint: #35221d;
 }
 
-html[data-theme="berry"] {
-  --accent: #b784f7;
-  --accent-tint: #2c1a3f;
+html[data-theme="berry"],
+body[data-theme="berry"],
+[data-theme="berry"] .spending-calendar-page,
+.spending-calendar-page[data-theme="berry"],
+body.spending-calendar-page[data-theme="berry"],
+html[data-theme="berry"] .spending-calendar-page {
+  --accent: #b784f7 !important;
+  --accent-tint: #2c1a3f !important;
 }
 
-html[data-theme="mint"] {
-  --accent: #34d399;
-  --accent-tint: #142e23;
+html[data-theme="mint"],
+body[data-theme="mint"],
+[data-theme="mint"] .spending-calendar-page,
+.spending-calendar-page[data-theme="mint"],
+body.spending-calendar-page[data-theme="mint"],
+html[data-theme="mint"] .spending-calendar-page {
+  --accent: #34d399 !important;
+  --accent-tint: #142e23 !important;
 }
 
-html[data-theme="ocean"] {
-  --accent: #38bdf8;
-  --accent-tint: #142838;
+html[data-theme="ocean"],
+body[data-theme="ocean"],
+[data-theme="ocean"] .spending-calendar-page,
+.spending-calendar-page[data-theme="ocean"],
+body.spending-calendar-page[data-theme="ocean"],
+html[data-theme="ocean"] .spending-calendar-page {
+  --accent: #38bdf8 !important;
+  --accent-tint: #142838 !important;
 }
 
 /* Ensure focus rings and buttons adapt cleanly across themes */

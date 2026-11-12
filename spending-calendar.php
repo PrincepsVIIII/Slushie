@@ -33,6 +33,10 @@ try {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spending Calendar · Slushie</title>
   <link rel="stylesheet" href="frontend/spending-calendar.css">
+  <link rel="stylesheet" href="frontend/theme.css">
+  <script>
+  (function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
+  </script>
 </head>
 <body class="spending-calendar-page" data-spending-calendar-page>
 <div class="shell">
@@ -82,7 +86,7 @@ try {
       <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
-      <span>Spending Calendar</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a>
+      <span>Spending Calendar</span><a href="frontend/not_found.php" id="theme-toggle" class="theme-toggle" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-expanded="false" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a>
     </div>
     <main class="wrap">
       <header class="page-head">
@@ -147,6 +151,7 @@ try {
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar.js"></script>
+<script type="module" src="frontend/theme.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

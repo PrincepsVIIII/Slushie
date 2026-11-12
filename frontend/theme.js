@@ -55,6 +55,16 @@ export function applyTheme(themeName) {
   document.documentElement.setAttribute('data-theme', theme);
   document.documentElement.style.setProperty('--accent', config.accent);
   document.documentElement.style.setProperty('--accent-tint', config.accentTint);
+
+  if (document.body) {
+    document.body.setAttribute('data-theme', theme);
+    document.body.style.setProperty('--accent', config.accent);
+    document.body.style.setProperty('--accent-tint', config.accentTint);
+  }
+
+  try {
+    localStorage.setItem('slushie_theme', theme);
+  } catch {}
 }
 
 export function updateActiveMarker(themeName) {
@@ -296,6 +306,14 @@ window.addEventListener('resize', () => {
     positionMenu();
   }
 });
+
+// Immediate synchronization with local cache to eliminate flash of unstyled theme
+try {
+  const cachedTheme = localStorage.getItem('slushie_theme');
+  if (cachedTheme && THEMES[cachedTheme]) {
+    applyTheme(cachedTheme);
+  }
+} catch {}
 
 // Initialization
 ensureThemeStyles();
