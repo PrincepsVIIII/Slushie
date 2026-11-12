@@ -1,0 +1,47 @@
+/*
+ * Slushie - Export Data screen (card #305, user story #44).
+ * Page-specific styles for export.php. The shared tokens, sidebar, top bar,
+ * .card and .btn styles live in export.php, copied from goals.php and overview.php.
+ */
+
+/* Three cards side by side on desktop, one column on narrow screens. */
+.export-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));
+              gap:15px;margin-bottom:15px}
+.export-cards[hidden],.export-archive[hidden]{display:none}
+
+.export-card{display:flex;flex-direction:column;min-width:0}
+.export-card .ch{margin-bottom:10px}
+.export-summary{color:var(--muted);margin-bottom:14px;overflow-wrap:anywhere}
+
+.export-list{list-style:none;margin-bottom:16px;border-top:1px solid var(--border)}
+.export-list[hidden]{display:none}
+.export-list li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+                padding:9px 0;border-bottom:1px solid var(--border)}
+.export-list .name{min-width:0;overflow-wrap:anywhere}
+.export-list .val{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+
+/* Download links: styled as .btn, at least 44px tall, never wider than their card. */
+.export-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+            max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.export-card .export-btn{margin-top:auto;align-self:flex-start}
+.export-btn:hover,.export-error .btn:hover{filter:brightness(1.12)}
+.export-btn:focus-visible,.export-error .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+.export-archive{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.export-archive h2{font-size:15px;font-weight:600;margin-bottom:6px}
+.export-archive p{color:var(--muted)}
+.export-archive>div{flex:1 1 260px;min-width:0}
+
+/* Error banner shown when the summary cannot load. */
+.export-error{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+              background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
+              padding:14px 17px;border-radius:11px;margin-bottom:18px}
+.export-error[hidden]{display:none}
+.export-error p{flex:1 1 200px;min-width:0}
+.export-error .btn{min-height:44px}
+
+@media (max-width:600px){
+  .wrap{padding:20px 16px}
+  .topbar{padding:0 16px}
+  .export-card .export-btn,.export-archive .export-btn{align-self:stretch;width:100%}
+}
