@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS accounts (
     balance       DECIMAL(14, 2) NOT NULL DEFAULT 0,
     interest_rate DECIMAL(6, 2)  NULL,
     due_date      DATE           NULL,
+    credit_limit  DECIMAL(14, 2) NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_accounts_user (user_id),
     CONSTRAINT fk_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
