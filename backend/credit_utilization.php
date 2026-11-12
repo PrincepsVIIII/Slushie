@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth/session.php';
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/accounts.php';
 
 function credit_utilization_json(mixed $data, int $status = 200): never
 {
@@ -102,7 +103,10 @@ function credit_utilization_handle_request(string $method): void
     }
 
     try {
-        $cards = credit_utilization_cards(db(), $userId);
+        $connection = db();
+        // The accounts table and its credit_limit column may not exist yet on a fresh or older database.
+        accounts_ensure_table($connection);
+        $cards = credit_utilization_cards($connection, $userId);
         credit_utilization_json(credit_utilization_summary($cards));
     } catch (Throwable $error) {
         error_log('Slushie credit utilization error: ' . $error->getMessage());
