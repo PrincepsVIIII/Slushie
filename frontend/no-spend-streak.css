@@ -1,0 +1,64 @@
+/*
+ * No-Spend Streak card on Overview (user story #77, frontend).
+ * Uses only the Overview page's theme variables (--text, --muted, --accent,
+ * --warn, --surface, --raised, --border), so it follows the color themes and
+ * light/dark mode. Every rule is scoped to .streak so nothing else changes.
+ */
+
+.streak { cursor: pointer; transition: border-color .15s; }
+.streak:hover { border-color: var(--accent); }
+.streak:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.streak .streak-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.streak-body { display: flex; align-items: center; gap: 18px; margin: 10px 0 14px; }
+.streak-main { min-width: 0; }
+
+/* The slushie cup. --level (0 to 1) sets how full it is: 1 = a full week. */
+.streak-cup { width: 56px; height: 78px; flex: none; overflow: visible; }
+.streak-cup .cup { fill: none; stroke: var(--text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.streak-cup .lid { fill: var(--surface); stroke: var(--text); stroke-width: 4; }
+.streak-cup .straw { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+.streak-cup .slush { fill: var(--accent); }
+.streak-cup .fleck { fill: #fff; fill-opacity: .55; }
+.streak-cup .slush-level {
+  transform: translateY(calc((1 - var(--level, 0)) * 54px));
+  transition: transform .8s cubic-bezier(.3, 1.4, .5, 1);
+}
+.streak-cup .slush-dome { opacity: 0; transition: opacity .3s; }
+.streak.is-full .slush-dome { opacity: 1; }
+.streak.is-melted .slush { fill: var(--warn); }
+
+.streak-count { margin: 0; display: flex; align-items: baseline; gap: 8px; line-height: 1; }
+.streak-num { display: inline-block; font-size: 54px; font-weight: 800; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+.streak-unit { font-size: 20px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.streak-sass { margin: 6px 0 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+
+/* Last 7 days: filled = no nonessential spending, dashed = a nonessential buy. */
+.streak-foot { padding-top: 12px; border-top: 1px solid var(--border); }
+.streak-week { display: flex; gap: 6px; }
+.streak-day { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.streak-day i { width: 22px; height: 22px; border-radius: 6px; background: var(--raised); border: 1.5px solid var(--border); box-sizing: border-box; }
+.streak-day.ok i { background: var(--accent); border-color: var(--accent); }
+.streak-day.miss i { background: transparent; border: 1.5px dashed var(--warn); }
+.streak-day.today i { outline: 2px solid var(--text); outline-offset: 2px; }
+.streak-day b { font-size: 11px; font-weight: 600; color: var(--muted); }
+.streak-day.today b { color: var(--text); }
+
+/* Tap animation (Tests 6 and 7 on #77). */
+.streak.tapped .streak-cup { animation: streak-wiggle .6s ease-in-out; transform-origin: 50% 90%; }
+.streak.tapped .streak-num { animation: streak-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.streak.tapped .streak-day.ok i { animation: streak-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes streak-wiggle { 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+@keyframes streak-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .streak *, .streak { animation: none !important; transition: none !important; }
+}
