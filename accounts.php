@@ -398,6 +398,10 @@ try {
     <h2 id="edit-title">Edit account</h2>
     <div class="field"><label for="edit-account">Account</label><select id="edit-account" name="account"></select></div>
     <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="edit-credit-limit-group" hidden>
+      <label for="edit-credit-limit">Credit Limit</label>
+      <input id="edit-credit-limit" name="creditLimit" type="text" inputmode="decimal" autocomplete="off">
+    </div>
     <div class="field" id="edit-interest-rate-group" hidden>
       <label for="edit-interest-rate">Interest Rate</label>
       <input id="edit-interest-rate" name="interestRate" type="text" autocomplete="off">
@@ -754,6 +758,7 @@ try {
       cat: cat,
       type: CAT_TO_TYPE[cat],
       cents: cents,
+      limitCents: payload.creditLimit !== undefined ? limitCents : null,
       interestRate: payload.interestRate !== undefined ? payload.interestRate : null,
       dueDate: payload.dueDate || null
     };
@@ -768,6 +773,9 @@ try {
   function syncEditFields() {
     var a = selectedAccount();
     $('edit-balance').value = a ? plain(a.cents) : '';
+    var isCard = a && (a.cat === 'creditCards' || a.type === 'creditCard');
+    $('edit-credit-limit-group').hidden = !isCard;
+    $('edit-credit-limit').value = isCard && a.limitCents != null ? plain(a.limitCents) : '';
     var isLoan = a && (a.cat === 'loans' || a.type === 'loan');
     $('edit-interest-rate-group').hidden = !isLoan;
     $('edit-due-date-group').hidden = !isLoan;
@@ -806,8 +814,24 @@ try {
     if (cents === null) return showErr('edit-error', 'Enter a valid balance, like 500 or 500.00.');
 
     var isLoan = a.cat === 'loans' || a.type === 'loan';
+    var isCard = a.cat === 'creditCards' || a.type === 'creditCard';
     var patchData = {};
     var balanceChanged = (cents !== a.cents);
+
+    // A card that already has a limit keeps one (it must stay above 0); an older card with no limit may leave it blank.
+    var limitCents = null;
+    if (isCard) {
+      var limitRaw = $('edit-credit-limit').value.trim();
+      if (limitRaw !== '' || a.limitCents != null) {
+        limitCents = parse(limitRaw);
+        if (limitCents === null || limitCents <= 0n) {
+          return showErr('edit-error', 'Please enter a credit limit greater than 0.');
+        }
+        if (a.limitCents == null || limitCents !== a.limitCents) {
+          patchData.creditLimit = Number(plain(limitCents));
+        }
+      }
+    }
 
     if (isLoan) {
       var rateRaw = $('edit-interest-rate').value.trim();
@@ -838,6 +862,7 @@ try {
     }
 
     a.cents = cents;
+    if (patchData.creditLimit !== undefined) a.limitCents = limitCents;
     if (patchData.interestRate !== undefined) a.interestRate = patchData.interestRate;
     if (patchData.dueDate !== undefined) a.dueDate = patchData.dueDate;
 
@@ -915,6 +940,7 @@ try {
                 type: a.type,
                 cat: cat,
                 cents: c,
+                limitCents: a.creditLimit != null ? parse(String(a.creditLimit)) : null,
                 interestRate: a.interestRate !== undefined ? a.interestRate : null,
                 dueDate: a.dueDate || null
               });
