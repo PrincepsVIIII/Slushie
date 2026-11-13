@@ -1,50 +1,49 @@
-/**
- * Slushie Color Themes (frontend/theme.css)
- * 
- * Provides color variables and styling for Slushie theme presets:
- * - Slushie (Default Orange): #ff8968 / #35221d
- * - Berry (Purple):           #b784f7 / #2c1a3f
- * - Mint (Green):             #34d399 / #142e23
- * - Ocean (Blue):             #38bdf8 / #142838
+@import url("./mode.css");
+
+/* Accent palettes compose with the shared light/dark tokens on the root.
+ * Keep bright accents in dark mode; light mode uses darker accents so text,
+ * selected navigation, and filled buttons remain readable.
  */
 
 :root,
-html[data-theme="slushie"],
-body[data-theme="slushie"],
-.spending-calendar-page,
-.spending-calendar-page[data-theme="slushie"] {
+:root[data-theme="slushie"] {
   --accent: #ff8968;
   --accent-tint: #35221d;
 }
 
-html[data-theme="berry"],
-body[data-theme="berry"],
-[data-theme="berry"] .spending-calendar-page,
-.spending-calendar-page[data-theme="berry"],
-body.spending-calendar-page[data-theme="berry"],
-html[data-theme="berry"] .spending-calendar-page {
-  --accent: #b784f7 !important;
-  --accent-tint: #2c1a3f !important;
+:root[data-theme="berry"] {
+  --accent: #b784f7;
+  --accent-tint: #2c1a3f;
 }
 
-html[data-theme="mint"],
-body[data-theme="mint"],
-[data-theme="mint"] .spending-calendar-page,
-.spending-calendar-page[data-theme="mint"],
-body.spending-calendar-page[data-theme="mint"],
-html[data-theme="mint"] .spending-calendar-page {
-  --accent: #34d399 !important;
-  --accent-tint: #142e23 !important;
+:root[data-theme="mint"] {
+  --accent: #34d399;
+  --accent-tint: #142e23;
 }
 
-html[data-theme="ocean"],
-body[data-theme="ocean"],
-[data-theme="ocean"] .spending-calendar-page,
-.spending-calendar-page[data-theme="ocean"],
-body.spending-calendar-page[data-theme="ocean"],
-html[data-theme="ocean"] .spending-calendar-page {
-  --accent: #38bdf8 !important;
-  --accent-tint: #142838 !important;
+:root[data-theme="ocean"] {
+  --accent: #38bdf8;
+  --accent-tint: #142838;
+}
+
+:root[data-mode="light"] {
+  --accent: #a83c20;
+  --accent-tint: #fff0e9;
+}
+
+:root[data-mode="light"][data-theme="berry"] {
+  --accent: #7140ad;
+  --accent-tint: #f3ebff;
+}
+
+:root[data-mode="light"][data-theme="mint"] {
+  --accent: #146b48;
+  --accent-tint: #e4f5ec;
+}
+
+:root[data-mode="light"][data-theme="ocean"] {
+  --accent: #075e87;
+  --accent-tint: #e6f4fd;
 }
 
 /* Ensure focus rings and buttons adapt cleanly across themes */
@@ -61,6 +60,8 @@ html[data-theme="ocean"] .spending-calendar-page {
   z-index: 10000;
   width: 200px;
   max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface, #191d20);
   border: 1px solid var(--border, #30363a);
   border-radius: 12px;
@@ -125,8 +126,14 @@ html[data-theme="ocean"] .spending-calendar-page {
   height: 16px;
   border-radius: 50%;
   flex-shrink: 0;
+  background: var(--theme-swatch);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
+
+.theme-option[data-theme="slushie"] { --theme-swatch: #ff8968; }
+.theme-option[data-theme="berry"] { --theme-swatch: #b784f7; }
+.theme-option[data-theme="mint"] { --theme-swatch: #34d399; }
+.theme-option[data-theme="ocean"] { --theme-swatch: #38bdf8; }
 
 .theme-option-name {
   flex: 1;
@@ -140,7 +147,7 @@ html[data-theme="ocean"] .spending-calendar-page {
 }
 
 .theme-option:focus-visible {
-  outline: 2px solid var(--accent, #ff8968);
+  outline: 2px solid var(--focus-ring, #ff8968);
   outline-offset: 1px;
 }
 

@@ -2,29 +2,21 @@
  * Slushie Color Themes Frontend Controller (frontend/theme.js)
  *
  * Implements client-side theme switching, accessible popover menu,
- * dynamic CSS variable application, and synchronization with /api/theme.php.
+ * CSS attribute application, and synchronization with /api/theme.php.
  */
 
 const THEMES = {
   slushie: {
     name: 'Slushie',
-    accent: '#ff8968',
-    accentTint: '#35221d',
   },
   berry: {
     name: 'Berry',
-    accent: '#b784f7',
-    accentTint: '#2c1a3f',
   },
   mint: {
     name: 'Mint',
-    accent: '#34d399',
-    accentTint: '#142e23',
   },
   ocean: {
     name: 'Ocean',
-    accent: '#38bdf8',
-    accentTint: '#142838',
   },
 };
 
@@ -32,9 +24,16 @@ const DEFAULT_THEME = 'slushie';
 let activeTheme = DEFAULT_THEME;
 let menuElement = null;
 let toggleButton = null;
+const TOGGLE_SELECTOR = '[data-accent-toggle]';
+let generation = 0;
+const pendingRequests = new Set();
+
+function findToggle() {
+  return document.querySelector(TOGGLE_SELECTOR);
+}
 
 export function getThemeApiUrl() {
-  return window.location.pathname.includes('/frontend/') ? '../api/theme.php' : 'api/theme.php';
+  return new URL('../api/theme.php', import.meta.url).href;
 }
 
 export function ensureThemeStyles() {
@@ -50,17 +49,9 @@ export function applyTheme(themeName) {
   const normalized = (themeName || '').toLowerCase().trim();
   const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
   activeTheme = theme;
-  const config = THEMES[theme];
-
+  // The stylesheet combines this accent with data-mode. Inline color values
+  // would override the light-mode palette and body-level values would shadow it.
   document.documentElement.setAttribute('data-theme', theme);
-  document.documentElement.style.setProperty('--accent', config.accent);
-  document.documentElement.style.setProperty('--accent-tint', config.accentTint);
-
-  if (document.body) {
-    document.body.setAttribute('data-theme', theme);
-    document.body.style.setProperty('--accent', config.accent);
-    document.body.style.setProperty('--accent-tint', config.accentTint);
-  }
 
   try {
     localStorage.setItem('slushie_theme', theme);
@@ -90,6 +81,9 @@ export function updateActiveMarker(themeName) {
 export async function selectTheme(themeName) {
   const normalized = (themeName || '').toLowerCase().trim();
   const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
+  const operation = ++generation;
+  const controller = new AbortController();
+  pendingRequests.add(controller);
 
   // Immediate UI update without waiting for network
   applyTheme(theme);
@@ -97,7 +91,7 @@ export async function selectTheme(themeName) {
 
   // Close menu after a brief delay for clean tactile feedback
   setTimeout(() => {
-    closeMenu();
+    if (operation === generation) closeMenu();
   }, 100);
 
   // Send POST request to backend theme endpoint
@@ -106,6 +100,7 @@ export async function selectTheme(themeName) {
     const response = await fetch(apiUrl, {
       method: 'POST',
       credentials: 'same-origin',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
         'Accept': 'application/json',
@@ -115,6 +110,7 @@ export async function selectTheme(themeName) {
 
     if (response.ok) {
       const data = await response.json();
+      if (operation !== generation) return;
       if (data && typeof data.theme === 'string') {
         const confirmed = THEMES[data.theme.toLowerCase().trim()] ? data.theme.toLowerCase().trim() : DEFAULT_THEME;
         applyTheme(confirmed);
@@ -122,16 +118,22 @@ export async function selectTheme(themeName) {
       }
     }
   } catch (err) {
-    console.error('Failed to persist theme:', err);
+    if (operation === generation) console.error('Failed to persist theme:', err);
+  } finally {
+    pendingRequests.delete(controller);
   }
 }
 
 export async function loadSavedTheme() {
+  const operation = ++generation;
+  const controller = new AbortController();
+  pendingRequests.add(controller);
   const apiUrl = getThemeApiUrl();
   try {
     const response = await fetch(apiUrl, {
       method: 'GET',
       credentials: 'same-origin',
+      signal: controller.signal,
       cache: 'no-store',
       headers: {
         'Accept': 'application/json',
@@ -140,17 +142,24 @@ export async function loadSavedTheme() {
 
     if (response.ok) {
       const data = await response.json();
+      if (operation !== generation) return;
       const raw = data && typeof data.theme === 'string' ? data.theme.toLowerCase().trim() : '';
       const theme = THEMES[raw] ? raw : DEFAULT_THEME;
       applyTheme(theme);
       updateActiveMarker(theme);
     } else {
+      if (operation === generation) {
+        applyTheme(DEFAULT_THEME);
+        updateActiveMarker(DEFAULT_THEME);
+      }
+    }
+  } catch {
+    if (operation === generation) {
       applyTheme(DEFAULT_THEME);
       updateActiveMarker(DEFAULT_THEME);
     }
-  } catch {
-    applyTheme(DEFAULT_THEME);
-    updateActiveMarker(DEFAULT_THEME);
+  } finally {
+    pendingRequests.delete(controller);
   }
 }
 
@@ -163,6 +172,14 @@ export function createMenu() {
   menuElement.setAttribute('role', 'menu');
   menuElement.setAttribute('aria-label', 'Theme selection');
   menuElement.hidden = true;
+
+  // Keep one mode control in the document so its loading/saving state survives
+  // closing and reopening the menu.
+  const modeControl = document.getElementById('mode-menu-control');
+  if (modeControl) {
+    menuElement.appendChild(modeControl);
+    modeControl.hidden = false;
+  }
 
   const header = document.createElement('div');
   header.className = 'theme-menu-header';
@@ -185,7 +202,6 @@ export function createMenu() {
 
     const preview = document.createElement('span');
     preview.className = 'theme-color-preview';
-    preview.style.backgroundColor = t.accent;
 
     const name = document.createElement('span');
     name.className = 'theme-option-name';
@@ -219,7 +235,7 @@ export function createMenu() {
 export function positionMenu() {
   if (!menuElement) return;
   if (!toggleButton) {
-    toggleButton = document.querySelector('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"], #theme-toggle, .theme-toggle');
+    toggleButton = findToggle();
   }
   if (!toggleButton) return;
 
@@ -229,6 +245,7 @@ export function positionMenu() {
 
   menuElement.style.position = 'fixed';
   menuElement.style.top = `${top}px`;
+  menuElement.style.maxHeight = `${Math.max(0, window.innerHeight - top - 12)}px`;
   menuElement.style.right = `${right}px`;
   menuElement.style.left = 'auto';
 }
@@ -240,6 +257,9 @@ export function openMenu() {
   menuElement.hidden = false;
   if (toggleButton) {
     toggleButton.setAttribute('aria-expanded', 'true');
+  }
+  if (menuElement.querySelector('[data-mode-toggle]')) {
+    menuElement.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
   }
 }
 
@@ -261,7 +281,7 @@ export function toggleMenu() {
 
 function initTheme() {
   ensureThemeStyles();
-  toggleButton = document.querySelector('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"], #theme-toggle, .theme-toggle');
+  toggleButton = findToggle();
   if (toggleButton) {
     toggleButton.setAttribute('id', 'theme-toggle');
     toggleButton.setAttribute('aria-label', 'Theme');
@@ -275,7 +295,7 @@ function initTheme() {
 
 // Global click & key listeners
 document.addEventListener('click', (e) => {
-  const toggle = e.target.closest('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"], #theme-toggle, .theme-toggle');
+  const toggle = e.target.closest(TOGGLE_SELECTOR);
   if (toggle) {
     e.preventDefault();
     toggleButton = toggle;
@@ -307,13 +327,15 @@ window.addEventListener('resize', () => {
   }
 });
 
-// Immediate synchronization with local cache to eliminate flash of unstyled theme
-try {
-  const cachedTheme = localStorage.getItem('slushie_theme');
-  if (cachedTheme && THEMES[cachedTheme]) {
-    applyTheme(cachedTheme);
-  }
-} catch {}
+window.addEventListener('pagehide', () => {
+  generation++;
+  pendingRequests.forEach(controller => controller.abort());
+  pendingRequests.clear();
+  closeMenu();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) loadSavedTheme();
+});
 
 // Initialization
 ensureThemeStyles();

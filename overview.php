@@ -20,6 +20,7 @@ require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
 require_once __DIR__ . '/partials/statement_download.php';
+require_once __DIR__ . '/partials/appearance.php';
 
 $categories = [];
 $recent     = [];
@@ -187,7 +188,7 @@ $monthLbl = strtoupper(date('F Y'));
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
@@ -257,7 +258,7 @@ $monthLbl = strtoupper(date('F Y'));
   .bill-reminders-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .bill-reminders-header h2{font-size:16px;font-weight:600;margin:0;color:var(--text)}
   .bill-reminders-list{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:100%}
-  .bill-reminder-alert{display:flex;align-items:center;padding:12px 16px;border-radius:8px;background:rgba(255,137,104,0.12);border:1px solid rgba(255,137,104,0.35);color:var(--text);font-size:14px;line-height:1.5;box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+  .bill-reminder-alert{display:flex;align-items:center;padding:12px 16px;border-radius:8px;background:var(--accent-tint);border:1px solid var(--accent);color:var(--text);font-size:14px;line-height:1.5;box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
   .bill-reminders-empty{color:var(--muted);font-size:14px;margin:0;padding:4px 0}
   @media(max-width:760px){
     .bill-reminders{padding:14px 16px;margin-bottom:20px}
@@ -280,10 +281,7 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 <link rel="stylesheet" href="frontend/payday.css">
 <link rel="stylesheet" href="frontend/roast.css">
-<link rel="stylesheet" href="frontend/theme.css">
-<script>
-(function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
-</script>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -330,7 +328,8 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><a href="frontend/not_found.php" id="theme-toggle" class="theme-toggle" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-expanded="false" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Overview</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
 
@@ -605,7 +604,6 @@ $monthLbl = strtoupper(date('F Y'));
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/payday.js"></script>
 <script type="module" src="frontend/roast.js"></script>
-<script type="module" src="frontend/theme.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
