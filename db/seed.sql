@@ -448,3 +448,47 @@ DELETE FROM users WHERE username = 'landing284';
 
 INSERT INTO users (username, password, currency) VALUES
   ('landing284', '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD');
+
+-- ===========================================================================
+-- User story #77 (no-spend streak) backend task test accounts.
+-- Password for all: TeamSlushie!
+-- Dates are relative to CURDATE(), so the streaks hold on any day the seed runs.
+-- Safe to re-run: the accounts are deleted (their transactions and
+-- preferences go with them through ON DELETE CASCADE) and recreated.
+--   streak77     Eating out 3 days ago, Groceries today           -> 3 days
+--   melt77       Eating out 3 days ago, Shopping today            -> 0 days, broken today
+--   fresh77      no transactions                                  -> 0 days, none yet
+--   essential77  only Groceries, Housing and bills and Income     -> 0 days, none yet
+--   edge77       future Shopping, a refund, a card payment, and
+--                Eating out 5 days ago                            -> 5 days
+--   custom77     Eating out saved as essential; Eating out
+--                yesterday, Shopping 6 days ago                   -> 6 days
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('streak77', 'melt77', 'fresh77', 'essential77', 'edge77', 'custom77');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('streak77',    '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('melt77',      '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('fresh77',     '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('essential77', '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('edge77',      '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('custom77',    '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'streak77'),    CURDATE() - INTERVAL 3 DAY, 'Chipotle',          NULL,             'Eating out',         12.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'streak77'),    CURDATE(),                  'Wegmans',           NULL,             'Groceries',          40.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'melt77'),      CURDATE() - INTERVAL 3 DAY, 'Chipotle',          NULL,             'Eating out',         12.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'melt77'),      CURDATE(),                  'Target',            NULL,             'Shopping',           20.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'essential77'), CURDATE() - INTERVAL 1 DAY, 'Wegmans',           NULL,             'Groceries',          30.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'essential77'), CURDATE() - INTERVAL 2 DAY, 'Rent',              NULL,             'Housing and bills', 900.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'essential77'), CURDATE() - INTERVAL 1 DAY, 'Paycheck',          NULL,             'Income',           1000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() + INTERVAL 2 DAY, 'Target',            NULL,             'Shopping',           50.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() - INTERVAL 1 DAY, 'Amazon refund',     NULL,             'Shopping',          -20.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() - INTERVAL 1 DAY, 'Credit card payment', 'Payment/Credit', 'Shopping',         300.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() - INTERVAL 5 DAY, 'Chipotle',          NULL,             'Eating out',          9.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'custom77'),    CURDATE() - INTERVAL 1 DAY, 'Chipotle',          NULL,             'Eating out',          9.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'custom77'),    CURDATE() - INTERVAL 6 DAY, 'Target',            NULL,             'Shopping',            9.00, 'manual', 'USD');
+
+INSERT INTO spending_perspective_preferences (user_id, essential_categories) VALUES
+  ((SELECT id FROM users WHERE username = 'custom77'), '["Eating out"]');
