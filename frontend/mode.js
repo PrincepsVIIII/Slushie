@@ -1,0 +1,129 @@
+// Light/dark preferences are independent of the accent saved by theme.js.
+const MODE_URL = new URL('../api/mode.php', import.meta.url);
+const CSRF_URL = new URL('../api/csrf.php', import.meta.url);
+const LOAD_ERROR = 'Couldn’t load your theme. Please try again.';
+const SAVE_ERROR = 'Couldn’t save your theme. Please try again.';
+
+const toggle = document.querySelector('[data-mode-toggle]');
+const feedback = document.getElementById('mode-feedback');
+const errorText = document.getElementById('mode-error');
+const retry = document.getElementById('mode-retry');
+
+let activeMode = 'dark';
+let confirmedMode = null;
+let loading = false;
+let saving = false;
+
+async function requestJson(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(url, {
+      ...options, credentials: 'same-origin', cache: 'no-store',
+      headers: {Accept: 'application/json', ...options.headers},
+      signal: controller.signal,
+    });
+    if (response.status !== 200) throw new Error('Mode request failed.');
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readMode(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)
+      || (data.mode !== 'light' && data.mode !== 'dark')) {
+    throw new Error('Invalid mode response.');
+  }
+  return data.mode;
+}
+
+function updateControl() {
+  const target = activeMode === 'dark' ? 'light' : 'dark';
+  const label = `Switch to ${target} mode`;
+  toggle.disabled = loading || saving || confirmedMode === null;
+  toggle.setAttribute('aria-busy', String(loading || saving));
+  toggle.setAttribute('aria-label', label);
+  toggle.title = label;
+  toggle.dataset.mode = activeMode;
+}
+
+function applyMode(mode) {
+  activeMode = mode;
+  document.documentElement.setAttribute('data-mode', mode);
+  updateControl();
+}
+
+function showError(message = '', canRetry = false) {
+  feedback.hidden = !message;
+  errorText.textContent = message;
+  retry.hidden = !canRetry;
+  if (message) toggle.setAttribute('aria-describedby', 'mode-error');
+  else toggle.removeAttribute('aria-describedby');
+}
+
+// Disabling the initiating button can drop focus onto body. Restore it only
+// when the user hasn't moved focus to another control while waiting.
+function restoreFocus(control, shouldRestore) {
+  if (shouldRestore && (document.activeElement === document.body || document.activeElement === control)) {
+    const visibleControl = control.closest('[hidden]') ? document.getElementById('theme-toggle') : control;
+    visibleControl?.focus({preventScroll: true});
+  }
+}
+
+async function loadSavedMode(fromRetry = false) {
+  if (loading || saving) return;
+  const hadFocus = fromRetry && document.activeElement === retry;
+  loading = true;
+  confirmedMode = null;
+  applyMode('dark');
+  showError();
+  try {
+    confirmedMode = readMode(await requestJson(MODE_URL));
+    applyMode(confirmedMode);
+  } catch {
+    showError(LOAD_ERROR, true);
+  } finally {
+    loading = false;
+    updateControl();
+    // Retry disappears after success; return to the toggle or its menu trigger.
+    restoreFocus(confirmedMode === null ? retry : toggle, hadFocus);
+  }
+}
+
+async function saveMode() {
+  if (loading || saving || confirmedMode === null) return;
+  const previous = confirmedMode;
+  const requested = activeMode === 'dark' ? 'light' : 'dark';
+  const hadFocus = document.activeElement === toggle;
+  saving = true;
+  showError();
+  applyMode(requested);
+  try {
+    // Fetch a fresh token for every save and retry, never from browser storage.
+    const token = await requestJson(CSRF_URL);
+    if (!token || typeof token.csrfToken !== 'string' || token.csrfToken.trim() === '') {
+      throw new Error('Invalid CSRF token.');
+    }
+    const mode = readMode(await requestJson(MODE_URL, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': token.csrfToken},
+      body: JSON.stringify({mode: requested}),
+    }));
+    confirmedMode = mode;
+    applyMode(mode);
+  } catch {
+    applyMode(previous);
+    showError(SAVE_ERROR);
+  } finally {
+    saving = false;
+    updateControl();
+    restoreFocus(toggle, hadFocus);
+  }
+}
+
+if (toggle && feedback && errorText && retry) {
+  toggle.addEventListener('click', saveMode);
+  retry.addEventListener('click', () => loadSavedMode(true));
+  loadSavedMode();
+}

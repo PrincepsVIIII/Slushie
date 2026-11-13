@@ -26,6 +26,13 @@ const DEFAULT_THEME = 'slushie';
 let activeTheme = DEFAULT_THEME;
 let menuElement = null;
 let toggleButton = null;
+const TOGGLE_SELECTOR = '[data-accent-toggle], #theme-toggle, .theme-toggle';
+
+function findToggle() {
+  // Other pages retain their existing placeholder until the app-wide rollout.
+  return document.querySelector(TOGGLE_SELECTOR)
+    || document.querySelector('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"]');
+}
 
 export function getThemeApiUrl() {
   return window.location.pathname.includes('/frontend/') ? '../api/theme.php' : 'api/theme.php';
@@ -150,6 +157,14 @@ export function createMenu() {
   menuElement.setAttribute('aria-label', 'Theme selection');
   menuElement.hidden = true;
 
+  // Keep one mode control in the document so its loading/saving state survives
+  // closing and reopening the menu. Legacy pages have only the accent options.
+  const modeControl = document.getElementById('mode-menu-control');
+  if (modeControl) {
+    menuElement.appendChild(modeControl);
+    modeControl.hidden = false;
+  }
+
   const header = document.createElement('div');
   header.className = 'theme-menu-header';
   header.textContent = 'Theme';
@@ -204,7 +219,7 @@ export function createMenu() {
 export function positionMenu() {
   if (!menuElement) return;
   if (!toggleButton) {
-    toggleButton = document.querySelector('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"], #theme-toggle, .theme-toggle');
+    toggleButton = findToggle();
   }
   if (!toggleButton) return;
 
@@ -226,6 +241,9 @@ export function openMenu() {
   if (toggleButton) {
     toggleButton.setAttribute('aria-expanded', 'true');
   }
+  if (menuElement.querySelector('[data-mode-toggle]')) {
+    menuElement.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
+  }
 }
 
 export function closeMenu() {
@@ -246,7 +264,7 @@ export function toggleMenu() {
 
 function initTheme() {
   ensureThemeStyles();
-  toggleButton = document.querySelector('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"], #theme-toggle, .theme-toggle');
+  toggleButton = findToggle();
   if (toggleButton) {
     toggleButton.setAttribute('id', 'theme-toggle');
     toggleButton.setAttribute('aria-label', 'Theme');
@@ -260,7 +278,7 @@ function initTheme() {
 
 // Global click & key listeners
 document.addEventListener('click', (e) => {
-  const toggle = e.target.closest('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"], #theme-toggle, .theme-toggle');
+  const toggle = e.target.closest(TOGGLE_SELECTOR);
   if (toggle) {
     e.preventDefault();
     toggleButton = toggle;
