@@ -245,6 +245,7 @@ export function positionMenu() {
 
   menuElement.style.position = 'fixed';
   menuElement.style.top = `${top}px`;
+  menuElement.style.maxHeight = `${Math.max(0, window.innerHeight - top - 12)}px`;
   menuElement.style.right = `${right}px`;
   menuElement.style.left = 'auto';
 }

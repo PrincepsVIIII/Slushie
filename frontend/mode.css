@@ -18,6 +18,12 @@
   --warn-tint: #352b1d;
   --danger: #ff9d9d;
   --danger-tint: #2a1717;
+  --danger-border: #7a3a3a;
+  --danger-hover: #3a1f1f;
+  --danger-solid: #b93636;
+  --on-danger: #ffffff;
+  --overlay: rgb(0 0 0 / 60%);
+  --dialog-overlay: rgb(0 0 0 / 55%);
   --on-accent: #1a0f0a;
   --focus-ring: var(--accent);
 }
@@ -39,9 +45,26 @@
   --warn-tint: #fff3db;
   --danger: #a82832;
   --danger-tint: #fff0f0;
+  --danger-border: #b9575f;
+  --danger-hover: #fce0e2;
+  --danger-solid: var(--danger);
+  --overlay: rgb(20 30 40 / 35%);
+  --dialog-overlay: var(--overlay);
   --on-accent: #ffffff;
   --panel: var(--surface);
   --good: var(--success);
+}
+
+/* Cover shared controls, including links and native dialog close buttons. */
+:where(button, input, select, textarea, a[href], [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 /* Preserve the header's theme icon; mode selection lives inside its menu. */

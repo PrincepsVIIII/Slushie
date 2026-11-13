@@ -6,10 +6,12 @@ on `#335-Light_dark_mode_backend`: `/api/mode.php`, the `mode` JSON field, and
 The mode endpoint and its backend-owned migration must already be available in
 the target environment. This document does not apply migrations or seed data.
 
-Pieces 2 and 3 cover the mode controls, errors, and account-aware navigation
+Pieces 2–4 cover the mode controls, errors, and account-aware navigation
 across the signed-in application, including Bills, Categorization, Export, and
-the standalone Add Transaction form. Page-specific visual and dialog checks
-belong to the remaining pieces. Financial Planning currently redirects to its
+the standalone Add Transaction form, plus shared controls, the Settings currency
+picker, the Wish List dialog, and responsive layouts. Page-specific charts,
+calendar indicators, and financial-health visuals belong to piece 5.
+Financial Planning currently redirects to its
 illustrated placeholder; leave that page unchanged and verify that returning
 retains the saved mode.
 
@@ -141,11 +143,14 @@ X-CSRF-Token: <token from the current session>
 2. Visit Overview, Accounts, Transactions, Budgets, Spending Calendar, Spending Analytics, Financial Health, Goals, Wish List, Subscriptions, Settings, Help & support, and Profile.
 3. On each page, verify headings, secondary text, icons, borders, links, and any displayed amounts are readable against their backgrounds.
 4. Verify cards, tables, fields, dropdowns, and navigation surfaces use the light theme. Verify the selected navigation link remains distinguishable.
-5. Open Settings and expand the Currency dropdown. Verify the search field, options, selected option, and keyboard focus highlight are readable. Close it without changing the currency.
-6. Open Wish List and click Add Item. Verify the dialog background, labels, fields, USD label, buttons, and Close button are readable in Light Mode.
-7. Submit the blank dialog to display “Please enter an item name.” Verify the error text is readable against the light background.
-8. Clear the Network log and click Cancel. Verify closing the dialog sends no PATCH request to /api/mode.php and Light Mode remains selected.
-9. Reopen the dialog and inspect its appearance again. Close it with Esc and verify the page retains Light Mode.
+5. Open Settings and expand the Currency dropdown. Verify the search field, options, selected option, and keyboard focus highlight are readable. Verify the selected option has an accent-tinted background and remains distinguishable when the keyboard highlight moves to a different option.
+6. Search for dollar and press Arrow Down and Arrow Up. Verify the highlight moves once per keypress and the highlighted option stays visible. Search for zzzz and verify “No currencies found.” appears. Press Esc and verify the dropdown closes and focus returns to Currency.
+7. Reopen Currency, search for Euro, and press Enter. Verify the picker shows Euro (EUR) €, Save becomes available, and no currency save or mode PATCH has been sent. Refresh without clicking Save to discard the selection.
+8. Open Wish List and click Add Item. Verify the dialog background, labels, fields, USD label, buttons, and Close button are readable in Light Mode. Verify the USD prefix does not overlap the amount entered in Price.
+9. Submit the blank dialog to display “Please enter an item name.” Verify the error text is readable against the light background and focus returns to Item name.
+10. Clear the Network log and click Cancel. Verify closing the dialog sends no PATCH request to /api/mode.php and Light Mode remains selected. Verify focus returns to Add Item.
+11. Reopen the dialog. Verify its fields are empty and the validation error is gone. Close it with Close, reopen it, then press Esc. Verify each action closes the dialog, returns focus to Add Item, and sends no item POST or mode PATCH.
+12. Repeat steps 5–11 in Dark Mode and with each accent palette: Slushie, Berry, Mint, and Ocean. Verify choosing a palette saves only the accent preference; other UI actions send no mode PATCH.
 
 **Test 7 (Bug: the mode toggle cannot be operated with a keyboard)**
 
@@ -167,4 +172,6 @@ X-CSRF-Token: <token from the current session>
 6. Open Add Item. Verify the dialog, fields, and both action buttons fit and remain readable. Click Cancel.
 7. Change the viewport to 375 × 812 and repeat steps 4–6.
 8. At this width, switch to Dark Mode and back to Light Mode. Verify each action sends the corresponding PATCH payload, succeeds, and updates the page without causing horizontal scrolling.
-9. Turn off the device toolbar and remove any remaining overrides or request blocks.
+9. At both widths, open Settings and verify its Currency picker, search, selected option, and keyboard highlight fit without sideways scrolling. Open the navigation menu and verify its links and Close button remain reachable by scrolling vertically.
+10. Reduce the viewport height to 320 while the Theme menu is open. Verify the menu stays inside the viewport and its color options remain reachable by scrolling within the menu. Resizing and scrolling must not save either preference.
+11. Turn off the device toolbar and remove any remaining overrides or request blocks.

@@ -103,14 +103,14 @@ try {
 
          justify-content:center;padding:20px;z-index:50}
              padding:22px 24px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto}
-        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+        border:1px solid var(--border);border-radius:7px;font:inherit}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
 
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}

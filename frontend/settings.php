@@ -78,10 +78,10 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600;margin-top:16px}
   #currency-picker{width:100%;text-align:left;overflow-wrap:anywhere}#currency-dropdown{position:absolute;z-index:2;top:calc(100% + 6px);width:100%;background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 8px 24px #0006}
   #currency-search{width:100%}#currency-list{max-height:260px;overflow-y:auto;margin-top:8px;list-style:none}
-  [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option][aria-selected=true]{color:var(--accent)}[role=option].active{outline:2px solid var(--accent);outline-offset:-2px;background:var(--surface)}
+  [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option].active{outline:2px solid var(--focus-ring);outline-offset:-2px;background:var(--surface)}[role=option][aria-selected=true]{color:var(--accent);background:var(--accent-tint);font-weight:600}
   .error{color:var(--accent)}.success{color:var(--success)}#menu-toggle,#menu-close{display:none}.who{overflow-wrap:anywhere}
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
-  #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
+  #mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
   /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status{margin:12px 0 0}#password-status:empty{margin:0}
 </style>

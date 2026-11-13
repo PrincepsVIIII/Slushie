@@ -203,7 +203,7 @@ try {
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
              padding:22px 24px;width:100%;max-width:440px;max-height:100%;overflow-y:auto}

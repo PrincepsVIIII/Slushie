@@ -123,7 +123,7 @@ try {
   .btn.danger{color:var(--accent);border-color:var(--border)}
   .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
         padding:20px;width:100%;box-sizing:border-box;margin-bottom:20px}
@@ -151,7 +151,7 @@ try {
 
 
   /* ---------------- modal forms ---------------- */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -185,7 +185,7 @@ try {
     .side{display:none;position:fixed;top:0;left:0;bottom:0;width:250px;
           z-index:1000;background:var(--sidebar);box-shadow:4px 0 24px rgba(0,0,0,0.6)}
     .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:999}
+    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:var(--overlay);z-index:999}
   }
 
   @media (max-width:768px){

@@ -210,7 +210,7 @@ function pct(int $saved, int $target): int
   .empty[hidden]{display:none}
 
   /* Edit Goal pop-up */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -225,8 +225,8 @@ function pct(int $saved, int $target): int
   .modal-error[hidden]{display:none}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .modal-actions .spacer{margin-right:auto}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .btn:disabled{opacity:.6;cursor:default}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
@@ -234,7 +234,7 @@ function pct(int $saved, int $target): int
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .modal-box.wide .term-row{margin-bottom:0}
   .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -248,7 +248,7 @@ function pct(int $saved, int $target): int
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field label small{color:var(--subtle);font-weight:400;margin-left:5px}
   .field input{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
-               border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+               border:1px solid var(--border);border-radius:7px;font:inherit}
   .field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .field input[aria-invalid="true"]{border-color:var(--accent)}
   .field .hint{color:var(--subtle);font-size:12px;margin-top:5px}

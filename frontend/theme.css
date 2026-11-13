@@ -60,6 +60,8 @@
   z-index: 10000;
   width: 200px;
   max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface, #191d20);
   border: 1px solid var(--border, #30363a);
   border-radius: 12px;

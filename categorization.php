@@ -212,7 +212,7 @@ try {
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
              padding:22px 24px;width:100%;max-width:440px;max-height:100%;overflow-y:auto}
@@ -240,7 +240,7 @@ try {
     .menu-btn{display:inline-flex}
     .side{position:fixed;top:0;left:0;bottom:0;width:250px;z-index:1000;box-shadow:4px 0 24px rgba(0,0,0,.6)}
     .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999}
+    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:var(--overlay);z-index:999}
   }
   /* Phones: each transaction becomes a stacked block so nothing is cut off */
   @media (max-width:640px){

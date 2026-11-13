@@ -156,21 +156,22 @@ try {
   .wl-date{color:var(--muted)}
   .wl-note{color:var(--muted);padding:28px 19px;text-align:center}
   .wl-note strong{display:block;color:var(--text);font-weight:600;margin-bottom:4px}
-  .wl-dialog{margin:auto;width:min(420px,calc(100% - 32px));padding:22px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text)}
-  .wl-dialog::backdrop{background:rgba(0,0,0,.55)}
+  .wl-dialog{margin:auto;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:22px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text)}
+  .wl-dialog::backdrop{background:var(--dialog-overlay)}
   .wl-dialog .dh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
   .wl-dialog h2{font-size:17px;font-weight:600;margin-bottom:4px}
   .wl-dialog .dh p{color:var(--muted);font-size:13px}
-  .wl-dialog .x{width:32px;height:32px;flex:0 0 32px;border-radius:7px;border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:16px;cursor:pointer}
+  .wl-dialog .x{width:44px;height:44px;flex:0 0 44px;border-radius:7px;border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:16px;cursor:pointer}
   .wl-dialog label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
   .wl-dialog .field{margin-bottom:14px}
-  .wl-dialog input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--raised);color:var(--text);font:inherit;font-size:14px}
+  .wl-dialog input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--raised);color:var(--text);font:inherit;font-size:16px}
   .wl-dialog .money{position:relative}
   .wl-dialog .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
   .wl-dialog .money input{padding-left:var(--prefix-pad,52px)}
   .wl-dialog .hint{color:var(--subtle);font-size:12px}
   .wl-dialog .derr{margin-top:12px;padding:10px 12px;border:1px solid var(--accent);border-radius:7px;background:var(--accent-tint);color:var(--accent);font-size:13px}
-  .wl-dialog .actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+  .wl-dialog .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:18px}
+  .wl-dialog .actions .btn{min-height:44px}
   #wl-save:disabled{opacity:.6;cursor:progress}
 
   @media (max-width:980px){

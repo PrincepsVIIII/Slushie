@@ -138,7 +138,7 @@ try {
   .util .util-msg{color:var(--muted);font-size:12px}
   .util .util-msg.err{color:#ff9d9d}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;
          justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -148,22 +148,22 @@ try {
   .field[hidden]{display:none}
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field input,.field select{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
-        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+        border:1px solid var(--border);border-radius:7px;font:inherit}
   .field input:focus-visible,.field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
   .modal-error[hidden]{display:none}
-  .accounts-error-banner{background:#2a1717;border:1px solid #7a3a3a;color:#ff9d9d;border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .accounts-error-banner{background:var(--danger-tint);border:1px solid var(--danger-border);color:var(--danger);border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .accounts-error-banner[hidden]{display:none}
-  .accounts-error-banner .btn{background:transparent;border-color:#7a3a3a;color:#ff9d9d}
-  .accounts-error-banner .btn:hover{background:#3a1f1f}
+  .accounts-error-banner .btn{background:transparent;border-color:var(--danger-border);color:var(--danger)}
+  .accounts-error-banner .btn:hover{background:var(--danger-hover)}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .modal-actions .spacer{margin-right:auto}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
 
