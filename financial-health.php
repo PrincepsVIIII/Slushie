@@ -105,7 +105,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
   .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}

@@ -136,7 +136,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}

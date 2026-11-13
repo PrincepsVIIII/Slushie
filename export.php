@@ -108,7 +108,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
@@ -129,9 +129,7 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/export.css">
 <link rel="stylesheet" href="frontend/theme.css">
-<script>
-(function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
-</script>
+<script src="frontend/theme-bootstrap.js"></script>
 </head>
 <body>
 <div class="shell">

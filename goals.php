@@ -231,7 +231,7 @@ function pct(int $saved, int $target): int
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
   .modal-box.wide .term-row{margin-bottom:0}

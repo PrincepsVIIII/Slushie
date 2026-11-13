@@ -116,7 +116,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.sm{padding:5px 11px;font-size:12px}
   .btn.danger{color:var(--accent)}
 

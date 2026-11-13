@@ -1,0 +1,43 @@
+/* Shared appearance tokens. Mode is independent of the accent in data-theme.
+ * Dark remains the default until the mode controller loads a saved preference.
+ */
+:root,
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --canvas: #101214;
+  --sidebar: #141719;
+  --surface: #191d20;
+  --raised: #22272b;
+  --border: #30363a;
+  --text: #f4f5f5;
+  --muted: #a1aaaf;
+  --subtle: #748087;
+  --success: #97cfb3;
+  --success-tint: #1e2b26;
+  --warn: #e8b17a;
+  --warn-tint: #352b1d;
+  --danger: #ff9d9d;
+  --danger-tint: #2a1717;
+  --on-accent: #1a0f0a;
+  --focus-ring: var(--accent);
+}
+
+/* More specific than page-level :root defaults, regardless of load order. */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --canvas: #f6f7f9;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --raised: #eef1f5;
+  --border: #c9d1d9;
+  --text: #1f2933;
+  --muted: #495766;
+  --subtle: #596675;
+  --success: #236b4b;
+  --success-tint: #e7f3ec;
+  --warn: #805317;
+  --warn-tint: #fff3db;
+  --danger: #a82832;
+  --danger-tint: #fff0f0;
+  --on-accent: #ffffff;
+}

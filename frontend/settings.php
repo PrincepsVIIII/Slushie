@@ -73,7 +73,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   p{line-height:1.6;margin:12px 0;color:var(--muted)}.card{margin-top:24px;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
   label{display:block;margin-bottom:8px}.picker{position:relative;max-width:440px}
   button,input{padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px}
-  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600;margin-top:16px}
+  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600;margin-top:16px}
   #currency-picker{width:100%;text-align:left;overflow-wrap:anywhere}#currency-dropdown{position:absolute;z-index:2;top:calc(100% + 6px);width:100%;background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 8px 24px #0006}
   #currency-search{width:100%}#currency-list{max-height:260px;overflow-y:auto;margin-top:8px;list-style:none}
   [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option][aria-selected=true]{color:var(--accent)}[role=option].active{outline:2px solid var(--accent);outline-offset:-2px;background:var(--surface)}

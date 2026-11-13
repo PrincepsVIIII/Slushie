@@ -34,9 +34,7 @@ try {
   <title>Spending Calendar · Slushie</title>
   <link rel="stylesheet" href="frontend/spending-calendar.css">
   <link rel="stylesheet" href="frontend/theme.css">
-  <script>
-  (function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
-  </script>
+  <script src="frontend/theme-bootstrap.js"></script>
 </head>
 <body class="spending-calendar-page" data-spending-calendar-page>
 <div class="shell">

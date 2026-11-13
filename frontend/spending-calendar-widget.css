@@ -20,7 +20,7 @@
 .spending-calendar-widget .calendar-day-amount { display: block; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .spending-calendar-widget .calendar-day.is-budget-clear .calendar-day-amount { color: #b0dec6; }
 .spending-calendar-widget .calendar-day.is-budget-over .calendar-day-amount { color: #ffb5b9; }
-.spending-calendar-widget .calendar-day[aria-current="date"] .calendar-day-number { background: var(--accent); color: #1a0f0a; font-weight: 600; }
+.spending-calendar-widget .calendar-day[aria-current="date"] .calendar-day-number { background: var(--accent); color: var(--on-accent, #1a0f0a); font-weight: 600; }
 .spending-calendar-widget .calendar-bill-dot { position: absolute; top: 4px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #f6d365; }
 .calendar-widget-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--muted); font-size: 10px; }
 .calendar-widget-legend > span { display: inline-flex; align-items: center; gap: 5px; }

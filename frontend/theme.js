@@ -2,29 +2,23 @@
  * Slushie Color Themes Frontend Controller (frontend/theme.js)
  *
  * Implements client-side theme switching, accessible popover menu,
- * dynamic CSS variable application, and synchronization with /api/theme.php.
+ * CSS attribute application, and synchronization with /api/theme.php.
  */
+
+import './theme-bootstrap.js';
 
 const THEMES = {
   slushie: {
     name: 'Slushie',
-    accent: '#ff8968',
-    accentTint: '#35221d',
   },
   berry: {
     name: 'Berry',
-    accent: '#b784f7',
-    accentTint: '#2c1a3f',
   },
   mint: {
     name: 'Mint',
-    accent: '#34d399',
-    accentTint: '#142e23',
   },
   ocean: {
     name: 'Ocean',
-    accent: '#38bdf8',
-    accentTint: '#142838',
   },
 };
 
@@ -50,17 +44,9 @@ export function applyTheme(themeName) {
   const normalized = (themeName || '').toLowerCase().trim();
   const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
   activeTheme = theme;
-  const config = THEMES[theme];
-
+  // The stylesheet combines this accent with data-mode. Inline color values
+  // would override the light-mode palette and body-level values would shadow it.
   document.documentElement.setAttribute('data-theme', theme);
-  document.documentElement.style.setProperty('--accent', config.accent);
-  document.documentElement.style.setProperty('--accent-tint', config.accentTint);
-
-  if (document.body) {
-    document.body.setAttribute('data-theme', theme);
-    document.body.style.setProperty('--accent', config.accent);
-    document.body.style.setProperty('--accent-tint', config.accentTint);
-  }
 
   try {
     localStorage.setItem('slushie_theme', theme);
@@ -185,7 +171,6 @@ export function createMenu() {
 
     const preview = document.createElement('span');
     preview.className = 'theme-color-preview';
-    preview.style.backgroundColor = t.accent;
 
     const name = document.createElement('span');
     name.className = 'theme-option-name';
@@ -306,14 +291,6 @@ window.addEventListener('resize', () => {
     positionMenu();
   }
 });
-
-// Immediate synchronization with local cache to eliminate flash of unstyled theme
-try {
-  const cachedTheme = localStorage.getItem('slushie_theme');
-  if (cachedTheme && THEMES[cachedTheme]) {
-    applyTheme(cachedTheme);
-  }
-} catch {}
 
 // Initialization
 ensureThemeStyles();
