@@ -235,7 +235,7 @@
 }
 
 .perspective-dialog::backdrop {
-  background: #0009;
+  background: var(--overlay);
 }
 
 body:has(.perspective-dialog[open]) {

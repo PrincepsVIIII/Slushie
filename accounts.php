@@ -16,6 +16,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/backend/money.php';
@@ -134,9 +136,9 @@ try {
   .util .util-big{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
   .util .util-sub{color:var(--subtle);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
   .util .util-msg{color:var(--muted);font-size:12px}
-  .util .util-msg.err{color:#ff9d9d}
+  .util .util-msg.err{color:var(--danger)}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;
          justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -146,22 +148,22 @@ try {
   .field[hidden]{display:none}
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field input,.field select{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
-        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+        border:1px solid var(--border);border-radius:7px;font:inherit}
   .field input:focus-visible,.field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
   .modal-error[hidden]{display:none}
-  .accounts-error-banner{background:#2a1717;border:1px solid #7a3a3a;color:#ff9d9d;border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .accounts-error-banner{background:var(--danger-tint);border:1px solid var(--danger-border);color:var(--danger);border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .accounts-error-banner[hidden]{display:none}
-  .accounts-error-banner .btn{background:transparent;border-color:#7a3a3a;color:#ff9d9d}
-  .accounts-error-banner .btn:hover{background:#3a1f1f}
+  .accounts-error-banner .btn{background:transparent;border-color:var(--danger-border);color:var(--danger)}
+  .accounts-error-banner .btn:hover{background:var(--danger-hover)}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .modal-actions .spacer{margin-right:auto}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
 
@@ -184,6 +186,7 @@ try {
   @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.head-row .btn{min-height:44px}.cats{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="frontend/income.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -228,7 +231,8 @@ try {
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Accounts</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Accounts</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head head-row">
@@ -398,6 +402,10 @@ try {
     <h2 id="edit-title">Edit account</h2>
     <div class="field"><label for="edit-account">Account</label><select id="edit-account" name="account"></select></div>
     <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="edit-credit-limit-group" hidden>
+      <label for="edit-credit-limit">Credit Limit</label>
+      <input id="edit-credit-limit" name="creditLimit" type="text" inputmode="decimal" autocomplete="off">
+    </div>
     <div class="field" id="edit-interest-rate-group" hidden>
       <label for="edit-interest-rate">Interest Rate</label>
       <input id="edit-interest-rate" name="interestRate" type="text" autocomplete="off">
@@ -502,7 +510,7 @@ try {
                      creditCard:'creditCards', loan:'loans', informalLoan:'informalLoans'};
   var CAT_TO_TYPE = {};
   Object.keys(TYPE_TO_CAT).forEach(function (t) { CAT_TO_TYPE[TYPE_TO_CAT[t]] = t; });
-  var COLORS = ['#ff8968','#97cfb3','#e8b17a','#7fa8d6','#c79be0','#d6c27f','#8fd0d6'];
+  var COLORS = ['var(--accent)','var(--success)','var(--warn)','var(--chart-3)','var(--chart-4)','var(--chart-5)','var(--chart-6)'];
 
   // Real accounts loaded dynamically from the backend API
   var accounts = [];
@@ -563,7 +571,7 @@ try {
   function donut(svgId, legendId, kind, by, total) {
     var svg = $(svgId), legend = $(legendId), cx = 21, cy = 21, r = 15.9155;
     var cats = CATS.filter(function (c) { return c.kind === kind; });
-    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="#22272b" stroke-width="6"></circle>';
+    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="var(--raised)" stroke-width="6"></circle>';
     var lhtml = '', offset = 25, idx = 0;
     CATS.forEach(function (c, i) {
       if (c.kind !== kind) return;
@@ -754,6 +762,7 @@ try {
       cat: cat,
       type: CAT_TO_TYPE[cat],
       cents: cents,
+      limitCents: payload.creditLimit !== undefined ? limitCents : null,
       interestRate: payload.interestRate !== undefined ? payload.interestRate : null,
       dueDate: payload.dueDate || null
     };
@@ -768,6 +777,9 @@ try {
   function syncEditFields() {
     var a = selectedAccount();
     $('edit-balance').value = a ? plain(a.cents) : '';
+    var isCard = a && (a.cat === 'creditCards' || a.type === 'creditCard');
+    $('edit-credit-limit-group').hidden = !isCard;
+    $('edit-credit-limit').value = isCard && a.limitCents != null ? plain(a.limitCents) : '';
     var isLoan = a && (a.cat === 'loans' || a.type === 'loan');
     $('edit-interest-rate-group').hidden = !isLoan;
     $('edit-due-date-group').hidden = !isLoan;
@@ -806,8 +818,24 @@ try {
     if (cents === null) return showErr('edit-error', 'Enter a valid balance, like 500 or 500.00.');
 
     var isLoan = a.cat === 'loans' || a.type === 'loan';
+    var isCard = a.cat === 'creditCards' || a.type === 'creditCard';
     var patchData = {};
     var balanceChanged = (cents !== a.cents);
+
+    // A card that already has a limit keeps one (it must stay above 0); an older card with no limit may leave it blank.
+    var limitCents = null;
+    if (isCard) {
+      var limitRaw = $('edit-credit-limit').value.trim();
+      if (limitRaw !== '' || a.limitCents != null) {
+        limitCents = parse(limitRaw);
+        if (limitCents === null || limitCents <= 0n) {
+          return showErr('edit-error', 'Please enter a credit limit greater than 0.');
+        }
+        if (a.limitCents == null || limitCents !== a.limitCents) {
+          patchData.creditLimit = Number(plain(limitCents));
+        }
+      }
+    }
 
     if (isLoan) {
       var rateRaw = $('edit-interest-rate').value.trim();
@@ -838,6 +866,7 @@ try {
     }
 
     a.cents = cents;
+    if (patchData.creditLimit !== undefined) a.limitCents = limitCents;
     if (patchData.interestRate !== undefined) a.interestRate = patchData.interestRate;
     if (patchData.dueDate !== undefined) a.dueDate = patchData.dueDate;
 
@@ -915,6 +944,7 @@ try {
                 type: a.type,
                 cat: cat,
                 cents: c,
+                limitCents: a.creditLimit != null ? parse(String(a.creditLimit)) : null,
                 interestRate: a.interestRate !== undefined ? a.interestRate : null,
                 dueDate: a.dueDate || null
               });

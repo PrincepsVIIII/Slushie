@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/../partials/appearance.php';
 require_once __DIR__ . '/../backend/auth/session.php';
 $userId = auth_require_login();
 require_once __DIR__ . '/../backend/db.php';
@@ -93,6 +95,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .pfp-name{width:180px;margin-top:12px;font-size:16px;font-weight:600;overflow-wrap:anywhere}
   #pfp-status{margin:12px 0 0}#pfp-status:empty{margin:0}
 </style>
+<?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
@@ -136,7 +139,8 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </aside>
 
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span>Profile</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span>Profile</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
     <main>
       <h1>Profile</h1>
       <section class="card" aria-label="Profile picture">
