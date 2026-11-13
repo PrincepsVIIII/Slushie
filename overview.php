@@ -281,15 +281,8 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 <link rel="stylesheet" href="frontend/payday.css">
 <link rel="stylesheet" href="frontend/roast.css">
-<<<<<<< HEAD
 <link rel="stylesheet" href="frontend/no-spend-streak.css">
-<link rel="stylesheet" href="frontend/theme.css">
-<script>
-(function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
-</script>
-=======
 <?php appearance_head(); ?>
->>>>>>> origin/dev
 </head>
 <body>
 <div class="shell">
@@ -649,11 +642,7 @@ $monthLbl = strtoupper(date('F Y'));
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/payday.js"></script>
 <script type="module" src="frontend/roast.js"></script>
-<<<<<<< HEAD
 <script type="module" src="frontend/no-spend-streak.js"></script>
-<script type="module" src="frontend/theme.js"></script>
-=======
->>>>>>> origin/dev
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
