@@ -22,6 +22,15 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Light/dark mode is independent of users.theme (accent color).
+-- No row means dark mode. Existing databases should use migrate-mode.sql.
+CREATE TABLE IF NOT EXISTS user_mode_preferences (
+    user_id INT NOT NULL PRIMARY KEY,
+    mode    ENUM('light', 'dark') NOT NULL,
+    CONSTRAINT fk_mode_preferences_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Bills are owned by a user. Dates can be in the past so history remains editable.
 CREATE TABLE IF NOT EXISTS bills (
     id                   INT AUTO_INCREMENT PRIMARY KEY,
