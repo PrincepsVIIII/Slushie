@@ -269,11 +269,11 @@ try {
   .inc-tile .amt{color:var(--success);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
   .bars{display:flex;flex-direction:column;gap:16px}
   .bar .label{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-  .bar .dot,.cat-head .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:var(--c,#7f898f)}
+  .bar .dot,.cat-head .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:var(--c,var(--muted))}
   .bar .label .nm{flex:1;min-width:0;overflow-wrap:anywhere}
   .bar .label .val{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
   .bar .track{height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
-  .bar .fill{height:100%;border-radius:5px;background:var(--c,#7f898f)}
+  .bar .fill{height:100%;border-radius:5px;background:var(--c,var(--muted))}
   .cat-cards{display:flex;flex-direction:column;gap:12px}
   .cat-card{border:1px solid var(--border);border-radius:11px;background:var(--surface)}
   .cat-head{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:inherit;
@@ -414,11 +414,11 @@ try {
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
-import { iconFor, iconTile, openCategoryDialog } from './frontend/category_icons.js';
+import { iconFor, iconTile, iconColor, openCategoryDialog } from './frontend/category_icons.js';
 
 const api = 'api/transactions.php';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const FALLBACK_COLORS = ['#e0866a', '#7fc8a9', '#9aa0f0', '#e0c15f', '#d985b3', '#8fb6e8', '#b69af0'];
+const FALLBACK_COLORS = Array.from({length: 8}, (_, index) => `var(--chart-${index + 1})`);
 const $ = id => document.getElementById(id);
 let rows = [];
 const openCards = new Set();
@@ -443,7 +443,7 @@ function showError(message) {
 
 function colorFor(category, index) {
   const icon = iconFor(category);
-  return icon.none ? FALLBACK_COLORS[index % FALLBACK_COLORS.length] : icon.color;
+  return icon.none ? FALLBACK_COLORS[index % FALLBACK_COLORS.length] : iconColor(icon);
 }
 
 // The month shown: this month, or the latest month that has spending

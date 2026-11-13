@@ -136,7 +136,7 @@ try {
   .util .util-big{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
   .util .util-sub{color:var(--subtle);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
   .util .util-msg{color:var(--muted);font-size:12px}
-  .util .util-msg.err{color:#ff9d9d}
+  .util .util-msg.err{color:var(--danger)}
 
   .modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;
          justify-content:center;padding:20px;z-index:50}
@@ -506,7 +506,7 @@ try {
                      creditCard:'creditCards', loan:'loans', informalLoan:'informalLoans'};
   var CAT_TO_TYPE = {};
   Object.keys(TYPE_TO_CAT).forEach(function (t) { CAT_TO_TYPE[TYPE_TO_CAT[t]] = t; });
-  var COLORS = ['#ff8968','#97cfb3','#e8b17a','#7fa8d6','#c79be0','#d6c27f','#8fd0d6'];
+  var COLORS = ['var(--accent)','var(--success)','var(--warn)','var(--chart-3)','var(--chart-4)','var(--chart-5)','var(--chart-6)'];
 
   // Real accounts loaded dynamically from the backend API
   var accounts = [];
@@ -567,7 +567,7 @@ try {
   function donut(svgId, legendId, kind, by, total) {
     var svg = $(svgId), legend = $(legendId), cx = 21, cy = 21, r = 15.9155;
     var cats = CATS.filter(function (c) { return c.kind === kind; });
-    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="#22272b" stroke-width="6"></circle>';
+    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="var(--raised)" stroke-width="6"></circle>';
     var lhtml = '', offset = 25, idx = 0;
     CATS.forEach(function (c, i) {
       if (c.kind !== kind) return;

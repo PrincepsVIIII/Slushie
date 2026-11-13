@@ -148,25 +148,25 @@ try {
   .pillar-top h2{font-size:14px;font-weight:600;line-height:22px}
   .chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;line-height:14px;white-space:nowrap}
   .chip[hidden]{display:none}
-  .chip.good{background:#1d3028;color:#97cfb3}
-  .chip.building{background:#352b1d;color:#edc07b}
+  .chip.good{background:var(--success-tint);color:var(--success)}
+  .chip.building{background:var(--warn-tint);color:var(--warn)}
   .chip.low{background:var(--accent-tint);color:var(--accent)}
   .ef-value{font-size:28px;font-weight:800;line-height:34px;font-variant-numeric:tabular-nums}
   .ef-caption{color:var(--subtle);font-size:11px;font-weight:500;line-height:16px}
   .ef-track{height:8px;border-radius:999px;background:var(--canvas);overflow:hidden}
-  .ef-fill{height:100%;width:0;border-radius:999px;background:#edc07b}
-  .ef-fill.good{background:#97cfb3}
+  .ef-fill{height:100%;width:0;border-radius:999px;background:var(--warn)}
+  .ef-fill.good{background:var(--success)}
   .ef-fill.low{background:var(--accent)}
   .ef-message{color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-  .ef-error{color:#ff9d9d;font-size:14px}
+  .ef-error{color:var(--danger);font-size:14px}
   .ef-state[hidden],.ef-error[hidden],#ef-retry[hidden]{display:none}
   #ef-retry{align-self:flex-start}
   .state[hidden]{display:none}
   .gauge{display:block;width:100%;max-width:320px;height:auto;margin:8px auto 0}
   .gauge-track,.gauge-fill{fill:none;stroke-width:14;stroke-linecap:round}
   .gauge-track{stroke:var(--raised)}
-  .gauge-fill{stroke:#97cfb3;transition:stroke-dasharray .4s ease}
-  .gauge.fair .gauge-fill{stroke:#edc07b}
+  .gauge-fill{stroke:var(--success);transition:stroke-dasharray .4s ease}
+  .gauge.fair .gauge-fill{stroke:var(--warn)}
   .gauge.weak .gauge-fill{stroke:var(--accent)}
   .gauge-number{font-size:46px;font-weight:700;fill:var(--text);font-variant-numeric:tabular-nums}
   .gauge-sub{font-size:12px;fill:var(--muted)}
@@ -441,15 +441,15 @@ try {
     var pts = [];
     keys.forEach(function (k, i) { if (byMonth[k] !== undefined) pts.push({i: i, v: byMonth[k]}); });
 
-    var svg = '<line x1="0" x2="' + W + '" y1="' + y(70) + '" y2="' + y(70) + '" stroke="#748087" stroke-dasharray="4 5" stroke-width="1"/>';
+    var svg = '<line x1="0" x2="' + W + '" y1="' + y(70) + '" y2="' + y(70) + '" stroke="var(--subtle)" stroke-dasharray="4 5" stroke-width="1"/>';
     if (pts.length > 1) {
       var line = pts.map(function (p) { return x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join(' ');
-      svg += '<polygon points="' + x(pts[0].i).toFixed(1) + ',200 ' + line + ' ' + x(pts[pts.length - 1].i).toFixed(1) + ',200" fill="#97cfb3" fill-opacity=".12"/>';
-      svg += '<polyline points="' + line + '" fill="none" stroke="#97cfb3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      svg += '<polygon points="' + x(pts[0].i).toFixed(1) + ',200 ' + line + ' ' + x(pts[pts.length - 1].i).toFixed(1) + ',200" fill="var(--success)" fill-opacity=".12"/>';
+      svg += '<polyline points="' + line + '" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
     }
     pts.forEach(function (p, n) {
       var last = n === pts.length - 1;
-      svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (last ? 6 : 4) + '" fill="' + (last ? '#ff8968' : '#97cfb3') + '"/>';
+      svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (last ? 6 : 4) + '" fill="' + (last ? 'var(--accent)' : 'var(--success)') + '"/>';
     });
     $('trend').innerHTML = svg;
     $('trend-months').innerHTML = labels.map(function (l) { return '<span>' + l + '</span>'; }).join('');

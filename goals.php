@@ -194,7 +194,7 @@ function pct(int $saved, int $target): int
             border:1px solid var(--border);color:var(--muted);background:var(--raised)}
   .term-tag.short{color:var(--accent);border-color:var(--accent);background:var(--accent-tint)}
   .term-tag.long{color:var(--success);border-color:var(--success);background:var(--success-tint)}
-  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:rgba(232,177,122,0.15)}
+  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:var(--warn-tint)}
   .checkbox-field{margin-top:4px;margin-bottom:4px}
   .checkbox-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;user-select:none}
   .checkbox-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}

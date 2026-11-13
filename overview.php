@@ -258,7 +258,7 @@ $monthLbl = strtoupper(date('F Y'));
   .bill-reminders-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .bill-reminders-header h2{font-size:16px;font-weight:600;margin:0;color:var(--text)}
   .bill-reminders-list{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:100%}
-  .bill-reminder-alert{display:flex;align-items:center;padding:12px 16px;border-radius:8px;background:rgba(255,137,104,0.12);border:1px solid rgba(255,137,104,0.35);color:var(--text);font-size:14px;line-height:1.5;box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+  .bill-reminder-alert{display:flex;align-items:center;padding:12px 16px;border-radius:8px;background:var(--accent-tint);border:1px solid var(--accent);color:var(--text);font-size:14px;line-height:1.5;box-sizing:border-box;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
   .bill-reminders-empty{color:var(--muted);font-size:14px;margin:0;padding:4px 0}
   @media(max-width:760px){
     .bill-reminders{padding:14px 16px;margin-bottom:20px}
