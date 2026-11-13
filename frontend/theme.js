@@ -5,8 +5,6 @@
  * CSS attribute application, and synchronization with /api/theme.php.
  */
 
-import './theme-bootstrap.js';
-
 const THEMES = {
   slushie: {
     name: 'Slushie',
@@ -26,16 +24,16 @@ const DEFAULT_THEME = 'slushie';
 let activeTheme = DEFAULT_THEME;
 let menuElement = null;
 let toggleButton = null;
-const TOGGLE_SELECTOR = '[data-accent-toggle], #theme-toggle, .theme-toggle';
+const TOGGLE_SELECTOR = '[data-accent-toggle]';
+let generation = 0;
+const pendingRequests = new Set();
 
 function findToggle() {
-  // Other pages retain their existing placeholder until the app-wide rollout.
-  return document.querySelector(TOGGLE_SELECTOR)
-    || document.querySelector('.topbar a[href*="not_found.php"], .topbar [aria-label*="Theme"]');
+  return document.querySelector(TOGGLE_SELECTOR);
 }
 
 export function getThemeApiUrl() {
-  return window.location.pathname.includes('/frontend/') ? '../api/theme.php' : 'api/theme.php';
+  return new URL('../api/theme.php', import.meta.url).href;
 }
 
 export function ensureThemeStyles() {
@@ -83,6 +81,9 @@ export function updateActiveMarker(themeName) {
 export async function selectTheme(themeName) {
   const normalized = (themeName || '').toLowerCase().trim();
   const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
+  const operation = ++generation;
+  const controller = new AbortController();
+  pendingRequests.add(controller);
 
   // Immediate UI update without waiting for network
   applyTheme(theme);
@@ -90,7 +91,7 @@ export async function selectTheme(themeName) {
 
   // Close menu after a brief delay for clean tactile feedback
   setTimeout(() => {
-    closeMenu();
+    if (operation === generation) closeMenu();
   }, 100);
 
   // Send POST request to backend theme endpoint
@@ -99,6 +100,7 @@ export async function selectTheme(themeName) {
     const response = await fetch(apiUrl, {
       method: 'POST',
       credentials: 'same-origin',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
         'Accept': 'application/json',
@@ -108,6 +110,7 @@ export async function selectTheme(themeName) {
 
     if (response.ok) {
       const data = await response.json();
+      if (operation !== generation) return;
       if (data && typeof data.theme === 'string') {
         const confirmed = THEMES[data.theme.toLowerCase().trim()] ? data.theme.toLowerCase().trim() : DEFAULT_THEME;
         applyTheme(confirmed);
@@ -115,16 +118,22 @@ export async function selectTheme(themeName) {
       }
     }
   } catch (err) {
-    console.error('Failed to persist theme:', err);
+    if (operation === generation) console.error('Failed to persist theme:', err);
+  } finally {
+    pendingRequests.delete(controller);
   }
 }
 
 export async function loadSavedTheme() {
+  const operation = ++generation;
+  const controller = new AbortController();
+  pendingRequests.add(controller);
   const apiUrl = getThemeApiUrl();
   try {
     const response = await fetch(apiUrl, {
       method: 'GET',
       credentials: 'same-origin',
+      signal: controller.signal,
       cache: 'no-store',
       headers: {
         'Accept': 'application/json',
@@ -133,17 +142,24 @@ export async function loadSavedTheme() {
 
     if (response.ok) {
       const data = await response.json();
+      if (operation !== generation) return;
       const raw = data && typeof data.theme === 'string' ? data.theme.toLowerCase().trim() : '';
       const theme = THEMES[raw] ? raw : DEFAULT_THEME;
       applyTheme(theme);
       updateActiveMarker(theme);
     } else {
+      if (operation === generation) {
+        applyTheme(DEFAULT_THEME);
+        updateActiveMarker(DEFAULT_THEME);
+      }
+    }
+  } catch {
+    if (operation === generation) {
       applyTheme(DEFAULT_THEME);
       updateActiveMarker(DEFAULT_THEME);
     }
-  } catch {
-    applyTheme(DEFAULT_THEME);
-    updateActiveMarker(DEFAULT_THEME);
+  } finally {
+    pendingRequests.delete(controller);
   }
 }
 
@@ -158,7 +174,7 @@ export function createMenu() {
   menuElement.hidden = true;
 
   // Keep one mode control in the document so its loading/saving state survives
-  // closing and reopening the menu. Legacy pages have only the accent options.
+  // closing and reopening the menu.
   const modeControl = document.getElementById('mode-menu-control');
   if (modeControl) {
     menuElement.appendChild(modeControl);
@@ -308,6 +324,16 @@ window.addEventListener('resize', () => {
   if (menuElement && !menuElement.hidden) {
     positionMenu();
   }
+});
+
+window.addEventListener('pagehide', () => {
+  generation++;
+  pendingRequests.forEach(controller => controller.abort());
+  pendingRequests.clear();
+  closeMenu();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) loadSavedTheme();
 });
 
 // Initialization

@@ -13,6 +13,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/subscriptions.php';
 require_once __DIR__ . '/partials/icons.php';
 
@@ -213,6 +215,7 @@ try {
   .details-content .months-val{color:var(--muted);font-size:12px;margin-top:4px}
   .details-actions{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
 </style>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -269,8 +272,9 @@ try {
         </button>
         <span>Subscriptions</span>
       </div>
-      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
+      <?php appearance_controls(); ?>
     </div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
 
@@ -33,8 +35,7 @@ try {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spending Calendar · Slushie</title>
   <link rel="stylesheet" href="frontend/spending-calendar.css">
-  <link rel="stylesheet" href="frontend/theme.css">
-  <script src="frontend/theme-bootstrap.js"></script>
+<?php appearance_head(); ?>
 </head>
 <body class="spending-calendar-page" data-spending-calendar-page>
 <div class="shell">
@@ -84,8 +85,9 @@ try {
       <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
-      <span>Spending Calendar</span><a href="frontend/not_found.php" id="theme-toggle" class="theme-toggle" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-expanded="false" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a>
+      <span>Spending Calendar</span><?php appearance_controls(); ?>
     </div>
+    <?php appearance_feedback(); ?>
     <main class="wrap">
       <header class="page-head">
         <h1>Spending Calendar</h1>
@@ -149,7 +151,6 @@ try {
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar.js"></script>
-<script type="module" src="frontend/theme.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

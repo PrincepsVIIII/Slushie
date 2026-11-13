@@ -27,6 +27,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
@@ -243,8 +245,7 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/income_by_source.css">
 <link rel="stylesheet" href="frontend/category_icons.css">
-<link rel="stylesheet" href="frontend/theme.css">
-<script src="frontend/theme-bootstrap.js"></script>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -292,7 +293,8 @@ try {
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><a href="frontend/not_found.php" id="theme-toggle" class="theme-toggle" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-expanded="false" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
 
@@ -884,7 +886,6 @@ window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
 <script type="module" src="frontend/import_transactions.js"></script>
-<script type="module" src="frontend/theme.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

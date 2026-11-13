@@ -36,6 +36,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
@@ -303,6 +305,7 @@ try {
   }
 </style>
 <link rel="stylesheet" href="frontend/category_icons.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -360,8 +363,9 @@ try {
         </button>
         <span>Categorized</span>
       </div>
-      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
+      <?php appearance_controls(); ?>
     </div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="transactions.php">Transactions</a><span aria-hidden="true">/</span><span>Categorized</span></nav>

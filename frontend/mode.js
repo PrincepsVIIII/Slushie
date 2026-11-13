@@ -13,9 +13,12 @@ let activeMode = 'dark';
 let confirmedMode = null;
 let loading = false;
 let saving = false;
+let generation = 0;
+const pendingRequests = new Set();
 
 async function requestJson(url, options = {}) {
   const controller = new AbortController();
+  pendingRequests.add(controller);
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(url, {
@@ -27,6 +30,7 @@ async function requestJson(url, options = {}) {
     return await response.json();
   } finally {
     clearTimeout(timer);
+    pendingRequests.delete(controller);
   }
 }
 
@@ -73,26 +77,33 @@ function restoreFocus(control, shouldRestore) {
 
 async function loadSavedMode(fromRetry = false) {
   if (loading || saving) return;
+  const operation = ++generation;
   const hadFocus = fromRetry && document.activeElement === retry;
   loading = true;
   confirmedMode = null;
   applyMode('dark');
   showError();
   try {
-    confirmedMode = readMode(await requestJson(MODE_URL));
+    const mode = readMode(await requestJson(MODE_URL));
+    if (operation !== generation) return;
+    confirmedMode = mode;
     applyMode(confirmedMode);
   } catch {
+    if (operation !== generation) return;
     showError(LOAD_ERROR, true);
   } finally {
-    loading = false;
-    updateControl();
-    // Retry disappears after success; return to the toggle or its menu trigger.
-    restoreFocus(confirmedMode === null ? retry : toggle, hadFocus);
+    if (operation === generation) {
+      loading = false;
+      updateControl();
+      // Retry disappears after success; return to the toggle or its menu trigger.
+      restoreFocus(confirmedMode === null ? retry : toggle, hadFocus);
+    }
   }
 }
 
 async function saveMode() {
   if (loading || saving || confirmedMode === null) return;
+  const operation = generation;
   const previous = confirmedMode;
   const requested = activeMode === 'dark' ? 'light' : 'dark';
   const hadFocus = document.activeElement === toggle;
@@ -102,6 +113,7 @@ async function saveMode() {
   try {
     // Fetch a fresh token for every save and retry, never from browser storage.
     const token = await requestJson(CSRF_URL);
+    if (operation !== generation) return;
     if (!token || typeof token.csrfToken !== 'string' || token.csrfToken.trim() === '') {
       throw new Error('Invalid CSRF token.');
     }
@@ -110,20 +122,44 @@ async function saveMode() {
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': token.csrfToken},
       body: JSON.stringify({mode: requested}),
     }));
+    if (operation !== generation) return;
     confirmedMode = mode;
     applyMode(mode);
   } catch {
+    if (operation !== generation) return;
     applyMode(previous);
     showError(SAVE_ERROR);
   } finally {
-    saving = false;
-    updateControl();
-    restoreFocus(toggle, hadFocus);
+    if (operation === generation) {
+      saving = false;
+      updateControl();
+      restoreFocus(toggle, hadFocus);
+    }
   }
+}
+
+function resetMode() {
+  // A restored document may now belong to another session. Drop both confirmed
+  // and optimistic state, and prevent any response from the old visit applying.
+  generation++;
+  pendingRequests.forEach(controller => controller.abort());
+  pendingRequests.clear();
+  confirmedMode = null;
+  loading = false;
+  saving = false;
+  applyMode('dark');
+  showError();
 }
 
 if (toggle && feedback && errorText && retry) {
   toggle.addEventListener('click', saveMode);
   retry.addEventListener('click', () => loadSavedMode(true));
+  window.addEventListener('pagehide', resetMode);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      resetMode();
+      loadSavedMode();
+    }
+  });
   loadSavedMode();
 }

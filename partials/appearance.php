@@ -1,6 +1,17 @@
 <?php
 declare(strict_types=1);
 
+/** Include once in head, after page styles; module scripts wait for the DOM. */
+function appearance_head(string $assetPath = 'frontend/'): void
+{
+    $assets = htmlspecialchars($assetPath, ENT_QUOTES, 'UTF-8');
+    ?>
+    <link rel="stylesheet" href="<?= $assets ?>theme.css">
+    <script src="<?= $assets ?>theme-bootstrap.js"></script>
+    <script type="module" src="<?= $assets ?>appearance.js"></script>
+    <?php
+}
+
 /** Shared presentation only: preferences are loaded and saved by the browser. */
 function appearance_controls(): void
 {

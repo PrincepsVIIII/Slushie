@@ -281,8 +281,7 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
 <link rel="stylesheet" href="frontend/payday.css">
 <link rel="stylesheet" href="frontend/roast.css">
-<link rel="stylesheet" href="frontend/theme.css">
-<script src="frontend/theme-bootstrap.js"></script>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -605,8 +604,6 @@ $monthLbl = strtoupper(date('F Y'));
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/payday.js"></script>
 <script type="module" src="frontend/roast.js"></script>
-<script type="module" src="frontend/theme.js"></script>
-<script type="module" src="frontend/mode.js"></script>
 <script type="module">
 import * as Money from './frontend/money.js';
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');

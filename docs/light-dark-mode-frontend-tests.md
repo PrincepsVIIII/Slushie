@@ -6,10 +6,12 @@ on `#335-Light_dark_mode_backend`: `/api/mode.php`, the `mode` JSON field, and
 The mode endpoint and its backend-owned migration must already be available in
 the target environment. This document does not apply migrations or seed data.
 
-Piece 2 covers Overview behavior in Tests 1, 2, 4, 5, and 7. App-wide navigation,
-page-specific visual checks, and Wish List responsive checks belong to later
-pieces. Financial Planning currently redirects to its illustrated placeholder;
-leave that page unchanged and verify that returning retains the saved mode.
+Pieces 2 and 3 cover the mode controls, errors, and account-aware navigation
+across the signed-in application, including Bills, Categorization, Export, and
+the standalone Add Transaction form. Page-specific visual and dialog checks
+belong to the remaining pieces. Financial Planning currently redirects to its
+illustrated placeholder; leave that page unchanged and verify that returning
+retains the saved mode.
 
 The original ☼ icon in the header opens the Theme menu. The sun/moon mode
 toggle sits at the top, above the accent-color options. Open the Theme menu
@@ -100,6 +102,8 @@ X-CSRF-Token: <token from the current session>
 7. Verify this account’s GET /api/mode.php response is {"mode":"dark"} and its signed-in page displays Dark Mode rather than the previous account’s Light Mode.
 8. Log out and log back in as theme2@slushie.com. Verify the page displays Light Mode again.
 9. Verify navigation and account changes did not send PATCH requests to /api/mode.php.
+10. On a normal page load, verify there is one GET to /api/mode.php and one GET to /api/theme.php. Open and close the Theme menu twice and verify there is still only one mode toggle, with no additional GET or save request caused by opening the menu.
+11. Use Back and Forward to revisit a signed-in page. Verify a fresh GET to /api/mode.php is made even when the browser restores the page from memory. While it is loading, verify the mode toggle is unavailable and the page uses the dark fallback until the current account’s response is confirmed.
 
 **Test 4 (Bug: a failed theme load shows no error or overwrites the saved preference)**
 

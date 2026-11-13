@@ -40,6 +40,8 @@
   --danger: #a82832;
   --danger-tint: #fff0f0;
   --on-accent: #ffffff;
+  --panel: var(--surface);
+  --good: var(--success);
 }
 
 /* Preserve the header's theme icon; mode selection lives inside its menu. */

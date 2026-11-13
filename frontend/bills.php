@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/../partials/appearance.php';
 require_once __DIR__ . '/../backend/auth/session.php';
 require_once __DIR__ . '/../partials/icons.php';
 $userId = auth_require_login();
@@ -67,6 +69,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media(max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
+<?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
@@ -97,7 +100,8 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </div>
 </aside>
 <div class="main">
-<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../overview.php">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
+<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../overview.php">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 <main>
   <header><div><h1>Bills</h1><p class="muted">Every bill, and when it's next due.</p></div><button class="primary" id="add-bill">＋ Add Bill</button></header>
   <noscript><p>Enable JavaScript to view and manage bills.</p></noscript>
