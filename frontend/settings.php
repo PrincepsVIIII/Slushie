@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/../partials/appearance.php';
 require_once __DIR__ . '/../backend/auth/session.php';
 $userId = auth_require_login();
 require_once __DIR__ . '/../backend/db.php';
@@ -73,16 +75,17 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   p{line-height:1.6;margin:12px 0;color:var(--muted)}.card{margin-top:24px;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
   label{display:block;margin-bottom:8px}.picker{position:relative;max-width:440px}
   button,input{padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px}
-  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600;margin-top:16px}
+  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600;margin-top:16px}
   #currency-picker{width:100%;text-align:left;overflow-wrap:anywhere}#currency-dropdown{position:absolute;z-index:2;top:calc(100% + 6px);width:100%;background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 8px 24px #0006}
   #currency-search{width:100%}#currency-list{max-height:260px;overflow-y:auto;margin-top:8px;list-style:none}
-  [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option][aria-selected=true]{color:var(--accent)}[role=option].active{outline:2px solid var(--accent);outline-offset:-2px;background:var(--surface)}
+  [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option].active{outline:2px solid var(--focus-ring);outline-offset:-2px;background:var(--surface)}[role=option][aria-selected=true]{color:var(--accent);background:var(--accent-tint);font-weight:600}
   .error{color:var(--accent)}.success{color:var(--success)}#menu-toggle,#menu-close{display:none}.who{overflow-wrap:anywhere}
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
-  #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
+  #mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
   /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status{margin:12px 0 0}#password-status:empty{margin:0}
 </style>
+<?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
@@ -126,7 +129,8 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
+    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
     <main>
       <h1>Settings</h1>
       <p>Choose the currency for your money.</p>

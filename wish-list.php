@@ -13,6 +13,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
@@ -116,7 +118,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.sm{padding:5px 11px;font-size:12px}
   .btn.danger{color:var(--accent)}
 
@@ -154,21 +156,22 @@ try {
   .wl-date{color:var(--muted)}
   .wl-note{color:var(--muted);padding:28px 19px;text-align:center}
   .wl-note strong{display:block;color:var(--text);font-weight:600;margin-bottom:4px}
-  .wl-dialog{margin:auto;width:min(420px,calc(100% - 32px));padding:22px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text)}
-  .wl-dialog::backdrop{background:rgba(0,0,0,.55)}
+  .wl-dialog{margin:auto;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:22px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text)}
+  .wl-dialog::backdrop{background:var(--dialog-overlay)}
   .wl-dialog .dh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
   .wl-dialog h2{font-size:17px;font-weight:600;margin-bottom:4px}
   .wl-dialog .dh p{color:var(--muted);font-size:13px}
-  .wl-dialog .x{width:32px;height:32px;flex:0 0 32px;border-radius:7px;border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:16px;cursor:pointer}
+  .wl-dialog .x{width:44px;height:44px;flex:0 0 44px;border-radius:7px;border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:16px;cursor:pointer}
   .wl-dialog label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
   .wl-dialog .field{margin-bottom:14px}
-  .wl-dialog input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--raised);color:var(--text);font:inherit;font-size:14px}
+  .wl-dialog input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--raised);color:var(--text);font:inherit;font-size:16px}
   .wl-dialog .money{position:relative}
   .wl-dialog .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
   .wl-dialog .money input{padding-left:var(--prefix-pad,52px)}
   .wl-dialog .hint{color:var(--subtle);font-size:12px}
   .wl-dialog .derr{margin-top:12px;padding:10px 12px;border:1px solid var(--accent);border-radius:7px;background:var(--accent-tint);color:var(--accent);font-size:13px}
-  .wl-dialog .actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+  .wl-dialog .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:18px}
+  .wl-dialog .actions .btn{min-height:44px}
   #wl-save:disabled{opacity:.6;cursor:progress}
 
   @media (max-width:980px){
@@ -188,6 +191,7 @@ try {
     .wl-date{grid-column:2;text-align:right;font-size:12px}
   }
 </style>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -234,7 +238,8 @@ try {
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name crumb">Goals / <b>Wish List</b></span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name crumb">Goals / <b>Wish List</b></span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">

@@ -1,5 +1,3 @@
-import './theme.js';
-
 // Sidebar profile picture (card #280): show the user's picture in the small circle by the username.
 // With no picture (404), not logged in (401) or any failure, the initials stay as they are.
 // Resolved from this file's URL, so the path is right from root pages and from frontend/ pages.

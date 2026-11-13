@@ -25,6 +25,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/goals.php'; // also loads backend/db.php and backend/auth/session.php
 require_once __DIR__ . '/partials/icons.php';
 
@@ -192,7 +194,7 @@ function pct(int $saved, int $target): int
             border:1px solid var(--border);color:var(--muted);background:var(--raised)}
   .term-tag.short{color:var(--accent);border-color:var(--accent);background:var(--accent-tint)}
   .term-tag.long{color:var(--success);border-color:var(--success);background:var(--success-tint)}
-  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:rgba(232,177,122,0.15)}
+  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:var(--warn-tint)}
   .checkbox-field{margin-top:4px;margin-bottom:4px}
   .checkbox-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;user-select:none}
   .checkbox-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}
@@ -208,7 +210,7 @@ function pct(int $saved, int $target): int
   .empty[hidden]{display:none}
 
   /* Edit Goal pop-up */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -223,16 +225,16 @@ function pct(int $saved, int $target): int
   .modal-error[hidden]{display:none}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .modal-actions .spacer{margin-right:auto}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .btn:disabled{opacity:.6;cursor:default}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .modal-box.wide .term-row{margin-bottom:0}
   .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -246,7 +248,7 @@ function pct(int $saved, int $target): int
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field label small{color:var(--subtle);font-weight:400;margin-left:5px}
   .field input{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
-               border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+               border:1px solid var(--border);border-radius:7px;font:inherit}
   .field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .field input[aria-invalid="true"]{border-color:var(--accent)}
   .field .hint{color:var(--subtle);font-size:12px;margin-top:5px}
@@ -269,6 +271,7 @@ function pct(int $saved, int $target): int
   @media (max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:720px){.create-grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
 </style>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -315,7 +318,8 @@ function pct(int $saved, int $target): int
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Goals</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Goals</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
 

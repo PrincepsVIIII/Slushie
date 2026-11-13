@@ -27,6 +27,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
@@ -127,7 +129,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
@@ -201,7 +203,7 @@ try {
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
              padding:22px 24px;width:100%;max-width:440px;max-height:100%;overflow-y:auto}
@@ -243,10 +245,7 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/income_by_source.css">
 <link rel="stylesheet" href="frontend/category_icons.css">
-<link rel="stylesheet" href="frontend/theme.css">
-<script>
-(function(){try{var t=localStorage.getItem('slushie_theme');if(t&&t!=='slushie'){document.documentElement.setAttribute('data-theme',t);var p={berry:['#b784f7','#2c1a3f'],mint:['#34d399','#142e23'],ocean:['#38bdf8','#142838']}[t];if(p){document.documentElement.style.setProperty('--accent',p[0]);document.documentElement.style.setProperty('--accent-tint',p[1]);}}}catch(e){}})();
-</script>
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
@@ -294,7 +293,8 @@ try {
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><a href="frontend/not_found.php" id="theme-toggle" class="theme-toggle" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-expanded="false" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
 
@@ -886,7 +886,6 @@ window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
 <script type="module" src="frontend/import_transactions.js"></script>
-<script type="module" src="frontend/theme.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
