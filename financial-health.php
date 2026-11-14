@@ -2,13 +2,22 @@
 /**
  * Slushie - Financial Health
  * Card #273: Emergency fund card (how many months savings will last).
+ * Card #336: Savings rate and Debt load cards; the score note names all three factors.
  *
  * Same sidebar, tokens and top bar as accounts.php, with Financial Health active.
  * Gated with auth_require_login().
  *
- * DATA: the card loads GET api/months_covered.php?username=<username>, which returns
- * {savings, essential_monthly, months_covered} (backend card #272). months_covered
- * is a number (shown to one decimal) or null when there is no essential spending.
+ * DATA: three requests go out together on load, and each card handles its own
+ * response, so one failed or slow request never changes or hides another card.
+ *   GET api/months_covered.php?username=<username> returns {savings, essential_monthly,
+ *     months_covered, score} (backend cards #272/#337). months_covered is a number (shown to
+ *     one decimal) or null when there is no essential spending. score (0-100 or null) drives
+ *     the gauge and comes from the emergency fund, savings rate and debt load (card #337).
+ *   GET api/savings_rate.php returns {month, income, expenses, savings_rate, currency}.
+ *     savings_rate is a whole percent (can be negative) or null when there is no income.
+ *   GET api/credit_utilization.php returns {utilization, totalBalance, totalLimit, cards}.
+ *     utilization is a one-decimal string such as "30.0", or null (with a message) when
+ *     there is no credit card with a limit.
  */
 
 declare(strict_types=1);
@@ -152,6 +161,7 @@ try {
   .chip.building{background:var(--warn-tint);color:var(--warn)}
   .chip.low{background:var(--accent-tint);color:var(--accent)}
   .ef-value{font-size:28px;font-weight:800;line-height:34px;font-variant-numeric:tabular-nums}
+  .ef-value{overflow-wrap:anywhere;min-width:0}
   .ef-caption{color:var(--subtle);font-size:11px;font-weight:500;line-height:16px}
   .ef-track{height:8px;border-radius:999px;background:var(--canvas);overflow:hidden}
   .ef-fill{height:100%;width:0;border-radius:999px;background:var(--warn)}
@@ -244,7 +254,7 @@ try {
                 <text class="gauge-number" id="gauge-number" x="100" y="92" text-anchor="middle"></text>
                 <text class="gauge-sub" id="gauge-sub" x="100" y="114" text-anchor="middle"></text>
               </svg>
-              <p class="score-note">Based on your emergency fund for now. More factors are coming.</p>
+              <p class="score-note">Based on your emergency fund, savings rate and debt load.</p>
               <p class="score-legend">Weak 0-39 · Fair 40-69 · Good 70-100</p>
             </div>
             <p class="ef-message state" id="score-empty" hidden>Add your essential expenses to see your score.</p>
@@ -264,9 +274,15 @@ try {
         </div>
 
         <div class="health-grid">
-        <section class="card pillar todo" aria-label="Savings rate">
-          <div class="pillar-top"><h2>Savings rate</h2></div>
-          <span class="soon">Not implemented yet</span>
+        <section class="card pillar" id="savings-rate" aria-labelledby="sr-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="sr-title">Savings rate</h2></div>
+          <p class="ef-message ef-state" id="sr-loading">Loading…</p>
+          <div class="ef-state" id="sr-body" hidden>
+            <p class="ef-value" id="sr-value"></p>
+            <p class="ef-caption">of this month's income saved</p>
+          </div>
+          <p class="ef-message ef-state" id="sr-empty" hidden>Add your income to see your savings rate.</p>
+          <p class="ef-error ef-state" id="sr-error" role="alert" hidden>Could not load your savings rate.</p>
         </section>
         <section class="card pillar" id="emergency-fund" aria-labelledby="ef-title" aria-busy="true">
           <div class="pillar-top">
@@ -285,9 +301,15 @@ try {
           </div>
           <p class="ef-message ef-state" id="ef-empty" hidden>Add your essential expenses to see how long your savings will last.</p>
         </section>
-        <section class="card pillar todo" aria-label="Debt load">
-          <div class="pillar-top"><h2>Debt load</h2></div>
-          <span class="soon">Not implemented yet</span>
+        <section class="card pillar" id="debt-load" aria-labelledby="dl-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="dl-title">Debt load</h2></div>
+          <p class="ef-message ef-state" id="dl-loading">Loading…</p>
+          <div class="ef-state" id="dl-body" hidden>
+            <p class="ef-value" id="dl-value"></p>
+            <p class="ef-caption">of your credit limit used</p>
+          </div>
+          <p class="ef-message ef-state" id="dl-empty" hidden>Add a credit card with a credit limit to see your utilization.</p>
+          <p class="ef-error ef-state" id="dl-error" role="alert" hidden>Could not load your debt load.</p>
         </section>
         <section class="card pillar todo" aria-label="Bills on time">
           <div class="pillar-top"><h2>Bills on time</h2></div>
@@ -499,8 +521,63 @@ try {
       });
   }
 
+  // ---- Savings rate and Debt load (card #336) ----
+  // Each card fetches on its own and only touches its own elements, so a failure or a slow
+  // response here never changes the score, the emergency fund or the other card.
+  function showPillar(prefix, which) {
+    ['loading', 'body', 'empty', 'error'].forEach(function (name) { $(prefix + '-' + name).hidden = name !== which; });
+  }
+
+  // GET url, then hand the parsed JSON to render(j), which returns 'body' or 'empty' and
+  // throws on a value it cannot show. Any non-200 status, network failure or bad JSON shows the error.
+  function loadPillar(prefix, cardId, url, render) {
+    showPillar(prefix, 'loading');
+    $(cardId).setAttribute('aria-busy', 'true');
+    fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (j) { showPillar(prefix, render(j)); })
+      .catch(function () { showPillar(prefix, 'error'); })
+      .then(function () { $(cardId).setAttribute('aria-busy', 'false'); });
+  }
+
+  // A number, or a numeric string such as "30.0"; null/undefined mean "no data". Anything else throws.
+  function numberOrNull(v) {
+    if (v === null || v === undefined) return null;
+    if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) throw new Error('Bad value');
+    var n = Number(v);
+    if (!isFinite(n)) throw new Error('Bad value');
+    return n;
+  }
+
+  function loadSavingsRate() {
+    loadPillar('sr', 'savings-rate', 'api/savings_rate.php', function (j) {
+      if (!j || typeof j !== 'object') throw new Error('Bad response');
+      var rate = numberOrNull(j.savings_rate);
+      if (rate === null) return 'empty';
+      $('sr-value').textContent = Math.round(rate) + '%';
+      return 'body';
+    });
+  }
+
+  function loadDebtLoad() {
+    loadPillar('dl', 'debt-load', 'api/credit_utilization.php', function (j) {
+      if (!j || typeof j !== 'object') throw new Error('Bad response');
+      var used = numberOrNull(j.utilization);
+      if (used === null) return 'empty';
+      if (used < 0) throw new Error('Bad value');
+      $('dl-value').textContent = used.toFixed(1) + '%';
+      return 'body';
+    });
+  }
+
   $('ef-retry').addEventListener('click', load);
+  // All three requests go out together; each card fills in as its own response arrives.
   load();
+  loadSavingsRate();
+  loadDebtLoad();
 })();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
