@@ -1,0 +1,1292 @@
+{
+  "info": {
+    "name": "Task 337",
+    "description": "Financial health score checks (card #337). Run the whole collection in order with the Collection Runner, against a server where the users scoreCred, scoreLowCred, scoreHighCred, scorePartCred and scoreNewCred are seeded (db-seed creates them). The score is the rounded average of the factors that are not null: emergency_fund (6 months covered = 100), savings_rate (this month, 20% = 100) and debt_load (100 - credit utilization). Tests 2-4 change scoreCred's data and the Cleanup requests put it back. Requests use api/months_covered.php?username=... (no URL rewriting needed). Set base_url to the server's cse-442q URL with no /api and no trailing slash.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Login as scoreCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 1 - Score from all three factors",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 50', () => pm.expect(j.factors.emergency_fund).to.equal(50));",
+              "pm.test('factors.savings_rate is 50', () => pm.expect(j.factors.savings_rate).to.equal(50));",
+              "pm.test('factors.debt_load is 70', () => pm.expect(j.factors.debt_load).to.equal(70));",
+              "pm.test('score is 57', () => pm.expect(j.score).to.equal(57));",
+              "pm.test('months_covered is 3.0', () => pm.expect(Number(j.months_covered)).to.be.closeTo(3.0, 0.005));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Save scoreCred's bank and credit card ids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const accounts = pm.response.json().accounts;",
+              "const bank = accounts.find(a => a.type === 'bank');",
+              "const card = accounts.find(a => a.type === 'creditCard');",
+              "pm.test('Has a bank account and a credit card', () => { pm.expect(bank).to.be.an('object'); pm.expect(card).to.be.an('object'); });",
+              "pm.collectionVariables.set('bank_id', bank.id);",
+              "pm.collectionVariables.set('card_id', card.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Raise the bank balance to 12000.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=scoreCred&id={{bank_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            },
+            {
+              "key": "id",
+              "value": "{{bank_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"balance\":12000.00}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Emergency fund factor goes up",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 100', () => pm.expect(j.factors.emergency_fund).to.equal(100));",
+              "pm.test('factors.savings_rate is 50', () => pm.expect(j.factors.savings_rate).to.equal(50));",
+              "pm.test('factors.debt_load is 70', () => pm.expect(j.factors.debt_load).to.equal(70));",
+              "pm.test('score is 73', () => pm.expect(j.score).to.equal(73));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Pay the credit card down to 100.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=scoreCred&id={{card_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            },
+            {
+              "key": "id",
+              "value": "{{card_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"balance\":100.00}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Debt load factor goes up",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 100', () => pm.expect(j.factors.emergency_fund).to.equal(100));",
+              "pm.test('factors.savings_rate is 50', () => pm.expect(j.factors.savings_rate).to.equal(50));",
+              "pm.test('factors.debt_load is 90', () => pm.expect(j.factors.debt_load).to.equal(90));",
+              "pm.test('score is 80', () => pm.expect(j.score).to.equal(80));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Add a 1000.00 Paycheck today",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Today's date in the team's time zone, as YYYY-MM-DD",
+              "const parts = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());",
+              "const part = type => parts.find(p => p.type === type).value;",
+              "pm.collectionVariables.set('today', `${part('year')}-${part('month')}-${part('day')}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const j = pm.response.json();",
+              "pm.test('Response has an id', () => pm.expect(j.id).to.be.a('number'));",
+              "pm.collectionVariables.set('paycheck_id', j.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"transaction_date\":\"{{today}}\",\"merchant\":\"Paycheck\",\"amount\":\"1000.00\",\"category\":\"Income\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Savings rate factor goes up (28% saved)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 100', () => pm.expect(j.factors.emergency_fund).to.equal(100));",
+              "pm.test('factors.savings_rate is 100', () => pm.expect(j.factors.savings_rate).to.equal(100));",
+              "pm.test('factors.debt_load is 90', () => pm.expect(j.factors.debt_load).to.equal(90));",
+              "pm.test('score is 97', () => pm.expect(j.score).to.equal(97));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Cleanup - Bank balance back to 6000.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=scoreCred&id={{bank_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            },
+            {
+              "key": "id",
+              "value": "{{bank_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"balance\":6000.00}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Cleanup - Credit card back to 300.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/accounts.php?username=scoreCred&id={{card_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "accounts.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            },
+            {
+              "key": "id",
+              "value": "{{card_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"balance\":300.00}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Cleanup - Delete the Paycheck",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?id={{paycheck_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{paycheck_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Cleanup - Score is 57 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 50', () => pm.expect(j.factors.emergency_fund).to.equal(50));",
+              "pm.test('factors.savings_rate is 50', () => pm.expect(j.factors.savings_rate).to.equal(50));",
+              "pm.test('factors.debt_load is 70', () => pm.expect(j.factors.debt_load).to.equal(70));",
+              "pm.test('score is 57', () => pm.expect(j.score).to.equal(57));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Login as scoreLowCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "scoreLowCred"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 5 - Weak finances score 0",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 0', () => pm.expect(j.factors.emergency_fund).to.equal(0));",
+              "pm.test('factors.savings_rate is 0', () => pm.expect(j.factors.savings_rate).to.equal(0));",
+              "pm.test('factors.debt_load is 0', () => pm.expect(j.factors.debt_load).to.equal(0));",
+              "pm.test('score is 0', () => pm.expect(j.score).to.equal(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreLowCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreLowCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Login as scoreHighCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "scoreHighCred"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 5 - Strong finances score 100",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 100', () => pm.expect(j.factors.emergency_fund).to.equal(100));",
+              "pm.test('factors.savings_rate is 100', () => pm.expect(j.factors.savings_rate).to.equal(100));",
+              "pm.test('factors.debt_load is 100', () => pm.expect(j.factors.debt_load).to.equal(100));",
+              "pm.test('score is 100', () => pm.expect(j.score).to.equal(100));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreHighCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreHighCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Login as scorePartCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "scorePartCred"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Missing factors are skipped",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is 50', () => pm.expect(j.factors.emergency_fund).to.equal(50));",
+              "pm.test('factors.savings_rate is null', () => pm.expect(j.factors.savings_rate).to.equal(null));",
+              "pm.test('factors.debt_load is null', () => pm.expect(j.factors.debt_load).to.equal(null));",
+              "pm.test('score is 50', () => pm.expect(j.score).to.equal(50));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scorePartCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scorePartCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Login as scoreNewCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "scoreNewCred"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 7 - Nothing to score",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('factors.emergency_fund is null', () => pm.expect(j.factors.emergency_fund).to.equal(null));",
+              "pm.test('factors.savings_rate is null', () => pm.expect(j.factors.savings_rate).to.equal(null));",
+              "pm.test('factors.debt_load is null', () => pm.expect(j.factors.debt_load).to.equal(null));",
+              "pm.test('score is null', () => pm.expect(j.score).to.equal(null));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreNewCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreNewCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 8 - Logged-out user cannot get a score",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const j = pm.response.json();",
+              "pm.test('Body is exactly the authentication error', () => pm.expect(j).to.deep.equal({error: 'Authentication required.'}));",
+              "pm.test('No score or factors', () => { pm.expect(j).to.not.have.property('score'); pm.expect(j).to.not.have.property('factors'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scoreCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Login as scoreCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "scoreCred"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 9 - Cannot get another user's score",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const j = pm.response.json();",
+              "pm.test('Body is exactly the forbidden error', () => pm.expect(j).to.deep.equal({error: 'Forbidden.'}));",
+              "pm.test('No score or factors', () => { pm.expect(j).to.not.have.property('score'); pm.expect(j).to.not.have.property('factors'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/months_covered.php?username=scorePartCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "months_covered.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "scorePartCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": "Slushie2026!"
+    },
+    {
+      "key": "bank_id",
+      "value": ""
+    },
+    {
+      "key": "card_id",
+      "value": ""
+    },
+    {
+      "key": "paycheck_id",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    }
+  ]
+}
