@@ -219,7 +219,11 @@ $monthLbl = strtoupper(date('F Y'));
      Transactions' list grows, and the calendar's day cells grow. */
   .sec-budgets>.sec-row{flex:1 1 auto}
   .sec-budgets>.card{flex:none}
-  .sec-budgets .tile-spent,.sec-budgets .streak{display:flex;flex-direction:column;justify-content:center}
+  /* labels stay at the top of each tile; any extra height goes around the donut / streak body instead */
+  .sec-budgets .tile-spent,.sec-budgets .streak{display:flex;flex-direction:column;justify-content:flex-start}
+  .sec-budgets .tile-spent .donut-row{margin-top:auto;margin-bottom:auto;padding-top:12px}
+  .sec-budgets .streak .streak-body{margin-top:auto}
+  .sec-budgets .streak .streak-foot{margin-bottom:auto}
   .sec-bills>.bill-reminders{flex:1 1 auto;display:flex;flex-direction:column}
   .sec-bills .bill-reminders-list{flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-start}
   .sec-transactions>.card{flex:1 1 auto;display:flex;flex-direction:column}
@@ -549,18 +553,20 @@ $monthLbl = strtoupper(date('F Y'));
 
   /* Budgets, visual pass: donut for spending share, icon + colored bar per category.
      Category colors avoid grape so grape always means "over budget". */
-  body{--s0:#48BBF5;--s1:#22C55E;--s2:#8fd4f8;--s3:#86EFAC;--s4:#7C93C3;--so:#4A5566}
-  :root[data-mode="light"] body{--s0:#2a9fe0;--s1:#16A34A;--s2:#7cc7ee;--s3:#4ADE80;--s4:#5B74A8;--so:#A9B5C4}
+  body{--s0:#6EC4F5;--s1:#9B8AFB;--s2:#4CC77A;--s3:#A9DDFA;--s4:#C9C0FD;--so:#2E3744}
+  :root[data-mode="light"] body{--s0:#2a9fe0;--s1:#7a66f0;--s2:#16A34A;--s3:#7cc7ee;--s4:#b3a7fb;--so:#C3CDD8}
   .share-key .s0{background:var(--s0)}.share-key .s1{background:var(--s1)}.share-key .s2{background:var(--s2)}
   .share-key .s3{background:var(--s3)}.share-key .s4{background:var(--s4)}.share-key .so{background:var(--so)}
-  .donut-row{display:flex;align-items:center;gap:16px;margin-top:14px;flex-wrap:wrap}
-  .donut{width:96px;height:96px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--border)}
-  .donut-hole{width:68px;height:68px;border-radius:50%;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
-  .donut-hole b{font-size:20px;font-weight:700;color:var(--text)}
-  .donut-hole span{font-size:10px;color:var(--muted)}
-  .donut-row .share-key{margin-top:0;flex:1 1 110px;min-width:0}
-  .share-key li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .share-key li b{color:var(--text);font-weight:600}
+  .donut-row{display:flex;align-items:center;gap:22px;margin-top:12px;flex-wrap:wrap}
+  .sec .tile-spent .big{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .donut{width:124px;height:124px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--border)}
+  .donut-hole{width:94px;height:94px;border-radius:50%;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+  .donut-hole b{font-size:20px;font-weight:700;color:var(--text);letter-spacing:-.3px;margin:1px 0}
+  .donut-hole span{font-size:11px;color:var(--muted)}
+  .donut-row .share-key{margin-top:0;flex:0 1 auto;min-width:0;gap:10px;font-size:14px;color:var(--text)}
+  .donut-row .share-key i{width:11px;height:11px}
+  .share-key li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .share-key li b{color:var(--text);font-weight:500}
   .catrow{display:flex;align-items:center;gap:12px}
   .catbody{flex:1;min-width:0}
   .cat-ic{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
@@ -707,12 +713,18 @@ $monthLbl = strtoupper(date('F Y'));
               ?>
               <div class="donut-row">
                 <div class="donut" aria-hidden="true"<?php if ($stops): ?> style="background:conic-gradient(<?= implode(',', $stops) ?>)"<?php endif; ?>>
-                  <div class="donut-hole"><b><?= count($categories) ?></b><span>categor<?= count($categories) === 1 ? 'y' : 'ies' ?></span></div>
+                  <?php
+                    // Center label: whole amount (exact total stays in .big for screen readers).
+                    $centerAmt = isset($currency) ? money_format(isset($displaySpentTotal) && $spentTotal !== null ? (string) $displaySpentTotal : '0', $currency) : '';
+                    [$centerNum, $centerCur] = array_pad(explode(' ', $centerAmt, 2), 2, '');
+                    $centerNum = explode('.', $centerNum)[0];
+                  ?>
+                  <div class="donut-hole"><span>Spent</span><b><?= e($centerNum !== '' ? $centerNum : '0') ?></b><span><?= e($centerCur) ?></span></div>
                 </div>
                 <?php if ($slices): ?>
                   <ul class="share-key">
                     <?php foreach (array_slice($slices, 0, 4) as $sl): ?>
-                      <li><i class="<?= $sl['cls'] ?>"></i><span><?= e($sl['name']) ?></span><b><?= (int) round($sl['pct']) ?>%</b></li>
+                      <li><i class="<?= $sl['cls'] ?>"></i><span><?= e($sl['name']) ?> <b><?= (int) round($sl['pct']) ?>%</b></span></li>
                     <?php endforeach; ?>
                   </ul>
                 <?php endif; ?>
