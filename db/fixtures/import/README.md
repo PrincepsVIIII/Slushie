@@ -2,9 +2,9 @@
 
 ## Capital One
 
-These fixtures support the planned Capital One backend importer. Adding the
-fixtures alone does not enable `bank=capital_one`; the results below are acceptance
-expectations for the later parser and endpoint changes.
+These fixtures support the Capital One backend parser. Endpoint integration and
+database category mapping are still pending; `bank=capital_one` is not enabled
+yet. The API results below are acceptance expectations for that integration.
 
 All Capital One fixtures use synthetic data. The original private exports are not
 included. Use the files from this directory when selecting uploads in Postman or
@@ -98,3 +98,18 @@ Every successful import appends rows, including repeated uploads. Compare IDs
 and counts before and after each request; do not assume the test account starts
 empty. Rejected imports must leave both IDs and counts unchanged. These files
 also support the planned authentication, CSRF, and cross-account isolation tests.
+
+### Parser verification
+
+From the repository root, run
+`php -d extension=mbstring backend/tests/test_capital_one_import.php` (omit
+`-d extension=mbstring` if that extension is already enabled). The suite uses only
+these synthetic fixtures and in-memory streams; no database or server is needed.
+
+The parser returns normalized transaction rows with `transaction_date` and
+`bank_category`. It assigns `Income` to recognized checking income and otherwise
+defaults to `Other`; the later insertion step will map card bank categories using
+the database. Card posted dates/identifiers may be blank and become null. Checking
+years use `20YY`, and its account-number/balance fields are discarded. Invalid
+data throws `InvalidArgumentException('Invalid CSV format.', 400)` without returning
+a partial batch; size/record/row limits throw `LengthException` with code `413`.
