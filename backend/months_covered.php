@@ -19,6 +19,15 @@ declare(strict_types=1);
  *                       emergency_fund (months_covered, 6 months = 100),
  *                       savings_rate (this month's savings rate, 20% = 100) and
  *                       debt_load (100 - credit utilization, 0% used = 100)
+ *   spending_stability = how steady spending was over the last 6 full calendar
+ *                       months (spending counted as the savings rate counts
+ *                       expenses): 100 - the coefficient of variation in percent,
+ *                       kept within 0-100, or null with fewer than 3 months of
+ *                       spending. It is shown on its own and is not in the score.
+ *   improvements      = the factors that would raise the score most, most points
+ *                       first: [{factor, points, tip}], where points is how much
+ *                       the score would rise if that factor reached 100; [] when
+ *                       there is nothing to improve
  * Every query is a prepared statement scoped to the logged-in user.
  */
 
@@ -33,6 +42,14 @@ const MONTHSCOVERED_CATEGORIES = ['Housing and bills', 'Groceries', 'Transport',
 const MONTHSCOVERED_WINDOW_MONTHS = 3;
 const MONTHSCOVERED_GOAL_MONTHS = 6;   // a full emergency fund scores 100
 const MONTHSCOVERED_GOAL_SAVINGS_RATE = 20;   // #337: a 20% savings rate scores 100
+const MONTHSCOVERED_STABILITY_MONTHS = 6;   // #337: full months looked at for spending stability
+const MONTHSCOVERED_STABILITY_MIN_MONTHS = 3;   // #337: months with spending needed for a stability figure
+// #337: what to tell the user for each factor that can raise the score, in tie-break order
+const MONTHSCOVERED_TIPS = [
+    'emergency_fund' => 'Build your emergency fund to 6 months of essentials.',
+    'savings_rate' => "Save at least 20% of this month's income.",
+    'debt_load' => 'Pay down your credit card balances.',
+];
 
 function monthscovered_json(mixed $data, int $status = 200): never
 {
@@ -147,6 +164,68 @@ function monthscovered_score(array $factors): ?int
     return $weights > 0 ? (int) round($total / $weights) : null;
 }
 
+/**
+ * Spending in each of the last 6 full calendar months (this month left out), newest first.
+ * Each month is totalled with savings_rate_total(..., false, ...), so it counts spending
+ * the same way the savings rate counts expenses (no income, no card payments).
+ */
+function monthscovered_monthly_spending(PDO $pdo, int $userId, ?DateTimeImmutable $today = null): array
+{
+    $today ??= new DateTimeImmutable('today', new DateTimeZone('America/New_York'));
+    $thisMonth = $today->modify('first day of this month');
+    $spending = [];
+    for ($n = 1; $n <= MONTHSCOVERED_STABILITY_MONTHS; $n++) {
+        $monthStart = $thisMonth->modify("-{$n} months");
+        $monthEnd = $monthStart->modify('last day of this month');
+        $spending[] = savings_rate_total($pdo, $userId, false, $monthStart, $monthEnd);
+    }
+    return $spending;
+}
+
+/**
+ * Spending stability, 0-100: 100 - (population standard deviation / average * 100) of the
+ * months with spending above 0, rounded and kept within 0-100. Steady spending scores 100.
+ * Returns null when fewer than 3 months have spending.
+ */
+function monthscovered_spending_stability(array $monthlySpending): ?int
+{
+    $months = array_values(array_filter($monthlySpending, static fn(float $amount): bool => $amount > 0));
+    $count = count($months);
+    if ($count < MONTHSCOVERED_STABILITY_MIN_MONTHS) {
+        return null;
+    }
+    $average = array_sum($months) / $count;
+    $variance = array_sum(array_map(static fn(float $amount): float => ($amount - $average) ** 2, $months)) / $count;
+    $variation = sqrt($variance) / $average * 100;
+    return (int) round(max(0, min(100 - $variation, 100)));
+}
+
+/**
+ * What will move the score most: for each factor that is not null and below 100, how many
+ * points the score would rise if that factor reached 100, i.e. round((100 - factor) / the
+ * number of factors that are not null). Factors worth 0 points are left out. Sorted most
+ * points first; ties keep the order emergency_fund, savings_rate, debt_load.
+ * Returns a list of ['factor' => name, 'points' => int, 'tip' => string], or [] when every
+ * factor is null or already 100.
+ */
+function monthscovered_improvements(array $factors): array
+{
+    $scored = array_filter($factors, static fn(?int $score): bool => $score !== null);
+    $improvements = [];
+    foreach (MONTHSCOVERED_TIPS as $name => $tip) {
+        $score = $scored[$name] ?? null;
+        if ($score === null || $score >= 100) {
+            continue;
+        }
+        $points = (int) round((100 - $score) / count($scored));
+        if ($points > 0) {
+            $improvements[] = ['factor' => $name, 'points' => $points, 'tip' => $tip, 'order' => count($improvements)];
+        }
+    }
+    usort($improvements, static fn(array $a, array $b): int => [$b['points'], $a['order']] <=> [$a['points'], $b['order']]);
+    return array_map(static fn(array $item): array => ['factor' => $item['factor'], 'points' => $item['points'], 'tip' => $item['tip']], $improvements);
+}
+
 function monthscovered_handle_request(string $method): void
 {
     if ($method !== 'GET') {
@@ -210,6 +289,9 @@ function monthscovered_handle_request(string $method): void
                 ['score' => $factors['debt_load'], 'weight' => 1],
             ]),
             'factors' => $factors,
+            // #337: shown alongside the score; neither one changes it
+            'spending_stability' => monthscovered_spending_stability(monthscovered_monthly_spending($pdo, $authId)),
+            'improvements' => monthscovered_improvements($factors),
         ]);
     } catch (Throwable $error) {
         error_log('Slushie months covered error: ' . $error->getMessage());
@@ -220,7 +302,7 @@ function monthscovered_handle_request(string $method): void
 /**
  * Seed the months covered test users (card #272) and the financial health score test
  * users (card #337). Transactions are dated relative to today so the last 3 full months
- * and this month always line up. Account rows are [name, type, balance] or, for credit
+ * (6 for spending stability) and this month always line up. Account rows are [name, type, balance] or, for credit
  * cards, [name, type, balance, credit limit]. Each user's accounts and transactions are
  * cleared and re-created, so re-seeding is safe.
  */
@@ -334,6 +416,18 @@ function monthscovered_seed(PDO $pdo): void
             'password' => 'Slushie2026!',
             'accounts' => [],
             'transactions' => [],
+        ],
+        'bumpyCred' => [   // uneven spending: 1000 / 3000 each month for 6 months, stability 50
+            'password' => 'Slushie2026!',
+            'accounts' => [],
+            'transactions' => [
+                [1, 'Best Buy', 'Shopping', '1000.00'],
+                [2, 'Best Buy', 'Shopping', '3000.00'],
+                [3, 'Best Buy', 'Shopping', '1000.00'],
+                [4, 'Best Buy', 'Shopping', '3000.00'],
+                [5, 'Best Buy', 'Shopping', '1000.00'],
+                [6, 'Best Buy', 'Shopping', '3000.00'],
+            ],
         ],
         'healthdev' => [   // user story #105 on cattle: score 57, room to raise every factor
             'password' => 'Slushie2026!',
