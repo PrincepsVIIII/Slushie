@@ -1,12 +1,13 @@
 :root {
-  --bg-left: #12171b;
-  --bg-right: #0f1113;
-  --field-bg: #1f2328;
-  --field-border: #2b3036;
+  /* Slushie theme: navy, slushie blue, money green, grape */
+  --bg-left: #16284F;
+  --bg-right: #000000;
+  --field-bg: #11161D;
+  --field-border: #2A3441;
   --text: #ffffff;
-  --muted: #8b939c;
-  --accent: #f7684a;
-  --accent-soft: #ff8a70;
+  --muted: #8E9AAA;
+  --accent: #48BBF5;
+  --accent-soft: #48BBF5;
   --error: #ff8a80;
 }
 
@@ -26,6 +27,7 @@ body {
 /* ---------- Left brand panel ---------- */
 .brand-panel {
   background: var(--bg-left);
+  color: #ffffff;
   display: flex;
   align-items: center;
   padding: 0 80px;
@@ -33,10 +35,10 @@ body {
 .brand-inner { max-width: 460px; }
 
 .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
-.logo-text { font-size: 22px; font-weight: 600; }
+.logo-text { display: block; width: auto; height: 40px; }
 
 .headline { font-size: 38px; line-height: 1.15; font-weight: 600; margin: 0 0 22px; letter-spacing: -0.01em; }
-.lede { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 30px; }
+.lede { color: #C9D3E3; font-size: 14px; line-height: 1.6; margin: 0 0 30px; }
 
 .features { list-style: none; margin: 0; padding: 0; }
 .features li {
@@ -108,13 +110,13 @@ h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; }
 .check input:checked + .box::after {
   content: ""; position: absolute; left: 5px; top: 1px;
   width: 5px; height: 10px;
-  border: solid #1a1a1a; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  border: solid #0B2440; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 .check input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .btn-primary {
   width: 100%; height: 50px;
-  background: var(--accent); color: #1a0f0c;
+  background: var(--accent); color: #0B2440;
   border: 0; border-radius: 8px;
   font: inherit; font-size: 14px; font-weight: 600;
   cursor: pointer; transition: filter .15s;
@@ -129,4 +131,18 @@ h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }
   .brand-panel { display: none; }
+}
+
+/* ---------- Light mode: follows the device setting. The navy brand panel stays the same. ---------- */
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-right: #ffffff;
+    --field-bg: #F3F7FB;
+    --field-border: #DCE5EE;
+    --text: #16284F;
+    --muted: #5B6B82;
+    --error: #c2410c;
+  }
+  .btn-primary:focus-visible { outline-color: #16284F; }
+  .forgot, .alt a { color: #1479b8; }
 }
