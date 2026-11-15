@@ -546,6 +546,44 @@ $monthLbl = strtoupper(date('F Y'));
   }
   .sec.spending-calendar-widget .calendar-widget-heading{margin-bottom:8px}
   .sec.spending-calendar-widget>.ch{margin-bottom:8px}
+
+  /* Budgets, visual pass: donut for spending share, icon + colored bar per category.
+     Category colors avoid grape so grape always means "over budget". */
+  body{--s0:#48BBF5;--s1:#22C55E;--s2:#8fd4f8;--s3:#86EFAC;--s4:#7C93C3;--so:#4A5566}
+  :root[data-mode="light"] body{--s0:#2a9fe0;--s1:#16A34A;--s2:#7cc7ee;--s3:#4ADE80;--s4:#5B74A8;--so:#A9B5C4}
+  .share-key .s0{background:var(--s0)}.share-key .s1{background:var(--s1)}.share-key .s2{background:var(--s2)}
+  .share-key .s3{background:var(--s3)}.share-key .s4{background:var(--s4)}.share-key .so{background:var(--so)}
+  .donut-row{display:flex;align-items:center;gap:16px;margin-top:14px;flex-wrap:wrap}
+  .donut{width:96px;height:96px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--border)}
+  .donut-hole{width:68px;height:68px;border-radius:50%;background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+  .donut-hole b{font-size:20px;font-weight:700;color:var(--text)}
+  .donut-hole span{font-size:10px;color:var(--muted)}
+  .donut-row .share-key{margin-top:0;flex:1 1 110px;min-width:0}
+  .share-key li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .share-key li b{color:var(--text);font-weight:600}
+  .catrow{display:flex;align-items:center;gap:12px}
+  .catbody{flex:1;min-width:0}
+  .cat-ic{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+    color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+  .cat-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .catrow.s0{--c:var(--s0)}.catrow.s1{--c:var(--s1)}.catrow.s2{--c:var(--s2)}.catrow.s3{--c:var(--s3)}.catrow.s4{--c:var(--s4)}.catrow.so{--c:var(--so)}
+  .catrow .dot{display:none}
+  .sec .catrow .bar{height:8px;border-radius:99px}
+  .sec .catrow .bar i{border-radius:99px;background:var(--c)}
+  .sec .catrow.is-over .bar i{background:var(--grape)}
+
+  /* Paycheck countdown, visual pass: green tint, cash icon badge, big number. Still one slim row. */
+  .sec .paycheck-tile{grid-template-columns:auto 1fr auto;column-gap:14px;padding:12px 16px;
+    background:color-mix(in srgb,var(--success) 10%,var(--raised));border:1px solid color-mix(in srgb,var(--success) 35%,transparent)}
+  .sec .paycheck-tile .tile-ic{display:flex;position:static;grid-column:1;grid-row:1 / 3;width:42px;height:42px;border-radius:50%;
+    background:var(--success);color:#06210f}
+  .sec .paycheck-tile .tile-ic svg{width:22px;height:22px}
+  .sec .paycheck-tile .lbl{grid-column:2;color:var(--success)}
+  .sec .paycheck-tile #paycheck-countdown-sub{grid-column:2}
+  .sec .paycheck-tile #paycheck-countdown{grid-column:3;font-size:34px}
+  .sec .paycheck-tile #paycheck-countdown.unconfigured{font-size:14px;font-weight:600;color:var(--text)}
+  .sec .paycheck-tile:hover{border-color:var(--success)}
+  :root[data-mode="light"] .sec .paycheck-tile .lbl,:root[data-mode="light"] .sec .paycheck-tile #paycheck-countdown.configured{color:#15803D}
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
@@ -647,29 +685,38 @@ $monthLbl = strtoupper(date('F Y'));
               </div>
               <div class="sub">
                 <?php if ($spentTotal !== null): ?>
-                  <?= count($categories) ?> categor<?= count($categories) === 1 ? 'y' : 'ies' ?> in <?= e($monthLbl) ?>
+                  So far in <?= e($monthLbl) ?>
                 <?php else: ?>
                   Nothing recorded for <?= e($monthLbl) ?> yet
                 <?php endif; ?>
               </div>
               <?php
-                // Share of this month's spending by category, drawn as one segmented bar.
+                // Share of this month's spending by category, drawn as a donut (top 5, the rest grouped as Other).
                 $shareTotal = 0.0;
                 foreach ($categories as $row) { $shareTotal += max(0.0, (float) $row['spent']); }
+                $slices = [];
+                if ($shareTotal > 0) {
+                  foreach (array_slice($categories, 0, 5) as $k => $row) {
+                    $slices[] = ['name' => (string) $row['category'], 'pct' => max(0.0, (float) $row['spent']) / $shareTotal * 100, 'cls' => 's' . $k];
+                  }
+                  $rest = 100 - array_sum(array_column($slices, 'pct'));
+                  if (count($categories) > 5 && $rest > 0.05) { $slices[] = ['name' => 'Other', 'pct' => $rest, 'cls' => 'so']; }
+                }
+                $stops = []; $at = 0.0;
+                foreach ($slices as $sl) { $to = $at + $sl['pct']; $stops[] = 'var(--' . $sl['cls'] . ') ' . round($at, 2) . '% ' . round($to, 2) . '%'; $at = $to; }
               ?>
-              <?php if ($shareTotal > 0): ?>
-                <div class="share" aria-hidden="true">
-                  <?php foreach (array_slice($categories, 0, 5) as $k => $row):
-                        $w = max(0.0, (float) $row['spent']) / $shareTotal * 100; ?>
-                    <i class="s<?= $k ?>" style="width:<?= round($w, 2) ?>%" title="<?= e($row['category']) ?>"></i>
-                  <?php endforeach; ?>
+              <div class="donut-row">
+                <div class="donut" aria-hidden="true"<?php if ($stops): ?> style="background:conic-gradient(<?= implode(',', $stops) ?>)"<?php endif; ?>>
+                  <div class="donut-hole"><b><?= count($categories) ?></b><span>categor<?= count($categories) === 1 ? 'y' : 'ies' ?></span></div>
                 </div>
-                <ul class="share-key">
-                  <?php foreach (array_slice($categories, 0, 3) as $k => $row): ?>
-                    <li><i class="s<?= $k ?>"></i><span><?= e($row['category']) ?></span><b><?= (int) round(max(0.0, (float) $row['spent']) / $shareTotal * 100) ?>%</b></li>
-                  <?php endforeach; ?>
-                </ul>
-              <?php endif; ?>
+                <?php if ($slices): ?>
+                  <ul class="share-key">
+                    <?php foreach (array_slice($slices, 0, 4) as $sl): ?>
+                      <li><i class="<?= $sl['cls'] ?>"></i><span><?= e($sl['name']) ?></span><b><?= (int) round($sl['pct']) ?>%</b></li>
+                    <?php endforeach; ?>
+                  </ul>
+                <?php endif; ?>
+              </div>
             </div>
             <!-- No-Spend Streak (user story #77). Filled in by frontend/no-spend-streak.js. -->
             <section class="card streak" id="no-spend-streak" data-owner="77" tabindex="0" role="button" aria-labelledby="streak-title streak-count" aria-describedby="streak-sass" aria-busy="true">
@@ -726,17 +773,20 @@ $monthLbl = strtoupper(date('F Y'));
                    <a href="transactions.php" style="color:var(--accent)">See all transactions</a></p>
               </div>
             <?php else: ?>
-              <?php foreach ($categories as $row):
+              <?php foreach ($categories as $k => $row):
                     $p   = pct((string) $row['spent'], (string) $row['budget']);
                     $cls = $p >= 100 ? '' : ($p >= 85 ? 'near' : 'ok');
               ?>
-                <div class="catrow">
+                <div class="catrow <?= $k < 5 ? 's' . $k : 'so' ?><?= $cls === '' ? ' is-over' : '' ?>">
+                  <span class="cat-ic" data-category="<?= e($row['category']) ?>" aria-hidden="true"><?= e(strtoupper(substr((string) $row['category'], 0, 1))) ?></span>
+                  <div class="catbody">
                   <div class="catline">
                     <span class="catname"><i class="dot <?= $cls === '' ? 'over' : $cls ?>"></i><?= e($row['category']) ?>
                       <?php if ((float) $row['budget'] > 0): ?><em class="pill <?= $cls === '' ? 'over' : $cls ?>"><?= $p >= 100 ? 'Over' : $p . '%' ?></em><?php endif; ?></span>
                     <span class="amt"><?= e(money_format($row['displaySpent'], $currency)) ?><span class="of">of <?= e(money_format($row['displayAmount'], $currency)) ?></span></span>
                   </div>
                   <div class="bar"><i class="<?= $cls ?>" style="width:<?= min(100, max(0, $p)) ?>%"></i></div>
+                  </div>
                 </div>
               <?php endforeach; ?>
             <?php endif; ?>
@@ -873,6 +923,14 @@ $monthLbl = strtoupper(date('F Y'));
 </dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/spending-calendar-widget.js"></script>
+<script type="module">
+  import {iconFor} from './frontend/category_icons.js';
+  document.querySelectorAll('.cat-ic[data-category]').forEach(el => {
+    const icon = iconFor(el.dataset.category);
+    // icon.svg is a fixed string from category_icons.js, never user input
+    el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon.svg + '</svg>';
+  });
+</script>
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/payday.js"></script>
 <script type="module" src="frontend/roast.js"></script>
