@@ -2,9 +2,12 @@
 
 ## Capital One
 
-These fixtures support the Capital One backend parser. Endpoint integration and
-database category mapping are still pending; `bank=capital_one` is not enabled
-yet. The API results below are acceptance expectations for that integration.
+The backend accepts these Capital One exports through
+`POST /api/transaction_import.php`. Send the session cookie, a fresh token from
+`GET /api/csrf.php` in `X-CSRF-Token`, and multipart fields `bank=capital_one` and
+`file`. Card purchase categories use the existing database `category_map`; income
+and excluded payments retain their parser classification. KeyBank remains the
+default when `bank` is omitted.
 
 All Capital One fixtures use synthetic data. The original private exports are not
 included. Use the files from this directory when selecting uploads in Postman or
@@ -97,19 +100,34 @@ neither row. Existing transactions must remain unchanged.
 Every successful import appends rows, including repeated uploads. Compare IDs
 and counts before and after each request; do not assume the test account starts
 empty. Rejected imports must leave both IDs and counts unchanged. These files
-also support the planned authentication, CSRF, and cross-account isolation tests.
+also support authentication, CSRF, and cross-account isolation tests.
 
-### Parser verification
+### Backend verification
 
-From the repository root, run
-`php -d extension=mbstring backend/tests/test_capital_one_import.php` (omit
-`-d extension=mbstring` if that extension is already enabled). The suite uses only
-these synthetic fixtures and in-memory streams; no database or server is needed.
+From the repository root, run:
+
+```sh
+python backend/tests/test_capital_one_import_api.py --db-port 3307
+```
+
+Use the port of a local MySQL/MariaDB test server. The suite requires Python 3,
+PHP CLI with `pdo_mysql` and `mbstring`, and database privileges to create/drop a
+test database and its tables/triggers. It enables `mbstring` for its PHP processes
+if the extension is installed but disabled. Set `SLUSHIE_TEST_DB_USER` and
+`SLUSHIE_TEST_DB_PASS` if needed; the defaults are `root` and an empty password.
+
+The suite uses a randomly named disposable database, a temporary copy of the app,
+and isolated PHP sessions. It never reads the checkout's `config.php` or connects
+to a public server. It cleans up its database, PHP server, and temporary files on
+completion. Checks cover real multipart uploads, category mapping, owner-only
+reads, rejected imports, duplicate uploads, and rollback after an SQL failure on
+the second row. Both explicit and default KeyBank uploads are regression-checked.
 
 The parser returns normalized transaction rows with `transaction_date` and
 `bank_category`. It assigns `Income` to recognized checking income and otherwise
-defaults to `Other`; the later insertion step will map card bank categories using
-the database. Card posted dates/identifiers may be blank and become null. Checking
-years use `20YY`, and its account-number/balance fields are discarded. Invalid
+defaults to `Other`; the insertion step maps card bank categories using the
+database within the same transaction as the inserts. Card posted dates/identifiers
+may be blank and become null. Checking years use `20YY`, and its account-number/
+balance fields are discarded. Invalid
 data throws `InvalidArgumentException('Invalid CSV format.', 400)` without returning
 a partial batch; size/record/row limits throw `LengthException` with code `413`.
