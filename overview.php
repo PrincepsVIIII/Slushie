@@ -208,19 +208,32 @@ $monthLbl = strtoupper(date('F Y'));
   /* Sections: one per sidebar page. The section is the card; widgets inside sit on a raised tile. */
   /* Budgets (wide) + Spending calendar on top, Transactions + Bills below.
      Sections in a row stretch to the same height so there are no gaps. */
-  /* One 6-column grid that reflows with the window width (and with browser zoom):
-       wide:   Budgets (4) + Calendar (2), then Transactions (3) + Bills (3)
-       medium: Budgets (6), then Calendar (3) + Bills (3), then Transactions (6)
-       phone:  everything stacked */
-  .secs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;align-items:start;margin-bottom:16px}
-  .sec-budgets{grid-column:span 4;align-self:stretch}
-  .sec-calendar{grid-column:span 2;align-self:stretch}
-  .sec-transactions,.sec-bills{grid-column:span 3}
-  @media (max-width:1240px){
-    .sec-budgets,.sec-transactions{grid-column:span 6}
-    .sec-calendar,.sec-bills{grid-column:span 3}
-    .sec-bills{order:3}.sec-transactions{order:4}
-  }
+  /* Two rows: Budgets + Spending calendar, then Transactions + Bills.
+     Both boxes in a row are always the same height; inside each box the last widget
+     stretches to the bottom so there is never a gap between a widget and its box. */
+  .secs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:stretch;margin-bottom:16px}
+  .secs>.sec{display:flex;flex-direction:column}
+  /* Rows: Budgets + Bills, then Transactions + Spending calendar (pairs with similar heights).
+     When one box in a row is taller, the other absorbs the difference in a place that
+     still looks intentional: Budgets' top tiles grow, Bills' reminders panel grows,
+     Transactions' list grows, and the calendar's day cells grow. */
+  .sec-budgets>.sec-row{flex:1 1 auto}
+  .sec-budgets>.card{flex:none}
+  .sec-budgets .tile-spent,.sec-budgets .streak{display:flex;flex-direction:column;justify-content:center}
+  .sec-bills>.bill-reminders{flex:1 1 auto;display:flex;flex-direction:column}
+  .sec-bills .bill-reminders-list{flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-start}
+  .sec-transactions>.card{flex:1 1 auto;display:flex;flex-direction:column}
+  /* empty states sit in the middle of their panel so leftover space reads as intentional */
+  .sec-transactions>.card .stub{margin:auto;text-align:center;max-width:300px;padding:18px 0;font-size:13px}
+  .sec-transactions>.card .stub::before,.sec-bills .bill-reminders-empty::before{content:"";display:block;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;
+    background:var(--surface) center/18px no-repeat}
+  .sec-transactions>.card .stub::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322C55E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-3-3M17 17H4l3 3'/%3E%3C/svg%3E")}
+  .sec-bills .bill-reminders-empty{text-align:center;padding:18px 0;margin:auto}
+  .sec-bills .bill-reminders-empty::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239B8AFB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E")}
+  .sec-transactions>.paycheck-tile{flex:none}
+  .sec-calendar{display:flex;flex-direction:column}
+  .sec-calendar .calendar-days{flex:1 1 auto;grid-auto-rows:minmax(34px,1fr)}
+  @media (max-width:1240px){.secs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
   .sec{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;
        display:flex;flex-direction:column;gap:12px;min-width:0}
   .sec-h{display:flex;align-items:center;gap:9px}
@@ -316,8 +329,7 @@ $monthLbl = strtoupper(date('F Y'));
   .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
   .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
-  @media (max-width:700px){.secs .sec{grid-column:1 / -1;order:0}}
-  @media (max-width:980px){.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
+  @media (max-width:980px){.secs{grid-template-columns:1fr}.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 
   /* ================= Slushie theme for the Overview =================
      Navy, slushie blue, money green, grape. Values sit on body so they win over the
@@ -406,16 +418,16 @@ $monthLbl = strtoupper(date('F Y'));
   #paycheck-countdown{color:var(--success)}
   .sec .paycheck-tile{display:flex;flex-direction:column;justify-content:center}
   .sec .paycheck-tile #paycheck-countdown{font-size:44px}
-  .sec .tile-spent{display:flex;flex-direction:column}
-  .sec .tile-spent .share{margin-top:auto}
-  .sec .tile-spent .sub{margin-bottom:14px}
   /* spent: category share bar */
   .share{display:flex;gap:3px;height:8px;margin-top:14px;border-radius:4px;overflow:hidden}
   .share i{display:block;height:100%;border-radius:2px;min-width:4px}
   .share .s0{background:var(--accent)}.share .s1{background:var(--grape)}.share .s2{background:var(--success)}
   .share .s3{background:#8fd4f8}.share .s4{background:#c9c0fd}
   /* category rows: dot + status pill */
-  .catname{display:inline-flex;align-items:center;gap:8px}
+  .catname{display:inline-flex;align-items:center;gap:8px;min-width:0}
+  /* narrow screens: the amount drops to its own line instead of spilling out of the card */
+  .catline{flex-wrap:wrap;row-gap:2px}
+  .catline .amt{margin-left:auto}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
   .dot.over{background:var(--grape)}
   .pill{font-style:normal;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--accent-tint);color:var(--accent)}
@@ -490,6 +502,50 @@ $monthLbl = strtoupper(date('F Y'));
   @media (prefers-reduced-motion:reduce){
     #roast-card .roast-flame .roast-ic,#roast-card .roast-flame.burst,#roast-card .roast-flame.burst .roast-ic,#roast-card .roast-flame.burst i{animation:none}
   }
+
+  /* ===== spacing + readability pass ===== */
+  /* secondary text: lighter gray in dark mode, darker slate in light mode so it reads easily */
+  body{--muted:#B4C0CF;--subtle:#B4C0CF}
+  :root[data-mode="light"] body{--muted:#44546A;--subtle:#44546A}
+  /* no stretching: each section and widget is only as tall as its content */
+  .sec .tile-spent .share{margin-top:16px}
+  .sec .sec-row{align-items:stretch}
+  /* paycheck countdown: one compact row (label + caption on the left, number on the right) */
+  .sec .paycheck-tile{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:16px;align-items:center;padding:12px 16px}
+  .sec .paycheck-tile .tile-ic{display:none}
+  .sec .paycheck-tile .lbl{grid-column:1;grid-row:1;margin-bottom:2px}
+  .sec .paycheck-tile #paycheck-countdown-sub{grid-column:1;grid-row:2;margin-top:0}
+  .sec .paycheck-tile #paycheck-countdown{grid-column:2;grid-row:1 / 3;font-size:30px}
+
+  /* spent tile: legend under the share bar */
+  .share-key{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:12px;color:var(--muted)}
+  .share-key li{display:flex;align-items:center;gap:8px}
+  .share-key i{width:8px;height:8px;border-radius:50%;flex:none}
+  .share-key span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .share-key b{color:var(--text);font-weight:600}
+  .share-key .s0{background:var(--accent)}.share-key .s1{background:var(--grape)}.share-key .s2{background:var(--success)}
+
+  /* Bills: the total is one compact row (label + caption left, amount right), like the paycheck row */
+  .sec .tile[data-owner="bills-story"]{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:16px;align-items:center;padding:12px 16px}
+  .sec .tile[data-owner="bills-story"] .tile-ic{display:none}
+  .sec .tile[data-owner="bills-story"] .lbl{grid-column:1;grid-row:1;margin-bottom:2px}
+  .sec .tile[data-owner="bills-story"] #bills-caption{grid-column:1;grid-row:2;margin-top:0}
+  .sec .tile[data-owner="bills-story"] #bills-total{grid-column:2;grid-row:1 / 3;font-size:26px}
+  .sec .bill-row{padding:9px 0}
+  /* calendar a touch tighter */
+  .sec.spending-calendar-widget .calendar-day,.sec.spending-calendar-widget .calendar-blank{min-height:34px}
+  /* desktop: tighter calendar so it does not force the Transactions box taller than its content */
+  @media (min-width:981px){
+    .sec.spending-calendar-widget .calendar-day{padding:3px 2px;gap:1px}
+    .sec.spending-calendar-widget .calendar-day-number{width:20px;height:20px}
+    .sec.spending-calendar-widget .calendar-widget-navigation button{width:32px;height:32px;min-height:32px}
+    .sec.spending-calendar-widget .calendar-widget-heading{margin-bottom:6px}
+    .sec.spending-calendar-widget .calendar-widget-legend{margin-top:8px}
+    .sec-transactions .txrow{padding:15px 0}
+    .sec-transactions .txrow:first-of-type{padding-top:8px}
+  }
+  .sec.spending-calendar-widget .calendar-widget-heading{margin-bottom:8px}
+  .sec.spending-calendar-widget>.ch{margin-bottom:8px}
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
@@ -608,6 +664,11 @@ $monthLbl = strtoupper(date('F Y'));
                     <i class="s<?= $k ?>" style="width:<?= round($w, 2) ?>%" title="<?= e($row['category']) ?>"></i>
                   <?php endforeach; ?>
                 </div>
+                <ul class="share-key">
+                  <?php foreach (array_slice($categories, 0, 3) as $k => $row): ?>
+                    <li><i class="s<?= $k ?>"></i><span><?= e($row['category']) ?></span><b><?= (int) round(max(0.0, (float) $row['spent']) / $shareTotal * 100) ?>%</b></li>
+                  <?php endforeach; ?>
+                </ul>
               <?php endif; ?>
             </div>
             <!-- No-Spend Streak (user story #77). Filled in by frontend/no-spend-streak.js. -->
@@ -682,6 +743,67 @@ $monthLbl = strtoupper(date('F Y'));
           </div>
         </section>
 
+        <section class="sec sec-bills" aria-labelledby="sec-bills">
+          <div class="sec-h"><?= slushie_icon('subscriptions') ?><h2 id="sec-bills">Bills</h2></div>
+          <div class="tile" data-owner="bills-story">
+            <span class="tile-ic grape"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+            <div class="lbl">Bills due soon</div>
+            <div class="big" id="bills-total">&mdash;</div>
+            <div class="sub" id="bills-caption">Loading upcoming bills&hellip;</div>
+          </div>
+          <!-- Bills due soon -->
+          <div class="card bills-widget" data-owner="bills-story">
+            <a href="frontend/bills.php">
+              <div class="ch"><h2>Bills due soon</h2><span class="manage">Manage &rarr;</span></div>
+              <div id="upcoming-bills" aria-live="polite">Loading upcoming bills&hellip;</div>
+            </a>
+            <button class="btn" id="bills-retry" type="button" hidden>Retry</button>
+          </div>
+          <!-- Bill reminders -->
+          <section class="card bill-reminders" id="bill-reminders" aria-label="Bill Reminders" data-owner="bill-reminders">
+            <div class="bill-reminders-header">
+              <h2>Bill Reminders</h2>
+            </div>
+            <div class="bill-reminders-list" id="bill-reminders-list" role="region" aria-label="Active Reminders" aria-live="polite">
+              <p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>
+            </div>
+          </section>
+        </section>
+
+        <section class="sec sec-green sec-transactions" aria-labelledby="sec-transactions">
+          <div class="sec-h"><?= slushie_icon('transactions') ?><h2 id="sec-transactions">Transactions</h2><a href="transactions.php">See all</a></div>
+          <!-- Recent transactions -->
+          <div class="card" data-owner="163">
+            <div class="ch">
+              <h2>Recent transactions</h2>
+            </div>
+            <?php if (count($recent) === 0): ?>
+              <div class="stub">Your three most recent transactions will appear here once you have some.</div>
+            <?php else: ?>
+              <?php foreach ($recent as $t): ?>
+                <?php $in = strtolower(trim((string) $t['category'])) === 'income'; ?>
+                <div class="txrow">
+                  <span class="txav<?= $in ? ' in' : '' ?>" aria-hidden="true"><?= e(strtoupper(substr((string) $t['merchant'], 0, 1))) ?></span>
+                  <div class="txname">
+                    <?= e($t['merchant']) ?>
+                    <small><?= e($t['category']) ?></small>
+                  </div>
+                  <div class="amt<?= $in ? ' in' : '' ?>">
+                    <?= e(money_format($t['displayAmount'], $currency)) ?>
+                    <small><?= e(date('n/j/Y', strtotime((string) $t['transaction_date']))) ?></small>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+          <div class="tile paycheck-tile paycheck-countdown" id="paycheck-countdown-widget" data-owner="79" data-testid="paycheck-countdown-widget" role="button" tabindex="0" aria-label="Paycheck countdown" aria-haspopup="dialog" aria-controls="payday-dialog">
+            <span class="tile-ic green"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg></span>
+            <div class="lbl">Paycheck countdown</div>
+            <div class="big" id="paycheck-countdown" data-testid="paycheck-countdown">&mdash;</div>
+            <div class="sub" id="paycheck-countdown-sub">Loading countdown&hellip;</div>
+          </div>
+        </section>
+
         <section class="card sec sec-grape sec-calendar spending-calendar-widget" data-spending-calendar-widget aria-labelledby="calendar-widget-title">
           <div class="ch sec-h">
             <?= slushie_icon('calendar') ?><h2 id="calendar-widget-title">Spending calendar</h2>
@@ -710,68 +832,6 @@ $monthLbl = strtoupper(date('F Y'));
             <a id="calendar-widget-login" href="frontend/login.php" hidden>Log in</a>
           </div>
           <noscript><p class="calendar-widget-note">Enable JavaScript to view the calendar.</p></noscript>
-        </section>
-
-
-        <section class="sec sec-green sec-transactions" aria-labelledby="sec-transactions">
-          <div class="sec-h"><?= slushie_icon('transactions') ?><h2 id="sec-transactions">Transactions</h2><a href="transactions.php">See all</a></div>
-          <!-- Recent transactions -->
-          <div class="card" data-owner="163">
-            <div class="ch">
-              <h2>Recent transactions</h2>
-            </div>
-            <?php if (count($recent) === 0): ?>
-              <div class="stub">Your three most recent transactions will appear here once you have some.</div>
-            <?php else: ?>
-              <?php foreach ($recent as $t): ?>
-                <?php $in = (float) $t['displayAmount'] > 0; ?>
-                <div class="txrow">
-                  <span class="txav<?= $in ? ' in' : '' ?>" aria-hidden="true"><?= e(strtoupper(substr((string) $t['merchant'], 0, 1))) ?></span>
-                  <div class="txname">
-                    <?= e($t['merchant']) ?>
-                    <small><?= e($t['category']) ?></small>
-                  </div>
-                  <div class="amt<?= $in ? ' in' : '' ?>">
-                    <?= e(money_format($t['displayAmount'], $currency)) ?>
-                    <small><?= e(date('n/j/Y', strtotime((string) $t['transaction_date']))) ?></small>
-                  </div>
-                </div>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          </div>
-          <div class="tile paycheck-tile paycheck-countdown" id="paycheck-countdown-widget" data-owner="79" data-testid="paycheck-countdown-widget" role="button" tabindex="0" aria-label="Paycheck countdown" aria-haspopup="dialog" aria-controls="payday-dialog">
-            <span class="tile-ic green"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></svg></span>
-            <div class="lbl">Paycheck countdown</div>
-            <div class="big" id="paycheck-countdown" data-testid="paycheck-countdown">&mdash;</div>
-            <div class="sub" id="paycheck-countdown-sub">Loading countdown&hellip;</div>
-          </div>
-        </section>
-
-        <section class="sec sec-bills" aria-labelledby="sec-bills">
-          <div class="sec-h"><?= slushie_icon('subscriptions') ?><h2 id="sec-bills">Bills</h2></div>
-          <div class="tile" data-owner="bills-story">
-            <span class="tile-ic grape"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
-            <div class="lbl">Bills due soon</div>
-            <div class="big" id="bills-total">&mdash;</div>
-            <div class="sub" id="bills-caption">Loading upcoming bills&hellip;</div>
-          </div>
-          <!-- Bills due soon -->
-          <div class="card bills-widget" data-owner="bills-story">
-            <a href="frontend/bills.php">
-              <div class="ch"><h2>Bills due soon</h2><span class="manage">Manage &rarr;</span></div>
-              <div id="upcoming-bills" aria-live="polite">Loading upcoming bills&hellip;</div>
-            </a>
-            <button class="btn" id="bills-retry" type="button" hidden>Retry</button>
-          </div>
-          <!-- Bill reminders -->
-          <section class="card bill-reminders" id="bill-reminders" aria-label="Bill Reminders" data-owner="bill-reminders">
-            <div class="bill-reminders-header">
-              <h2>Bill Reminders</h2>
-            </div>
-            <div class="bill-reminders-list" id="bill-reminders-list" role="region" aria-label="Active Reminders" aria-live="polite">
-              <p class="bill-reminders-empty" id="bill-reminders-empty">No upcoming bill reminders.</p>
-            </div>
-          </section>
         </section>
 
       </div>
