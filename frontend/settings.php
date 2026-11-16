@@ -84,7 +84,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   #mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
   /* Income range (card #324) */ #income-range-select{display:block;width:100%;max-width:440px;padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px;font:inherit}#income-range-status:empty{display:none}
-  /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status{margin:12px 0 0}#password-status:empty{margin:0}
+  /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status,#username-status{margin:12px 0 0}#password-status:empty,#username-status:empty{margin:0}
 </style>
 <?php appearance_head(''); ?>
 </head>
@@ -119,7 +119,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a class="who" href="profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -168,6 +168,23 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
         </form>
         <p>Spending Analytics compares your spending with people in this range.</p>
       </section>
+      <section class="card" aria-labelledby="username-title">
+        <h2 id="username-title">Change username</h2>
+        <form id="username-form" novalidate>
+          <div class="field">
+            <label for="new-username">New username</label>
+            <input id="new-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="new-username-error">
+            <p class="error" id="new-username-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="username-current-password">Current password</label>
+            <input id="username-current-password" type="password" autocomplete="current-password" aria-describedby="username-current-password-error">
+            <p class="error" id="username-current-password-error" hidden></p>
+          </div>
+          <button type="submit" class="primary" id="change-username">Change username</button>
+          <p id="username-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
       <section class="card" aria-labelledby="password-title">
         <h2 id="password-title">Change password</h2>
         <form id="password-form" novalidate>
@@ -196,6 +213,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/../partials/money.php'; ?>
 <script type="module" src="settings.js"></script>
+<script type="module" src="change_username.js"></script>
 <script type="module" src="change_password.js"></script>
 <script type="module" src="income-range.js"></script>
 <script type="module" src="avatar.js"></script>
