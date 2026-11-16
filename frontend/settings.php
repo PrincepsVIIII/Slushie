@@ -83,6 +83,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
   #mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
+  /* Income range (card #324) */ #income-range-select{display:block;width:100%;max-width:440px;padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px;font:inherit}#income-range-status:empty{display:none}
   /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status,#username-status{margin:12px 0 0}#password-status:empty,#username-status:empty{margin:0}
 </style>
 <?php appearance_head(''); ?>
@@ -155,6 +156,18 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
         <p>Fixed exchange rates are dated October 8, 2026. Your original amounts and currencies are preserved. New amounts and imports use your selected currency.</p>
         <p>1 Slushie = US$2.25.</p>
       </section>
+      <!-- Income range for the Peer Benchmark on Spending Analytics (user story #52, card #324) -->
+      <section class="card" aria-labelledby="income-range-title">
+        <h2 id="income-range-title">Income range</h2>
+        <form id="income-range-form">
+          <label for="income-range-select">Yearly household income before taxes</label>
+          <select id="income-range-select" disabled><option value="">Loading income ranges…</option></select>
+          <button type="submit" class="primary" id="save-income-range" disabled>Save income range</button>
+          <p class="success" id="income-range-status" role="status" aria-live="polite"></p>
+          <p class="error" id="income-range-error" role="alert" hidden></p>
+        </form>
+        <p>Spending Analytics compares your spending with people in this range.</p>
+      </section>
       <section class="card" aria-labelledby="username-title">
         <h2 id="username-title">Change username</h2>
         <form id="username-form" novalidate>
@@ -202,6 +215,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 <script type="module" src="settings.js"></script>
 <script type="module" src="change_username.js"></script>
 <script type="module" src="change_password.js"></script>
+<script type="module" src="income-range.js"></script>
 <script type="module" src="avatar.js"></script>
 </body>
 </html>
