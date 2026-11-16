@@ -53,6 +53,9 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accounts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -184,18 +187,28 @@ try {
   @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.head-row .btn{min-height:44px}.cats{grid-template-columns:minmax(0,1fr)}}
+  /* Overview-style layout: allocation on the left, Net Worth and Income stacked on the right */
+  .sec-stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .sec-stack>.sec-green{flex:1 1 auto}
+  .sec-stack>.sec-green>.income-widget{flex:1 1 auto}
+  .account-top .allocation-card{flex:1 1 auto}
+  /* Your Accounts: each category card's heading reads as a title, not a small label */
+  .sec .cats .card .ch h2{font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}
+  /* category total: a chip in the theme color so it stands out from the account rows */
+  .sec .cats .card .ch{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .sec .cats .card .ch .total{font-size:15px;font-weight:700;padding:3px 10px;border-radius:999px;
+    background:var(--accent-tint);color:var(--blue-text,var(--accent))}
 </style>
 <link rel="stylesheet" href="frontend/income.css">
+<!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
 <?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
@@ -247,34 +260,44 @@ try {
       </div>
 
       <p class="income-visually-hidden" id="income-widget-announcement" role="status" aria-atomic="true"></p>
-      <div class="account-overview">
-        <div class="card allocation-card" role="group" aria-label="Asset and liability allocation">
-          <section id="asset-allocation" aria-labelledby="asset-title">
-            <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
-            <div class="chart-body">
-              <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
-              <ul class="legend" id="asset-legend"></ul>
-            </div>
-          </section>
-          <section id="liability-allocation" aria-labelledby="liab-title">
-            <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
-            <div class="chart-body">
-              <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
-              <ul class="legend" id="liability-legend"></ul>
-            </div>
-          </section>
-        </div>
+      <!-- ---------------- SECTIONS (same layout as the Overview, card #163) ----------------
+           Widgets keep their ids, so every script still finds its targets. -->
+      <div class="secs account-top">
+        <section class="sec" aria-labelledby="sec-allocation">
+          <div class="sec-h"><?= slushie_icon('analytics') ?><h2 id="sec-allocation">Assets and Liabilities</h2></div>
+          <div class="card allocation-card" role="group" aria-label="Asset and liability allocation">
+            <section id="asset-allocation" aria-labelledby="asset-title">
+              <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
+              <div class="chart-body">
+                <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
+                <ul class="legend" id="asset-legend"></ul>
+              </div>
+            </section>
+            <section id="liability-allocation" aria-labelledby="liab-title">
+              <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
+              <div class="chart-body">
+                <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
+                <ul class="legend" id="liability-legend"></ul>
+              </div>
+            </section>
+          </div>
 
-        <div class="account-summary">
+        </section>
+
+        <div class="sec-stack">
+          <section class="sec" aria-labelledby="sec-networth">
+            <div class="sec-h"><?= slushie_icon('accounts') ?><h2 id="sec-networth">Net Worth</h2></div>
           <div class="tile" id="net-worth">
-            <div class="lbl">Net Worth</div>
             <div class="big" id="net-worth-amount">—</div>
             <div class="sub" id="net-worth-sub">—</div>
           </div>
 
+          </section>
+
+          <section class="sec sec-green" aria-labelledby="income-title">
+            <div class="sec-h"><?= slushie_icon('transactions') ?><h2 id="income-title">Income</h2></div>
           <section class="tile income-widget" id="income-widget" aria-labelledby="income-title" aria-busy="true">
             <div class="income-heading">
-              <h2 id="income-title">Income</h2>
               <span class="income-period">Last 3 months<span id="income-currency"></span></span>
             </div>
             <div class="income-state" id="income-state">
@@ -296,6 +319,7 @@ try {
               <p class="income-noscript">Enable JavaScript to view your income.</p>
             </noscript>
           </section>
+          </section>
         </div>
       </div>
 
@@ -303,11 +327,23 @@ try {
         <span id="accounts-error-text">Could not load accounts.</span>
         <button type="button" class="btn" id="accounts-retry">Try again</button>
       </div>
-      <div class="cats" id="categories"></div>
+      <div class="secs one">
+        <section class="sec" aria-labelledby="sec-accounts">
+          <div class="sec-h"><?= slushie_icon('budgets') ?><h2 id="sec-accounts">Your Accounts</h2></div>
+          <div class="cats" id="categories"></div>
+        </section>
+      </div>
     </div>
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <dialog class="income-dialog" id="income-history-dialog" aria-labelledby="income-history-title" aria-describedby="income-history-intro">
   <div class="income-dialog-inner">
@@ -450,6 +486,8 @@ try {
     document.getElementById('menu-close').focus();
   });
   document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+  var bottomMore = document.getElementById('bottom-more');
+  if (bottomMore) bottomMore.addEventListener('click', function () { menuToggle.click(); });
   menu.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
     var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
@@ -510,7 +548,8 @@ try {
                      creditCard:'creditCards', loan:'loans', informalLoan:'informalLoans'};
   var CAT_TO_TYPE = {};
   Object.keys(TYPE_TO_CAT).forEach(function (t) { CAT_TO_TYPE[TYPE_TO_CAT[t]] = t; });
-  var COLORS = ['var(--accent)','var(--success)','var(--warn)','var(--chart-3)','var(--chart-4)','var(--chart-5)','var(--chart-6)'];
+  // Shades of the theme color (frontend/slushie-theme.css), same as the Overview's donut.
+  var COLORS = ['var(--chart-1)','var(--chart-2)','var(--chart-3)','var(--chart-4)','var(--chart-5)','var(--chart-6)','var(--chart-7)'];
 
   // Real accounts loaded dynamically from the backend API
   var accounts = [];
