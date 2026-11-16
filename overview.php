@@ -342,10 +342,9 @@ $monthLbl = strtoupper(date('F Y'));
        --success:#22C55E;--grape:#9B8AFB;--sidebar:#16284F}
   :root[data-mode="light"] body{--canvas:#fff;--surface:#F3F7FB;--raised:#E8EEF5;--border:#DCE5EE;--text:#16284F;--muted:#5B6B82;--subtle:#5B6B82;
        --success:#22C55E;--sidebar:#16284F}
-  :root:not([data-theme]) body,:root[data-theme="slushie"] body{--accent:#48BBF5;--accent-tint:rgba(72,187,245,.16);--on-accent:#0B2440}
-  :root[data-mode="light"]:not([data-theme]) body,:root[data-mode="light"][data-theme="slushie"] body{--accent:#48BBF5;--accent-tint:rgba(72,187,245,.2);--on-accent:#0B2440}
+  /* accent comes from the user's theme (frontend/theme.css) */
   /* light mode: same blue and grape, just stronger tints and slightly deeper text so they stay readable on white */
-  :root[data-mode="light"] body{--grape-tint:rgba(155,138,251,.26);--grape-text:#7a66f0;--blue-text:#2a9fe0}
+  :root[data-mode="light"] body{--grape-tint:rgba(155,138,251,.26);--grape-text:#7a66f0;--blue-text:var(--accent)}
   /* navy sidebar in both modes; the column stays navy all the way down on long pages */
   @media (min-width:981px){.shell{background:linear-gradient(90deg,var(--sidebar) 0 212px,transparent 212px)}}
   .side{background:var(--sidebar);border-right:0;color:#C9D3E3}
@@ -368,8 +367,8 @@ $monthLbl = strtoupper(date('F Y'));
   #roast-card .ch h2{color:#C9D3E3}
   #roast-card p{color:#fff}
   .brand .cup-mark{display:none;height:36px;width:auto}
-  #roast-card .roast-ic{width:22px;height:22px;flex:0 0 22px;fill:none;stroke:#48BBF5;stroke-width:1.8;stroke-linejoin:round}
-  #roast-card .btn{background:#48BBF5;border-color:#48BBF5;color:#0B2440;font-weight:600}
+  #roast-card .roast-ic{width:22px;height:22px;flex:0 0 22px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round}
+  #roast-card .btn{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
   /* phone bottom bar (hidden above 700px) */
   .bottom-nav{display:none}
   @media (min-width:701px) and (max-width:980px){
@@ -466,7 +465,7 @@ $monthLbl = strtoupper(date('F Y'));
   .sec.spending-calendar-widget .calendar-day-number{font-weight:600}
 
   /* tints and colored text use these, so light mode can strengthen them */
-  body{--grape-tint:rgba(155,138,251,.16);--grape-text:#9B8AFB;--blue-text:#48BBF5}
+  body{--grape-tint:rgba(155,138,251,.16);--grape-text:#9B8AFB;--blue-text:var(--accent)}
   .tile-ic.grape,.sec-grape .sec-h .ic,.pill.over{background:var(--grape-tint)}
   .tile-ic.grape,.sec-grape .sec-h .ic,.pill.over{color:var(--grape-text)}
   .sec .bill-row small{background:var(--grape-tint);color:var(--grape-text)}
@@ -496,7 +495,7 @@ $monthLbl = strtoupper(date('F Y'));
   #roast-card .roast-flame.burst .roast-ic{animation:flame-burst .9s ease-out}
   #roast-card .roast-flame.burst{animation:flame-glow .9s ease-out}
   #roast-card .roast-flame.burst i{animation:ember-rise 1.1s ease-out forwards}
-  #roast-card .roast-flame.burst i:nth-child(2){--dx:-12px;background:#48BBF5;animation-delay:.08s}
+  #roast-card .roast-flame.burst i:nth-child(2){--dx:-12px;background:var(--accent);animation-delay:.08s}
   #roast-card .roast-flame.burst i:nth-child(3){--dx:10px;animation-delay:.16s}
   #roast-card .roast-flame.burst i:nth-child(4){--dx:2px;background:#c9c0fd;animation-delay:.24s}
   @keyframes flame-flicker{0%,100%{transform:scale(1) rotate(0)}25%{transform:scale(1.05,1.1) rotate(-3deg)}50%{transform:scale(.97,1.02) rotate(2deg)}75%{transform:scale(1.04,1.08) rotate(-1deg)}}
@@ -552,9 +551,11 @@ $monthLbl = strtoupper(date('F Y'));
   .sec.spending-calendar-widget>.ch{margin-bottom:8px}
 
   /* Budgets, visual pass: donut for spending share, icon + colored bar per category.
-     Category colors avoid grape so grape always means "over budget". */
-  body{--s0:#6EC4F5;--s1:#9B8AFB;--s2:#4CC77A;--s3:#A9DDFA;--s4:#C9C0FD;--so:#2E3744}
-  :root[data-mode="light"] body{--s0:#2a9fe0;--s1:#7a66f0;--s2:#16A34A;--s3:#7cc7ee;--s4:#b3a7fb;--so:#C3CDD8}
+     Grape always means "over budget"; category shades come from the theme accent. */
+  /* donut and category bars use shades of the theme accent so they match whichever flavor is picked */
+  body{--s0:var(--accent);--s1:color-mix(in srgb,var(--accent) 55%,#fff);--s2:color-mix(in srgb,var(--accent) 60%,#000);
+       --s3:color-mix(in srgb,var(--accent) 30%,#fff);--s4:color-mix(in srgb,var(--accent) 35%,#000);--so:#2E3744}
+  :root[data-mode="light"] body{--s1:color-mix(in srgb,var(--accent) 50%,#fff);--s3:color-mix(in srgb,var(--accent) 28%,#fff);--so:#C3CDD8}
   .share-key .s0{background:var(--s0)}.share-key .s1{background:var(--s1)}.share-key .s2{background:var(--s2)}
   .share-key .s3{background:var(--s3)}.share-key .s4{background:var(--s4)}.share-key .so{background:var(--so)}
   .donut-row{display:flex;align-items:center;gap:22px;margin-top:12px;flex-wrap:wrap}

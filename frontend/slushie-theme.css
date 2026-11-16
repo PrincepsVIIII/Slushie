@@ -11,11 +11,10 @@
 /* ---------- tokens (dark mode by default, light mode below) ---------- */
 body{--canvas:#000;--surface:#11161D;--raised:#1A212B;--border:#2A3441;--text:#fff;--muted:#B4C0CF;--subtle:#B4C0CF;
      --success:#22C55E;--success-tint:rgba(34,197,94,.14);--grape:#9B8AFB;--grape-tint:rgba(155,138,251,.16);--grape-text:#9B8AFB;
-     --blue-text:#48BBF5;--sidebar:#16284F;--neutral-bar:#3A4554}
+     --blue-text:var(--accent);--sidebar:#16284F;--neutral-bar:#3A4554}
 :root[data-mode="light"] body{--canvas:#fff;--surface:#F3F7FB;--raised:#E8EEF5;--border:#DCE5EE;--text:#16284F;--muted:#44546A;--subtle:#44546A;
-     --success:#22C55E;--sidebar:#16284F;--grape-tint:rgba(155,138,251,.26);--grape-text:#7a66f0;--blue-text:#2a9fe0;--neutral-bar:#C3CDD8}
-:root:not([data-theme]) body,:root[data-theme="slushie"] body{--accent:#48BBF5;--accent-tint:rgba(72,187,245,.16);--on-accent:#0B2440}
-:root[data-mode="light"]:not([data-theme]) body,:root[data-mode="light"][data-theme="slushie"] body{--accent:#48BBF5;--accent-tint:rgba(72,187,245,.2);--on-accent:#0B2440}
+     --success:#22C55E;--sidebar:#16284F;--grape-tint:rgba(155,138,251,.26);--grape-text:#7a66f0;--blue-text:var(--accent);--neutral-bar:#C3CDD8}
+/* the accent comes from the user's flavor theme (frontend/theme.css), same as the Overview */
 body{background:var(--canvas);color:var(--text)}
 body,button,input,select{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
 
@@ -86,9 +85,10 @@ body,button,input,select{font-family:"Inter",system-ui,-apple-system,"Segoe UI",
   .sec-row{grid-template-columns:minmax(0,1fr)}
 }
 
-/* ---------- chart colors: the same category palette as the Overview's donut ---------- */
-body{--chart-1:var(--accent);--chart-2:#9B8AFB;--chart-3:#4CC77A;--chart-4:#A9DDFA;--chart-5:#C9C0FD;--chart-6:#2A9FE0;--chart-7:#86E0A8;--chart-8:#7A66F0}
-:root[data-mode="light"] body{--chart-1:var(--accent);--chart-2:#7a66f0;--chart-3:#16A34A;--chart-4:#7cc7ee;--chart-5:#b3a7fb;--chart-6:#16284F;--chart-7:#4CC77A;--chart-8:#5B47D6}
+/* ---------- chart colors: shades of the flavor accent, same as the Overview's donut ---------- */
+body{--chart-1:var(--accent);--chart-2:color-mix(in srgb,var(--accent) 55%,#fff);--chart-3:color-mix(in srgb,var(--accent) 60%,#000);
+     --chart-4:color-mix(in srgb,var(--accent) 30%,#fff);--chart-5:color-mix(in srgb,var(--accent) 35%,#000);
+     --chart-6:color-mix(in srgb,var(--accent) 75%,#fff);--chart-7:color-mix(in srgb,var(--accent) 80%,#000);--chart-8:color-mix(in srgb,var(--accent) 15%,#fff)}
 
 /* boxes in the same row are the same height; the widget inside stretches to fill its box */
 .secs>.sec>.card:last-child{flex:1 1 auto}
