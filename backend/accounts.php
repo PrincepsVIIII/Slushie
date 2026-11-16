@@ -191,6 +191,17 @@ function accounts_handle_request(string $method): void
         $resource = str_ends_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), 'networth.php') ? 'networth' : 'accounts';
         $rawId    = isset($_GET['id']) && $_GET['id'] !== '' ? (string) $_GET['id'] : null;
         if ($urlUser === '') {
+            $authId = auth_user_id();
+            if ($authId !== null) {
+                $userStmt = db()->prepare('SELECT username FROM users WHERE id = ?');
+                $userStmt->execute([$authId]);
+                $uName = $userStmt->fetchColumn();
+                if ($uName !== false) {
+                    $urlUser = (string) $uName;
+                }
+            }
+        }
+        if ($urlUser === '') {
             accounts_json(['error' => 'Not found.'], 404);
         }
     }
