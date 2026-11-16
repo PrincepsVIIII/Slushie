@@ -215,6 +215,7 @@ try {
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-analytics.css">
 <link rel="stylesheet" href="frontend/spending-perspective.css">
+<link rel="stylesheet" href="frontend/peer-benchmark.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
 <?php appearance_head(); ?>
@@ -276,7 +277,7 @@ try {
 
       <!-- ---------------- SECTIONS (same layout as the Overview, card #163) ----------------
            Widgets keep their ids, so every widget script still finds its targets. -->
-      <div class="secs one">
+      <div class="secs">
         <section class="sec" aria-labelledby="spending-category-title">
           <div class="sec-h"><?= slushie_icon('analytics') ?><h2 id="spending-category-title">Spending by Category</h2></div>
           <section class="card spending-category-card" aria-labelledby="spending-category-title">
@@ -284,6 +285,16 @@ try {
               <p id="spending-category-month"></p>
             </div>
             <div id="spending-category-content" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
+          </section>
+        </section>
+
+        <!-- ---------------- PEER BENCHMARK (user story #52, card #324) ---------------- -->
+        <section class="sec" aria-labelledby="peer-benchmark-title">
+          <div class="sec-h"><?= slushie_icon('accounts') ?><h2 id="peer-benchmark-title">Peer Benchmark</h2></div>
+          <section class="card peer-benchmark" id="peer-benchmark" aria-labelledby="peer-benchmark-title">
+            <p class="bench-range" id="peer-benchmark-range"></p>
+            <div id="peer-benchmark-body" aria-busy="true"><p class="bench-note" role="status">Loading your benchmark…</p></div>
+            <p class="bench-source">"Typical" is what households in your income range spend in a month (U.S. Bureau of Labor Statistics, Consumer Expenditure Survey 2023). Change your income range in <a href="frontend/settings.php">Settings</a>.</p>
           </section>
         </section>
       </div>
@@ -369,6 +380,7 @@ if (menuToggle && menu && sidebar) {
 </script>
 <script type="module" src="frontend/spending-analytics.js"></script>
 <script type="module" src="frontend/spending-perspective.js"></script>
+<script type="module" src="frontend/peer-benchmark.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
