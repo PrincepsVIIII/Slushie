@@ -113,3 +113,17 @@ body{--chart-1:var(--accent);--chart-2:color-mix(in srgb,var(--accent) 55%,#fff)
 .sec .tile .big{font-size:30px;font-weight:700;letter-spacing:-.6px;color:var(--text);line-height:1.15}
 .sec .tile .sub{font-size:12px;color:var(--muted);margin-top:4px}
 .sec .cats{gap:12px}
+
+/* ---------- sidebar matches the mode: black in dark mode, white in light mode ---------- */
+body{--sidebar:#000;--side-text:#C9D3E3;--side-muted:#8E9AAA;--side-strong:#fff;--side-hover:rgba(255,255,255,.08);--side-line:#2A3441}
+:root[data-mode="light"] body{--sidebar:#fff;--side-text:#44546A;--side-muted:#5B6B82;--side-strong:#16284F;--side-hover:rgba(22,40,79,.06);--side-line:#DCE5EE}
+.side{background:var(--sidebar);color:var(--side-text);border-right:1px solid var(--side-line)}
+.side h6,.who small{color:var(--side-muted)}
+.nav a,.nav button,.bottom-nav a,.bottom-nav button{color:var(--side-text)}
+.nav a:hover,.nav button:hover{background:var(--side-hover);color:var(--side-strong)}
+.nav a.on,.bottom-nav a.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--side-strong)}
+.who{border-top-color:var(--side-line);color:var(--side-strong)}
+.who .av{background:var(--side-hover);color:var(--side-strong)}
+.bottom-nav{border-top:1px solid var(--side-line)}
+:root[data-mode="light"] .brand .wordmark{content:url(assets/logo/wordmark-light.png)}
+:root[data-mode="light"] .brand .cup-mark{content:url(assets/logo/cup-light.png)}
