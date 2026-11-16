@@ -142,3 +142,8 @@ body{--chart-1:var(--accent-fill);--chart-2:color-mix(in srgb,var(--accent-fill)
 .streak-cup .straw{stroke:var(--accent-fill)}
 .streak-day.ok i{background:var(--accent-fill);border-color:var(--accent-fill)}
 html:root[data-mode="light"][data-theme="pineapple"] :is(.btn.primary,.btn-add,#roast-card .btn){background:#FACC15;border-color:#FACC15}
+
+/* ---------- Financial Planning and Wish List are part of Goals ----------
+   Their sidebar links only show while you're in Goals (on Goals, Financial Planning or Wish List). */
+.nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+  a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
