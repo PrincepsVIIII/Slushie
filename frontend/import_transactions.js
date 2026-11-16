@@ -1,4 +1,4 @@
-// Import transactions from a bank CSV (KeyBank, Chase) on the Transactions page.
+// Import transactions from a bank CSV (KeyBank, Capital One) on the Transactions page.
 // Backend (card #247): GET api/csrf.php returns a CSRF token, then POST
 // api/transaction_import.php sends it in X-CSRF-Token with a multipart body: file (the CSV) and bank.
 const CSRF_URL = 'api/csrf.php';

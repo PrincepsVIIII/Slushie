@@ -439,7 +439,7 @@ try {
       <select id="import-bank">
         <option value="" disabled selected>Select a bank</option>
         <option value="keybank">KeyBank</option>
-        <option value="chase">Chase</option>
+        <option value="capital_one">Capital One</option>
       </select>
     </div>
     <div class="field-group">
