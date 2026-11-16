@@ -336,6 +336,9 @@ $monthLbl = strtoupper(date('F Y'));
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Budgets · Slushie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -530,6 +533,10 @@ $monthLbl = strtoupper(date('F Y'));
   }
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
+<link rel="stylesheet" href="frontend/category_icons.css">
+<!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/budgets-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -537,10 +544,7 @@ $monthLbl = strtoupper(date('F Y'));
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -585,7 +589,6 @@ $monthLbl = strtoupper(date('F Y'));
       <div class="head">
         <div>
           <h1>My Budget</h1>
-          <p>Personal workspace · <?= e($username) ?></p>
         </div>
         <div class="btns">
           <?php statement_download_controls(); ?>
@@ -607,7 +610,8 @@ $monthLbl = strtoupper(date('F Y'));
 
       <!-- ---------------- SUMMARY + SAVINGS RATE (card #228) ---------------- -->
       <div class="summary-row">
-        <div class="summary">
+        <div class="summary bud-stat">
+          <span class="bud-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9v9z M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></span>
           <div class="month"><?= e($monthLbl) ?></div>
           <div class="total"><span data-money-sum="<?= e(json_encode(array_column($budgets, 'displaySpent'))) ?>">—</span></div>
           <div class="meta">
@@ -615,9 +619,13 @@ $monthLbl = strtoupper(date('F Y'));
               if ($totalBudgetCents > 0): ?> · <?= e(header_pct($totalSpentCents, $totalBudgetCents)) ?>% used<?php
               endif; ?>
           </div>
+          <?php if ($totalBudgetCents > 0): $usedAll = (int) header_pct($totalSpentCents, $totalBudgetCents); ?>
+            <div class="bar bud-overall" aria-hidden="true"><i class="<?= $usedAll >= 100 ? '' : 'ok' ?>" style="width:<?= min(100, max(0, $usedAll)) ?>%"></i></div>
+          <?php endif; ?>
         </div>
 
-        <div class="summary" id="savings-summary">
+        <div class="summary bud-stat bud-stat-save" id="savings-summary">
+          <span class="bud-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6.5c0-1.9-2.2-3-5-3s-5 1.2-5 3.3S9.3 9.9 12 10.5s5 1.6 5 3.8-2.2 3.4-5 3.4-5-1.2-5-3"/></svg></span>
           <div class="month">Savings rate</div>
           <div class="total"><span id="savings-rate">—</span></div>
           <div class="meta">Income this month: <span id="income-val">—</span></div>
@@ -627,136 +635,151 @@ $monthLbl = strtoupper(date('F Y'));
 
       <!-- ---------------- BUDGET ADJUSTMENT (card #282) ---------------- -->
       <?php if (!$edit): ?>
-        <section class="card adjust" id="budget-adjustment" aria-labelledby="budget-adjustment-title" hidden>
-          <div class="ch"><h2 id="budget-adjustment-title">Budget adjustment</h2></div>
-          <div class="adj-body" aria-live="polite"></div>
-        </section>
+        <div class="secs one bud-adjust-wrap">
+          <section class="sec sec-grape" aria-labelledby="budget-adjustment-title">
+            <div class="sec-h"><?= slushie_icon('budgets') ?><h2 id="budget-adjustment-title">Budget Adjustment</h2></div>
+            <section class="card adjust" id="budget-adjustment" aria-labelledby="budget-adjustment-title" hidden>
+              <div class="adj-body" aria-live="polite"></div>
+            </section>
+          </section>
+        </div>
       <?php endif; ?>
 
       <!-- ---------------- EXPENSES ---------------- -->
-      <div class="card">
-        <div class="ch">
-          <h2>Expenses</h2>
-          <?php if ($edit && !$showAdd): ?>
-            <a class="btn sm primary" href="budgets.php?edit=1&amp;add=1">Add Expense</a>
-          <?php endif; ?>
-        </div>
-
-        <?php if ($edit && $showAdd): ?>
-          <form class="addform" method="post" action="budgets.php">
-            <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-            <input type="hidden" name="action" value="add">
-            <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
-            <?php if ($flashError && $flashForm === 'add'): ?>
-              <div class="formerr"><?= e($flashError) ?></div>
-            <?php endif; ?>
-            <div class="fields">
-              <div class="field">
-                <label for="add-cat">Category</label>
-                <input id="add-cat" name="category" list="catopts" autocomplete="off" maxlength="50" required
-                       value="<?= e($flashForm === 'add' ? $flashCategory : '') ?>">
-                <datalist id="catopts">
-                  <option value="Housing and bills"></option>
-                  <option value="Groceries"></option>
-                  <option value="Eating out"></option>
-                  <option value="Transport"></option>
-                  <option value="Other"></option>
-                </datalist>
-              </div>
-              <div class="field">
-                <label for="add-amt">Amount (<span data-currency-label></span>)</label>
-                <input id="add-amt" name="amount" data-money-input required
-                       value="<?= e($flashForm === 'add' ? $flashAmount : '') ?>">
-              </div>
-              <div class="field">
-                <button class="btn primary" type="submit">Save</button>
-              </div>
-              <div class="field">
-                <a class="btn" href="budgets.php?edit=1">Cancel</a>
-              </div>
-            </div>
-          </form>
-        <?php endif; ?>
-
-        <?php if (!$error && count($budgets) === 0): ?>
-          <div class="empty">You have not set any budgets yet.</div>
-        <?php elseif (!$error): ?>
-          <div class="exp-head<?= $edit ? ' editing' : '' ?>">
-            <div>Category</div>
-            <div>Spent</div>
-            <div>Progress</div>
-            <div>Status</div>
-            <?php if ($edit): ?><div></div><?php endif; ?>
-          </div>
-
-          <?php foreach ($budgets as $b):
-                $sc   = (int) $b['spentCents'];
-                $bc   = (int) $b['budgetCents'];
-                $p    = (int) $b['usedPercent'];
-                $low  = (bool) $b['isLow'];
-                $cls  = $p >= 100 ? '' : ($low ? 'near' : 'ok');
-          ?>
-            <div class="exp<?= $edit ? ' editing' : '' ?>" data-category="<?= e($b['category']) ?>">
-              <div class="cat"><?= e($b['category']) ?></div>
-              <div class="amt">
-                <span class="spent-val"><?= e(budgets_format_amount($b['displaySpent'], $currency)) ?></span>
-                <span class="of">of <span class="budget-amt"><?= e(budgets_format_amount($b['displayAmount'], $currency)) ?></span><?php if (!empty($b['note'])): ?> <span class="carryover-note"><?= e($b['note']) ?></span><?php endif; ?></span>
-              </div>
-              <div class="prog">
-                <?php if ($edit && $modifyId === (int) $b['id']): ?>
-                  <form class="inline" method="post" action="budgets.php">
-                    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-                    <input type="hidden" name="action" value="modify">
-                    <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
-                    <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                    <input name="amount" data-money-input required aria-label="Budget amount in <?= e($currency) ?>"
-                           data-money-original="<?= e(money_round($b['amount'], money_currency($currency)['precision'])) ?>"
-                           value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['amount'], money_currency($currency)['precision'])) ?>">
-                    <button class="btn sm primary" type="submit">Save</button>
-                    <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
-                  </form>
-                <?php else: ?>
-                  <div class="pct"><?= $p ?>%</div>
-                  <div class="bar"><i class="<?= $cls ?>" style="width:<?= min(100, max(0, $p)) ?>%"></i></div>
-                <?php endif; ?>
-                <?php if ($edit && $modifyId === (int) $b['id'] && $flashForm === 'modify' && $flashError): ?>
-                  <div class="formerr inline-err"><?= e($flashError) ?></div>
-                <?php endif; ?>
-              </div>
-              <div>
-                <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
-              </div>
-              <?php if (!$edit):
-                    $alert = $b['budget'] > 0 && $b['spent'] >= 0
-                      ? budget_alert_for_percent((string) $b['category'], $p,
-                          budgets_format_amount($b['displaySpent'], $currency), budgets_format_amount($b['displayAmount'], $currency))
-                      : null;
-                    if ($alert !== null):
-                      $alertMod = $alert['level'] === 'warning' ? 'warning' : 'heads-up';
-              ?>
-                <div class="budget-alert budget-alert--<?= $alertMod ?>" role="status" data-level="<?= e($alert['level']) ?>"><?= e($alert['message']) ?></div>
-              <?php endif; endif; ?>
-              <?php if ($edit): ?>
-                <div class="act">
-                  <?php if ($modifyId !== (int) $b['id']): ?>
-                    <a class="btn sm" href="budgets.php?edit=1&amp;modify=<?= (int) $b['id'] ?>">Modify</a>
-                  <?php endif; ?>
-                  <form method="post" action="budgets.php" style="display:inline">
-                    <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-                    <input type="hidden" name="action" value="remove">
-                    <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                    <button class="btn sm danger" type="submit">Remove</button>
-                  </form>
-                </div>
+      <div class="secs one">
+        <section class="sec" aria-labelledby="sec-expenses">
+          <div class="sec-h"><?= slushie_icon('budgets') ?><h2 id="sec-expenses">Expenses</h2></div>
+          <div class="card">
+            <div class="ch">
+              <?php if ($edit && !$showAdd): ?>
+                <a class="btn sm primary" href="budgets.php?edit=1&amp;add=1">Add Expense</a>
               <?php endif; ?>
             </div>
-          <?php endforeach; ?>
-        <?php endif; ?>
+
+            <?php if ($edit && $showAdd): ?>
+              <form class="addform" method="post" action="budgets.php">
+                <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
+                <?php if ($flashError && $flashForm === 'add'): ?>
+                  <div class="formerr"><?= e($flashError) ?></div>
+                <?php endif; ?>
+                <div class="fields">
+                  <div class="field">
+                    <label for="add-cat">Category</label>
+                    <input id="add-cat" name="category" list="catopts" autocomplete="off" maxlength="50" required
+                           value="<?= e($flashForm === 'add' ? $flashCategory : '') ?>">
+                    <datalist id="catopts">
+                      <option value="Housing and bills"></option>
+                      <option value="Groceries"></option>
+                      <option value="Eating out"></option>
+                      <option value="Transport"></option>
+                      <option value="Other"></option>
+                    </datalist>
+                  </div>
+                  <div class="field">
+                    <label for="add-amt">Amount (<span data-currency-label></span>)</label>
+                    <input id="add-amt" name="amount" data-money-input required
+                           value="<?= e($flashForm === 'add' ? $flashAmount : '') ?>">
+                  </div>
+                  <div class="field">
+                    <button class="btn primary" type="submit">Save</button>
+                  </div>
+                  <div class="field">
+                    <a class="btn" href="budgets.php?edit=1">Cancel</a>
+                  </div>
+                </div>
+              </form>
+            <?php endif; ?>
+
+            <?php if (!$error && count($budgets) === 0): ?>
+              <div class="empty">You have not set any budgets yet.</div>
+            <?php elseif (!$error): ?>
+              <div class="exp-head<?= $edit ? ' editing' : '' ?>">
+                <div>Category</div>
+                <div>Spent</div>
+                <div>Progress</div>
+                <div>Status</div>
+                <?php if ($edit): ?><div></div><?php endif; ?>
+              </div>
+
+              <?php foreach ($budgets as $b):
+                    $sc   = (int) $b['spentCents'];
+                    $bc   = (int) $b['budgetCents'];
+                    $p    = (int) $b['usedPercent'];
+                    $low  = (bool) $b['isLow'];
+                    $cls  = $p >= 100 ? '' : ($low ? 'near' : 'ok');
+              ?>
+                <div class="exp<?= $edit ? ' editing' : '' ?>" data-category="<?= e($b['category']) ?>">
+                  <div class="cat"><?= e($b['category']) ?></div>
+                  <div class="amt">
+                    <span class="spent-val"><?= e(budgets_format_amount($b['displaySpent'], $currency)) ?></span>
+                    <span class="of">of <span class="budget-amt"><?= e(budgets_format_amount($b['displayAmount'], $currency)) ?></span><?php if (!empty($b['note'])): ?> <span class="carryover-note"><?= e($b['note']) ?></span><?php endif; ?></span>
+                  </div>
+                  <div class="prog">
+                    <?php if ($edit && $modifyId === (int) $b['id']): ?>
+                      <form class="inline" method="post" action="budgets.php">
+                        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                        <input type="hidden" name="action" value="modify">
+                        <input type="hidden" name="inputCurrency" value="<?= e($currency ?? '') ?>">
+                        <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                        <input name="amount" data-money-input required aria-label="Budget amount in <?= e($currency) ?>"
+                               data-money-original="<?= e(money_round($b['amount'], money_currency($currency)['precision'])) ?>"
+                               value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['amount'], money_currency($currency)['precision'])) ?>">
+                        <button class="btn sm primary" type="submit">Save</button>
+                        <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
+                      </form>
+                    <?php else: ?>
+                      <div class="pct"><?= $p ?>%</div>
+                      <div class="bar"><i class="<?= $cls ?>" style="width:<?= min(100, max(0, $p)) ?>%"></i></div>
+                    <?php endif; ?>
+                    <?php if ($edit && $modifyId === (int) $b['id'] && $flashForm === 'modify' && $flashError): ?>
+                      <div class="formerr inline-err"><?= e($flashError) ?></div>
+                    <?php endif; ?>
+                  </div>
+                  <div>
+                    <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
+                  </div>
+                  <?php if (!$edit):
+                        $alert = $b['budget'] > 0 && $b['spent'] >= 0
+                          ? budget_alert_for_percent((string) $b['category'], $p,
+                              budgets_format_amount($b['displaySpent'], $currency), budgets_format_amount($b['displayAmount'], $currency))
+                          : null;
+                        if ($alert !== null):
+                          $alertMod = $alert['level'] === 'warning' ? 'warning' : 'heads-up';
+                  ?>
+                    <div class="budget-alert budget-alert--<?= $alertMod ?>" role="status" data-level="<?= e($alert['level']) ?>"><?= e($alert['message']) ?></div>
+                  <?php endif; endif; ?>
+                  <?php if ($edit): ?>
+                    <div class="act">
+                      <?php if ($modifyId !== (int) $b['id']): ?>
+                        <a class="btn sm" href="budgets.php?edit=1&amp;modify=<?= (int) $b['id'] ?>">Modify</a>
+                      <?php endif; ?>
+                      <form method="post" action="budgets.php" style="display:inline">
+                        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                        <input type="hidden" name="action" value="remove">
+                        <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                        <button class="btn sm danger" type="submit">Remove</button>
+                      </form>
+                    </div>
+                  <?php endif; ?>
+                </div>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+        </section>
       </div>
 
     </div>
   </div>
 </div>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a class="on" href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/statement_download.js"></script>
@@ -768,6 +791,8 @@ if (menuToggle && menu && sidebar) {
   menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); const c = document.getElementById('menu-close'); if (c) c.focus(); };
   const menuClose = document.getElementById('menu-close');
   if (menuClose) menuClose.onclick = () => menu.close();
+  const bottomMore = document.getElementById('bottom-more');
+  if (bottomMore) bottomMore.onclick = menuToggle.onclick;
   menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
   menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
@@ -799,6 +824,7 @@ async function loadSavingsRate() {
 }
 loadSavingsRate();
 </script>
+<script type="module" src="frontend/budgets-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

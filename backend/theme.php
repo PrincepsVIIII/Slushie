@@ -5,7 +5,8 @@
  * ============================================================================
  *
  * Backend business logic for user color themes.
- * Valid themes are strictly: 'slushie', 'berry', 'mint', and 'ocean'.
+ * Valid themes are strictly: 'slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', and 'pink'.
+ * Saved values from before the rename ('mint', 'ocean') read as 'hawaiian' and 'slushie'.
  *
  * Endpoints:
  * - GET: Retrieves the authenticated user's active theme (default: 'slushie').
@@ -17,7 +18,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth/session.php';
 
-const VALID_THEMES = ['slushie', 'berry', 'mint', 'ocean'];
+const VALID_THEMES = ['slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', 'pink'];
+const LEGACY_THEMES = ['mint' => 'hawaiian', 'ocean' => 'slushie'];
 const DEFAULT_THEME = 'slushie';
 
 /**
@@ -64,6 +66,7 @@ function theme_get_user_theme(PDO $connection, int $userId): string
 
     if (is_string($theme)) {
         $normalized = strtolower(trim($theme));
+        $normalized = LEGACY_THEMES[$normalized] ?? $normalized;
         if (in_array($normalized, VALID_THEMES, true)) {
             return $normalized;
         }

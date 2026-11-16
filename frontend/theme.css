@@ -5,45 +5,103 @@
  * selected navigation, and filled buttons remain readable.
  */
 
+/* Accent palettes: Slushie blue is the default, then the flavors in rainbow order.
+ * Dark mode uses the bright accent with dark button text; light mode uses a
+ * deeper accent with white button text (Pineapple Punch keeps navy text).
+ */
+
+:root[data-theme="cherry"] {
+  --accent: #F43F3F;
+  --accent-tint: rgba(244,63,63,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="orange"] {
+  --accent: #FB923C;
+  --accent-tint: rgba(251,146,60,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="pineapple"] {
+  --accent: #FACC15;
+  --accent-tint: rgba(250,204,21,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="hawaiian"] {
+  --accent: #2DD4BF;
+  --accent-tint: rgba(45,212,191,.16);
+  --on-accent: #0B1220;
+}
+
 :root,
 :root[data-theme="slushie"] {
-  --accent: #ff8968;
-  --accent-tint: #35221d;
+  --accent: #48BBF5;
+  --accent-tint: rgba(72,187,245,.16);
+  --on-accent: #0B1220;
 }
 
 :root[data-theme="berry"] {
-  --accent: #b784f7;
-  --accent-tint: #2c1a3f;
+  --accent: #9B8AFB;
+  --accent-tint: rgba(155,138,251,.16);
+  --on-accent: #0B1220;
 }
 
-:root[data-theme="mint"] {
-  --accent: #34d399;
-  --accent-tint: #142e23;
+:root[data-theme="pink"] {
+  --accent: #F472B6;
+  --accent-tint: rgba(244,114,182,.16);
+  --on-accent: #0B1220;
 }
 
-:root[data-theme="ocean"] {
-  --accent: #38bdf8;
-  --accent-tint: #142838;
+:root[data-mode="light"][data-theme="cherry"] {
+  --accent: #D11F1F;
+  --accent-tint: rgba(209,31,31,.14);
+  --on-accent: #ffffff;
 }
 
-:root[data-mode="light"] {
-  --accent: #a83c20;
-  --accent-tint: #fff0e9;
+:root[data-mode="light"][data-theme="orange"] {
+  --accent: #c2570c;
+  --accent-tint: rgba(194,87,12,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"][data-theme="pineapple"] {
+  /* Yellow text is unreadable on white, so text, links and selected items use a
+   * deeper gold. Filled buttons keep the bright yellow below. */
+  --accent: #8A6A00;
+  --accent-tint: rgba(234,179,8,.20);
+  --on-accent: #16284F;
+}
+
+:root[data-mode="light"][data-theme="pineapple"] :is(.btn.primary, .btn-add, #roast-card .btn) {
+  background: #EAB308;
+  border-color: #EAB308;
+  color: #16284F;
+}
+
+:root[data-mode="light"][data-theme="hawaiian"] {
+  --accent: #0f8f80;
+  --accent-tint: rgba(15,143,128,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"],
+:root[data-mode="light"][data-theme="slushie"] {
+  --accent: #2a9fe0;
+  --accent-tint: rgba(42,159,224,.14);
+  --on-accent: #ffffff;
 }
 
 :root[data-mode="light"][data-theme="berry"] {
-  --accent: #7140ad;
-  --accent-tint: #f3ebff;
+  --accent: #7a66f0;
+  --accent-tint: rgba(122,102,240,.14);
+  --on-accent: #ffffff;
 }
 
-:root[data-mode="light"][data-theme="mint"] {
-  --accent: #146b48;
-  --accent-tint: #e4f5ec;
-}
-
-:root[data-mode="light"][data-theme="ocean"] {
-  --accent: #075e87;
-  --accent-tint: #e6f4fd;
+:root[data-mode="light"][data-theme="pink"] {
+  --accent: #C02679;
+  --accent-tint: rgba(192,38,121,.14);
+  --on-accent: #ffffff;
 }
 
 /* Ensure focus rings and buttons adapt cleanly across themes */
@@ -117,7 +175,7 @@
 .theme-option.active,
 .theme-option[aria-checked="true"] {
   background: var(--accent-tint, #35221d);
-  color: var(--accent, #ff8968);
+  color: var(--accent, #48BBF5);
   font-weight: 600;
 }
 
@@ -130,10 +188,13 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
 
-.theme-option[data-theme="slushie"] { --theme-swatch: #ff8968; }
-.theme-option[data-theme="berry"] { --theme-swatch: #b784f7; }
-.theme-option[data-theme="mint"] { --theme-swatch: #34d399; }
-.theme-option[data-theme="ocean"] { --theme-swatch: #38bdf8; }
+.theme-option[data-theme="cherry"] { --theme-swatch: #F43F3F; }
+.theme-option[data-theme="orange"] { --theme-swatch: #FB923C; }
+.theme-option[data-theme="pineapple"] { --theme-swatch: #FACC15; }
+.theme-option[data-theme="hawaiian"] { --theme-swatch: #2DD4BF; }
+.theme-option[data-theme="slushie"] { --theme-swatch: #48BBF5; }
+.theme-option[data-theme="berry"] { --theme-swatch: #9B8AFB; }
+.theme-option[data-theme="pink"] { --theme-swatch: #F472B6; }
 
 .theme-option-name {
   flex: 1;
@@ -141,13 +202,13 @@
 
 .theme-check {
   font-size: 14px;
-  color: var(--accent, #ff8968);
+  color: var(--accent, #48BBF5);
   flex-shrink: 0;
   line-height: 1;
 }
 
 .theme-option:focus-visible {
-  outline: 2px solid var(--focus-ring, #ff8968);
+  outline: 2px solid var(--focus-ring, #48BBF5);
   outline-offset: 1px;
 }
 

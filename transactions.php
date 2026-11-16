@@ -73,6 +73,9 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transactions · Slushie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -245,6 +248,9 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/income_by_source.css">
 <link rel="stylesheet" href="frontend/category_icons.css">
+<!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/transactions-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -252,10 +258,7 @@ try {
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -301,7 +304,6 @@ try {
       <div class="head">
         <div>
           <h1>Transactions</h1>
-          <p>Personal workspace · <?= e($username) ?></p>
         </div>
         <div class="btns">
           <button type="button" class="btn" id="btn-import">Import</button>
@@ -309,70 +311,79 @@ try {
         </div>
       </div>
 
-      <div class="card">
-        <div class="ch">
-          <h2>Search transactions</h2>
-        </div>
-
-        <form class="search" id="search-form" role="search" novalidate>
-          <input type="search" name="search" id="search-input"
-                 aria-label="Search transactions"
-                 placeholder="Search by seller, category or amount"
-                 autocomplete="off">
-          <button class="btn primary" type="submit">Search</button>
-        </form>
-
-        <div class="results" id="results" aria-live="polite">
-          <!-- Static starting message; JavaScript replaces it from here on. -->
-          <div class="results-msg">Search your transactions by seller, category or amount.</div>
+      <!-- ---------------- SUMMARY TILES (same tile style as the Overview) ---------------- -->
+      <div class="tx-stats">
+        <!-- #218: total spent -->
+        <section class="card tx-stat" aria-label="Total spent">
+          <span class="tx-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7 7 7-7"/></svg></span>
+          <div class="total">
+            <div>
+              <div class="lbl">Total spent</div>
+              <div class="big" id="total-spent">&mdash;</div>
+            </div>
+          </div>
+        </section>
+        <div class="card tx-stat tx-stat-count">
+          <span class="tx-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+          <div class="lbl">Transactions</div>
+          <div class="big" id="tx-stat-count">&mdash;</div>
+          <div class="count" id="tx-count"></div>
         </div>
       </div>
 
-      <!-- ==================== #218: total and transaction list ==================== -->
+      <!-- ==================== #218: transaction list (search from #199 sits in its toolbar) ==================== -->
       <div class="err" id="tx-error" role="alert" hidden></div>
 
-      <section class="card" aria-label="Total spent">
-        <div class="total">
-          <div>
-            <div class="lbl">Total spent</div>
-            <div class="big" id="total-spent">&mdash;</div>
-          </div>
-          <div class="count" id="tx-count"></div>
-        </div>
-      </section>
+      <div class="secs one">
+        <section class="sec" aria-labelledby="list-title">
+          <div class="sec-h"><?= slushie_icon('transactions') ?><h2 id="list-title">My Transactions</h2><p id="list-sub">See your full transaction history provided to Slushie</p></div>
+          <div class="card tx-list-card">
+            <div class="tx-toolbar">
+              <form class="search" id="search-form" role="search" novalidate>
+                <input type="search" name="search" id="search-input"
+                       aria-label="Search transactions"
+                       placeholder="Search by seller, category or amount"
+                       autocomplete="off">
+                <button class="btn primary" type="submit">Search</button>
+              </form>
+              <div class="btns">
+                <a class="btn" id="btn-add" href="frontend/add_transaction.php" hidden>Add Transaction</a>
+                <button type="button" class="btn" id="btn-mode">Modify</button>
+              </div>
+            </div>
 
-      <section class="card" aria-labelledby="list-title">
-        <div class="list-head">
-          <div>
-            <h2 id="list-title">My Transactions</h2>
-            <p id="list-sub">See your full transaction history provided to Slushie</p>
+            <div class="results" id="results" aria-live="polite">
+              <!-- Static starting message; JavaScript replaces it from here on. -->
+              <div class="results-msg">Search your transactions by seller, category or amount.</div>
+            </div>
+
+            <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
+            <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
+              <thead>
+                <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
+              </thead>
+              <tbody id="tx-body"></tbody>
+            </table>
           </div>
-          <div class="btns">
-            <a class="btn" id="btn-add" href="frontend/add_transaction.php" hidden>Add Transaction</a>
-            <button type="button" class="btn" id="btn-mode">Modify</button>
-          </div>
-        </div>
-        <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
-        <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
-          <thead>
-            <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
-          </thead>
-          <tbody id="tx-body"></tbody>
-        </table>
-      </section>
+        </section>
+      </div>
 
       <!-- ==================== #275: earnings by source ==================== -->
-      <section class="card" aria-labelledby="income-sources-title">
-        <div class="list-head">
-          <div>
-            <h2 id="income-sources-title">Earnings by Source</h2>
-            <p>Your income, grouped by employer or source</p>
-          </div>
-        </div>
-        <div id="income-sources" aria-live="polite">
-          <p class="ibs-msg">Loading income…</p>
-        </div>
-      </section>
+      <div class="secs one">
+        <section class="sec sec-green" aria-labelledby="income-sources-title">
+          <div class="sec-h"><?= slushie_icon('accounts') ?><h2 id="income-sources-title">Earnings by Source</h2></div>
+          <section class="card" aria-labelledby="income-sources-title">
+            <div class="list-head">
+              <div>
+                <p>Your income, grouped by employer or source</p>
+              </div>
+            </div>
+            <div id="income-sources" aria-live="polite">
+              <p class="ibs-msg">Loading income…</p>
+            </div>
+          </section>
+        </section>
+      </div>
 
     </div>
   </div>
@@ -873,12 +884,21 @@ document.addEventListener('transaction-added', () => {
 
 load();
 </script>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a class="on" href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script>
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
 document.getElementById('menu-close').onclick = () => menu.close();
+const bottomMore = document.getElementById('bottom-more');
+if (bottomMore) bottomMore.onclick = menuToggle.onclick;
 menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
@@ -886,6 +906,7 @@ window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
 <script type="module" src="frontend/import_transactions.js"></script>
+<script type="module" src="frontend/transactions-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
