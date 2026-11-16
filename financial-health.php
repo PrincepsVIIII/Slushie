@@ -207,16 +207,19 @@ try {
   @media (max-width:600px){.trend-months span{font-size:10px}.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.pillar,.panel{padding:20px}.panel.tall{min-height:240px}}
 </style>
 <link rel="stylesheet" href="frontend/no-spend-streak.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/financial-health-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
@@ -264,7 +267,7 @@ try {
       <div class="health-page">
         <div class="score-row">
           <section class="card panel tall" id="score-card" aria-labelledby="score-title">
-            <h2 id="score-title">Financial health score</h2>
+            <h2 id="score-title">Financial Health Score</h2>
             <p class="ef-message state" id="score-loading">Loading…</p>
             <div class="state" id="score-body" hidden>
               <svg class="gauge" id="gauge" viewBox="0 0 200 124" role="img" aria-label="">
@@ -280,7 +283,7 @@ try {
             <p class="ef-error state" id="score-error" hidden>Could not load your score.</p>
           </section>
           <section class="card panel tall" id="trend-card" aria-labelledby="trend-title">
-            <h2 id="trend-title">Score over time</h2>
+            <h2 id="trend-title">Score Over Time</h2>
             <p class="ef-message state" id="trend-loading">Loading…</p>
             <div class="state" id="trend-body" hidden>
               <svg class="trend" id="trend" viewBox="0 0 600 210" role="img" aria-label="Financial health score over the last 9 months"></svg>
@@ -294,7 +297,7 @@ try {
 
         <div class="health-grid">
         <section class="card pillar" id="savings-rate" aria-labelledby="sr-title" aria-busy="true">
-          <div class="pillar-top"><h2 id="sr-title">Savings rate</h2></div>
+          <div class="pillar-top"><h2 id="sr-title">Savings Rate</h2></div>
           <p class="ef-message ef-state" id="sr-loading">Loading…</p>
           <div class="ef-state" id="sr-body" hidden>
             <p class="ef-value" id="sr-value"></p>
@@ -305,7 +308,7 @@ try {
         </section>
         <section class="card pillar" id="emergency-fund" aria-labelledby="ef-title" aria-busy="true">
           <div class="pillar-top">
-            <h2 id="ef-title">Emergency fund</h2>
+            <h2 id="ef-title">Emergency Fund</h2>
             <span class="chip" id="ef-chip" hidden></span>
           </div>
           <p class="ef-message ef-state" id="ef-loading">Loading…</p>
@@ -321,7 +324,7 @@ try {
           <p class="ef-message ef-state" id="ef-empty" hidden>Add your essential expenses to see how long your savings will last.</p>
         </section>
         <section class="card pillar" id="debt-load" aria-labelledby="dl-title" aria-busy="true">
-          <div class="pillar-top"><h2 id="dl-title">Debt load</h2></div>
+          <div class="pillar-top"><h2 id="dl-title">Debt Load</h2></div>
           <p class="ef-message ef-state" id="dl-loading">Loading…</p>
           <div class="ef-state" id="dl-body" hidden>
             <p class="ef-value" id="dl-value"></p>
@@ -330,12 +333,12 @@ try {
           <p class="ef-message ef-state" id="dl-empty" hidden>Add a credit card with a credit limit to see your utilization.</p>
           <p class="ef-error ef-state" id="dl-error" role="alert" hidden>Could not load your debt load.</p>
         </section>
-        <section class="card pillar todo" aria-label="Bills on time">
-          <div class="pillar-top"><h2>Bills on time</h2></div>
+        <section class="card pillar todo" aria-label="Bills on Time">
+          <div class="pillar-top"><h2>Bills on Time</h2></div>
           <span class="soon">Not implemented yet</span>
         </section>
         <section class="card pillar" id="spending-stability" aria-labelledby="ss-title" aria-busy="true">
-          <div class="pillar-top"><h2 id="ss-title">Spending stability</h2></div>
+          <div class="pillar-top"><h2 id="ss-title">Spending Stability</h2></div>
           <p class="ef-message ef-state" id="ss-loading">Loading…</p>
           <div class="ef-state" id="ss-body" hidden>
             <p class="ef-value" id="ss-value"></p>
@@ -344,28 +347,28 @@ try {
           <p class="ef-message ef-state" id="ss-empty" hidden>Add at least 3 months of spending to see your stability.</p>
           <p class="ef-error ef-state" id="ss-error" role="alert" hidden>Could not load your spending stability.</p>
         </section>
-        <section class="card pillar todo" aria-label="Credit score">
-          <div class="pillar-top"><h2>Credit score</h2></div>
+        <section class="card pillar todo" aria-label="Credit Score">
+          <div class="pillar-top"><h2>Credit Score</h2></div>
           <span class="soon">Not implemented yet</span>
         </section>
         </div>
 
         <div class="next-row">
           <section class="card panel" id="score-moves" aria-labelledby="sm-title" aria-busy="true">
-            <h2 id="sm-title">What will move your score most</h2>
+            <h2 id="sm-title">What Will Move Your Score Most</h2>
             <p class="ef-message state" id="sm-loading">Loading…</p>
             <ol class="moves-list state" id="sm-body" hidden></ol>
             <p class="ef-message state" id="sm-empty" hidden></p>
             <p class="ef-error state" id="sm-error" role="alert" hidden>Could not load your score tips.</p>
           </section>
           <div class="side-stack">
-            <section class="card panel small" aria-label="Risk watch">
-          <h2>Risk watch</h2>
+            <section class="card panel small" aria-label="Risk Watch">
+          <h2>Risk Watch</h2>
           <span class="soon">Not implemented yet</span>
         </section>
 <?php require __DIR__ . '/partials/no_spend_streak.php'; ?>
-            <section class="card panel small" aria-label="Slushie says">
-          <h2>Slushie says</h2>
+            <section class="card panel small" aria-label="Slushie Says">
+          <h2>Slushie Says</h2>
           <span class="soon">Not implemented yet</span>
         </section>
           </div>
@@ -375,6 +378,13 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 
 <script>
@@ -392,6 +402,8 @@ try {
     document.getElementById('menu-close').focus();
   });
   document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+  // The phone bar's "more" button opens the same menu as the top-left menu button.
+  document.getElementById('bottom-more').addEventListener('click', function () { menuToggle.click(); });
   menu.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
     var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
@@ -677,6 +689,7 @@ try {
   loadDebtLoad();
 })();
 </script>
+<script type="module" src="frontend/financial-health-visuals.js"></script>
 <script type="module" src="frontend/no-spend-streak.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
