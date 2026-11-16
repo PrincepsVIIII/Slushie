@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Slushie</title>
 <link rel="stylesheet" href="frontend/landing.css">
 </head>
@@ -46,30 +47,27 @@
     <span class="p coin" style="--x:34%;--s:16px;--d:18s;--delay:-3s;--drift:7px;--spin:30deg">$</span>
     <span class="p coin" style="--x:51%;--s:16px;--d:25s;--delay:-7s;--drift:-39px;--spin:-20deg">$</span>
     <span class="p bill" style="--x:38%;--s:18px;--d:22s;--delay:-5s;--drift:-31px;--spin:-60deg">$</span>
+    <span class="p bill" style="--x:64%;--s:16px;--d:16s;--delay:-23s;--drift:-5px;--spin:-30deg">$</span>
+    <span class="p coin" style="--x:25%;--s:16px;--d:17s;--delay:-21s;--drift:29px;--spin:-60deg">$</span>
+    <span class="p coin" style="--x:58%;--s:20px;--d:16s;--delay:0s;--drift:-29px;--spin:-30deg">$</span>
+    <span class="p bill" style="--x:25%;--s:20px;--d:25s;--delay:0s;--drift:31px;--spin:-30deg">$</span>
+    <span class="p coin" style="--x:70%;--s:20px;--d:19s;--delay:-14s;--drift:35px;--spin:-20deg">$</span>
+    <span class="p coin" style="--x:79%;--s:14px;--d:18s;--delay:-22s;--drift:14px;--spin:-20deg">$</span>
+    <span class="p bill" style="--x:28%;--s:16px;--d:19s;--delay:-24s;--drift:3px;--spin:-60deg">$</span>
+    <span class="p coin" style="--x:10%;--s:20px;--d:17s;--delay:-11s;--drift:4px;--spin:30deg">$</span>
+    <span class="p coin" style="--x:28%;--s:14px;--d:23s;--delay:-17s;--drift:-25px;--spin:20deg">$</span>
+    <span class="p bill" style="--x:10%;--s:20px;--d:20s;--delay:-20s;--drift:39px;--spin:-20deg">$</span>
+    <span class="p coin" style="--x:58%;--s:16px;--d:17s;--delay:-1s;--drift:-11px;--spin:-20deg">$</span>
+    <span class="p coin" style="--x:10%;--s:16px;--d:17s;--delay:-12s;--drift:-5px;--spin:20deg">$</span>
   </div>
 
   <header class="top">
     <a class="brand" href="./">
-      <svg class="logo" viewBox="0 0 32 38.4" width="32" height="38" role="img" aria-label="Slushie logo">
-  <path d="M5.6 16.8 A10.4 11.2 0 0 1 26.4 16.8 Z" fill="#39413f" stroke="#cfe3dd" stroke-width="0.9"/>
-  <path d="M6.4 16.8 C7 13 8.6 11 10.6 11.4 C11.8 9.6 14.4 9.2 16 10.4 C17.8 9.2 20.6 9.6 21.6 11.4 C23.6 11.2 25.2 13.2 25.6 16.8 Z" fill="#f66646"/>
-  <line x1="23" y1="3" x2="18.6" y2="16.2" stroke="#9aa6bd" stroke-width="2.2" stroke-linecap="round"/>
-  <line x1="22.3" y1="5" x2="19.3" y2="14" stroke="#c4cddb" stroke-width="0.7" stroke-linecap="round"/>
-  <path d="M7.2 18.6 L24.8 18.6 L23 34.9 Q22.9 35.96 21.8 35.96 L10.2 35.96 Q9.1 35.96 9 34.9 Z" fill="#f66646" stroke="#cfe3dd" stroke-width="0.9" stroke-linejoin="round"/>
-  <path d="M8.3 19.4 L13.9 19.4 L13.2 34.5 L9.7 34.5 Z" fill="#ff9a78"/>
-  <rect x="4.8" y="14.88" width="22.4" height="5.44" rx="2.4" fill="#d9e8e2"/>
-  <rect x="6.64" y="15.6" width="18.72" height="3.2" rx="1.6" fill="#efc2b6"/>
-  <rect x="7.52" y="16.56" width="16.96" height="1.36" rx="0.68" fill="#f6a08c"/>
-  <rect x="11.2" y="21.6" width="0.88" height="4" rx="0.44" fill="#ffd0bf"/>
-  <circle cx="19.44" cy="23.2" r="0.8" fill="#d4492c"/>
-  <circle cx="16" cy="29.2" r="0.88" fill="#d4492c"/>
-  <circle cx="20" cy="31.2" r="0.6" fill="#d4492c"/>
-  <rect x="11.2" y="33.76" width="9.6" height="0.9" rx="0.45" fill="#f4dbc9"/>
-</svg>
-      <span>slushie</span>
+      <picture><source srcset="frontend/assets/logo/cup-light.png" media="(prefers-color-scheme: light)"><img class="logo" src="frontend/assets/logo/cup-dark.png" alt="" width="26" height="44"></picture>
+      <picture><source srcset="frontend/assets/logo/wordmark-light.png" media="(prefers-color-scheme: light)"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="120" height="43"></picture>
     </a>
     <nav class="actions" aria-label="Account">
-      <a class="btn" href="frontend/login.php">Log in</a>
+      <a class="btn login" href="frontend/login.php">Log in</a>
       <a class="btn primary" href="frontend/signup.php">Sign up</a>
     </nav>
   </header>
@@ -106,18 +104,18 @@
   <div class="slush" aria-hidden="true">
     <svg class="big-cup" viewBox="0 0 200 240" focusable="false">
       <g transform="rotate(-14 70 60)">
-        <rect x="62" y="0" width="14" height="110" rx="7" fill="#fff3ee"/>
-        <path d="M62 14 h14 v12 h-14z M62 40 h14 v12 h-14z M62 66 h14 v12 h-14z" fill="#ff8968"/>
+        <rect x="62" y="0" width="14" height="110" rx="7" fill="#ffffff"/>
+        <path d="M62 14 h14 v12 h-14z M62 40 h14 v12 h-14z M62 66 h14 v12 h-14z" fill="#22C55E"/>
       </g>
-      <path d="M30 92 Q34 58 60 62 Q66 40 90 46 Q104 30 122 44 Q144 38 150 60 Q172 62 170 92 Z" fill="#ffb39d"/>
-      <g fill="#fff3ee" opacity=".9"><circle cx="58" cy="76" r="4"/><circle cx="92" cy="60" r="3"/><circle cx="128" cy="58" r="4"/><circle cx="150" cy="78" r="3"/><circle cx="78" cy="84" r="2.5"/><circle cx="112" cy="78" r="2.5"/></g>
-      <path d="M26 92 L174 92 L158 232 Q157 240 148 240 L52 240 Q43 240 42 232 Z" fill="#191d20" stroke="#cfe3dd" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M31 104 L169 104 L164 146 L36 146 Z" fill="#ffb39d"/>
-      <path d="M36 146 L164 146 L159 190 L41 190 Z" fill="#ff8968"/>
-      <path d="M41 190 L159 190 L155 228 Q154 234 147 234 L53 234 Q46 234 45 228 Z" fill="#f66646"/>
-      <path d="M44 110 L56 110 L52 222 L48 222 Z" fill="#fff3ee" opacity=".35"/>
-      <g fill="#fff3ee" opacity=".8"><ellipse cx="140" cy="120" rx="3" ry="4.5"/><ellipse cx="128" cy="164" rx="2.5" ry="4"/><ellipse cx="146" cy="200" rx="3" ry="4.5"/><ellipse cx="70" cy="176" rx="2" ry="3"/></g>
-      <rect x="22" y="86" width="156" height="12" rx="6" fill="#cfe3dd"/>
+      <path d="M30 92 Q34 58 60 62 Q66 40 90 46 Q104 30 122 44 Q144 38 150 60 Q172 62 170 92 Z" fill="#48BBF5"/>
+      <g fill="#ffffff" opacity=".9"><circle cx="58" cy="76" r="4"/><circle cx="92" cy="60" r="3"/><circle cx="128" cy="58" r="4"/><circle cx="150" cy="78" r="3"/><circle cx="78" cy="84" r="2.5"/><circle cx="112" cy="78" r="2.5"/></g>
+      <path d="M26 92 L174 92 L158 232 Q157 240 148 240 L52 240 Q43 240 42 232 Z" fill="#11161D" stroke="#e6f6fe" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M31 104 L169 104 L164 146 L36 146 Z" fill="#8fd4f8"/>
+      <path d="M36 146 L164 146 L159 190 L41 190 Z" fill="#48BBF5"/>
+      <path d="M41 190 L159 190 L155 228 Q154 234 147 234 L53 234 Q46 234 45 228 Z" fill="#22C55E"/>
+      <path d="M44 110 L56 110 L52 222 L48 222 Z" fill="#ffffff" opacity=".35"/>
+      <g fill="#ffffff" opacity=".8"><ellipse cx="140" cy="120" rx="3" ry="4.5"/><ellipse cx="128" cy="164" rx="2.5" ry="4"/><ellipse cx="146" cy="200" rx="3" ry="4.5"/><ellipse cx="70" cy="176" rx="2" ry="3"/></g>
+      <rect x="22" y="86" width="156" height="12" rx="6" fill="#e6f6fe"/>
     </svg>
   </div>
 </body>

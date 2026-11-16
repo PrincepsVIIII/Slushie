@@ -9,15 +9,32 @@ const THEMES = {
   slushie: {
     name: 'Slushie',
   },
+  cherry: {
+    name: 'Cherry Blast',
+  },
+  orange: {
+    name: 'Orange Crush',
+  },
+  pineapple: {
+    name: 'Pineapple Punch',
+  },
+  hawaiian: {
+    name: 'Blue Hawaiian',
+  },
   berry: {
-    name: 'Berry',
+    name: 'Berry Blast',
   },
-  mint: {
-    name: 'Mint',
+  pink: {
+    name: 'Pink Lemonade',
   },
-  ocean: {
-    name: 'Ocean',
-  },
+};
+
+// Themes saved before the flavor rename keep a close color.
+const LEGACY_THEMES = { mint: 'hawaiian', ocean: 'slushie' };
+const normalizeTheme = (value) => {
+  const name = String(value || '').toLowerCase().trim();
+  const mapped = LEGACY_THEMES[name] || name;
+  return THEMES[mapped] ? mapped : DEFAULT_THEME;
 };
 
 const DEFAULT_THEME = 'slushie';
@@ -46,8 +63,7 @@ export function ensureThemeStyles() {
 }
 
 export function applyTheme(themeName) {
-  const normalized = (themeName || '').toLowerCase().trim();
-  const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
+  const theme = normalizeTheme(themeName);
   activeTheme = theme;
   // The stylesheet combines this accent with data-mode. Inline color values
   // would override the light-mode palette and body-level values would shadow it.
@@ -59,8 +75,7 @@ export function applyTheme(themeName) {
 }
 
 export function updateActiveMarker(themeName) {
-  const normalized = (themeName || '').toLowerCase().trim();
-  const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
+  const theme = normalizeTheme(themeName);
   activeTheme = theme;
 
   if (!menuElement) return;
@@ -79,8 +94,7 @@ export function updateActiveMarker(themeName) {
 }
 
 export async function selectTheme(themeName) {
-  const normalized = (themeName || '').toLowerCase().trim();
-  const theme = THEMES[normalized] ? normalized : DEFAULT_THEME;
+  const theme = normalizeTheme(themeName);
   const operation = ++generation;
   const controller = new AbortController();
   pendingRequests.add(controller);
@@ -112,7 +126,7 @@ export async function selectTheme(themeName) {
       const data = await response.json();
       if (operation !== generation) return;
       if (data && typeof data.theme === 'string') {
-        const confirmed = THEMES[data.theme.toLowerCase().trim()] ? data.theme.toLowerCase().trim() : DEFAULT_THEME;
+        const confirmed = normalizeTheme(data.theme);
         applyTheme(confirmed);
         updateActiveMarker(confirmed);
       }
@@ -144,7 +158,7 @@ export async function loadSavedTheme() {
       const data = await response.json();
       if (operation !== generation) return;
       const raw = data && typeof data.theme === 'string' ? data.theme.toLowerCase().trim() : '';
-      const theme = THEMES[raw] ? raw : DEFAULT_THEME;
+      const theme = normalizeTheme(raw);
       applyTheme(theme);
       updateActiveMarker(theme);
     } else {
