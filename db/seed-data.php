@@ -9,6 +9,7 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
 require_once __DIR__ . '/../backend/accounts.php';
+require_once __DIR__ . '/../backend/goals.php';
 require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
 
@@ -347,4 +348,9 @@ function seed_database_pool(PDO $pdo): void
 
     $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
     $stmt->execute([$other145Id]);
+
+    // 13. Investment suggestions fixtures (test100@slushie.com, other100@slushie.com, new100@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-investment-suggestions.sql');
 }
