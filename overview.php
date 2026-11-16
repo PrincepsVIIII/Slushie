@@ -353,7 +353,7 @@ $monthLbl = strtoupper(date('F Y'));
   .ws{background:rgba(255,255,255,.08);border-color:transparent;color:#C9D3E3}
   .nav a,.nav button{color:#C9D3E3}
   .nav a:hover,.nav button:hover{background:rgba(255,255,255,.08);color:#fff}
-  .nav a.on{background:rgba(72,187,245,.22);color:#fff}
+  .nav a.on{background:color-mix(in srgb,var(--accent) 28%,transparent);color:#fff}
   .who{border-top-color:rgba(255,255,255,.14);color:#fff}.who small{color:#8FA3C7}.who .av{background:rgba(255,255,255,.12);color:#fff}
   .mobile-menu,.mobile-menu::backdrop{background:var(--sidebar)}
   /* section headers: icon on a tinted tile, like the preview */
@@ -390,7 +390,7 @@ $monthLbl = strtoupper(date('F Y'));
       background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
     .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
       color:#C9D3E3;background:none;border:0;cursor:pointer}
-    .bottom-nav a.on{color:#fff;background:rgba(72,187,245,.22)}
+    .bottom-nav a.on{color:#fff;background:color-mix(in srgb,var(--accent) 28%,transparent)}
     .bottom-nav .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}
     .bottom-nav svg{width:22px;height:22px;fill:currentColor}
     .bottom-nav .ic{fill:none}
@@ -591,6 +591,10 @@ $monthLbl = strtoupper(date('F Y'));
   .sec .paycheck-tile #paycheck-countdown.unconfigured{font-size:14px;font-weight:600;color:var(--text)}
   .sec .paycheck-tile:hover{border-color:var(--success)}
   :root[data-mode="light"] .sec .paycheck-tile .lbl,:root[data-mode="light"] .sec .paycheck-tile #paycheck-countdown.configured{color:#15803D}
+
+  /* Slushie Roast: a gray section box like the rest of the page, in both modes */
+  #roast-card{background:var(--surface);color:var(--text)}
+  #roast-card .ch h2,#roast-card p{color:var(--text)}
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
