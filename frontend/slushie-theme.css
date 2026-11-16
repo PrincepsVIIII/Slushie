@@ -127,3 +127,18 @@ body{--sidebar:#000;--side-text:#C9D3E3;--side-muted:#8E9AAA;--side-strong:#fff;
 .bottom-nav{border-top:1px solid var(--side-line)}
 :root[data-mode="light"] .brand .wordmark{content:url(assets/logo/wordmark-light.png)}
 :root[data-mode="light"] .brand .cup-mark{content:url(assets/logo/cup-light.png)}
+
+/* ---------- one bright yellow for Pineapple Punch in light mode ----------
+   theme.css uses a deep gold for Pineapple text in light mode so it stays readable on white.
+   Filled shapes (charts, the selected page, the No-Spend Streak, buttons) use one bright yellow instead,
+   so they don't look brown. Every other theme keeps its accent: --accent-fill is just --accent. */
+body{--accent-fill:var(--accent)}
+:root[data-mode="light"][data-theme="pineapple"] body{--accent-fill:#FACC15}
+body{--chart-1:var(--accent-fill);--chart-2:color-mix(in srgb,var(--accent-fill) 55%,#fff);--chart-3:color-mix(in srgb,var(--accent-fill) 60%,#000);
+     --chart-4:color-mix(in srgb,var(--accent-fill) 30%,#fff);--chart-5:color-mix(in srgb,var(--accent-fill) 35%,#000);
+     --chart-6:color-mix(in srgb,var(--accent-fill) 75%,#fff);--chart-7:color-mix(in srgb,var(--accent-fill) 80%,#000);--chart-8:color-mix(in srgb,var(--accent-fill) 15%,#fff)}
+.nav a.on,.bottom-nav a.on{background:color-mix(in srgb,var(--accent-fill) 22%,transparent)}
+.streak-cup .slush{fill:var(--accent-fill)}
+.streak-cup .straw{stroke:var(--accent-fill)}
+.streak-day.ok i{background:var(--accent-fill);border-color:var(--accent-fill)}
+html:root[data-mode="light"][data-theme="pineapple"] :is(.btn.primary,.btn-add,#roast-card .btn){background:#FACC15;border-color:#FACC15}

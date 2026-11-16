@@ -1,0 +1,95 @@
+/*
+ * Slushie - Financial Health visuals (UI only, same look as the Overview).
+ *
+ * Loaded after the page's own styles and slushie-theme.css. It only restyles:
+ * cards become rounded section boxes, numbers get bigger, the score is a pixel
+ * heart, and the pillars get a little life. Element ids, text, colors that carry meaning
+ * (Good, Fair, Weak, Strong, Building, Low) and behavior are unchanged.
+ */
+
+/* ---------- cards as section boxes ---------- */
+.health-page .card{background:var(--surface);border:0;border-radius:16px}
+.health-page .panel h2{font-size:15px;font-weight:600;line-height:22px}
+.health-page .pillar-top h2{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+/* the gauge is drawn as a Minecraft-style pixel heart that fills to the score (frontend/financial-health-visuals.js) */
+.health-page .gauge .gauge-track,.health-page .gauge .gauge-fill{display:none}
+.health-page .heart{transform-origin:100px 88px;animation:heart-beat 1.6s ease-in-out infinite;
+  filter:drop-shadow(0 0 10px color-mix(in srgb,var(--accent-fill,var(--accent)) 40%,transparent))}
+.health-page .px-outline{fill:none;stroke:#0b0b0d;stroke-width:2.5;stroke-linecap:square}
+.health-page .px{fill:color-mix(in srgb,var(--text) 16%,var(--surface));transition:fill .2s steps(1) calc(var(--i) * 60ms)}
+.health-page .px.on{fill:var(--accent-fill,var(--accent))}
+#trend circle[r="6"]{fill:var(--accent-fill,var(--accent))}
+.health-page .px.shine.on{fill:color-mix(in srgb,var(--accent-fill,var(--accent)) 45%,#fff)}
+@keyframes heart-beat{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.05)}28%{transform:scale(1.02)}}
+@media (prefers-reduced-motion:reduce){.health-page .heart{animation:none}.health-page .px{transition:none}}
+.health-page .gauge-number{paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round}
+.health-page .gauge-number{font-size:50px;font-weight:800}
+
+/* pillars: raised on hover, bigger numbers */
+.health-page .pillar{transition:transform .15s,box-shadow .15s}
+.health-page .pillar:not(.todo):hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.22)}
+.health-page .ef-value{font-size:34px;font-weight:800;letter-spacing:-.5px;line-height:40px}
+.health-page .ef-track{height:10px;background:var(--raised)}
+.health-page .chip{letter-spacing:.04em}
+
+/* pillars that aren't built yet: a quiet dashed box instead of a colored border */
+.health-page .card.pillar.todo,
+.health-page .panel.small{border:1.5px dashed var(--border);background:transparent}
+.health-page .soon{background:var(--raised);color:var(--muted)}
+.health-page .card.pillar.todo,.health-page .panel.small{min-height:0}
+
+/* score tips as tiles, with the points in a green pill */
+.health-page .moves-list li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.health-page .move-points{padding:2px 10px;border-radius:999px;background:var(--success-tint);font-size:12px}
+
+/* No-Spend Streak sits in the side stack: match the boxes */
+.health-page #no-spend-streak{background:var(--surface);border:0}
+
+/* ---------- layout: the heart dead center, every other widget around it ---------- */
+.health-page{display:grid;gap:20px;align-items:stretch;
+  grid-template-columns:minmax(0,1fr) minmax(320px,1.3fr) minmax(0,1fr);
+  grid-template-rows:repeat(8,minmax(104px,auto));
+  grid-template-areas:
+    "sr     streak ef"
+    "sr     streak ef"
+    "dl     score  trend"
+    "dl     score  trend"
+    "ss     score  trend"
+    "ss     score  trend"
+    "bills  moves  risk"
+    "credit moves  says"}
+.health-page .score-row,.health-page .health-grid,.health-page .next-row,.health-page .side-stack{display:contents}
+#score-card{grid-area:score;align-self:stretch;justify-content:center;min-height:0}
+#trend-card{grid-area:trend;align-self:stretch;min-height:0}
+#trend-body:not([hidden]){flex:1;display:flex;flex-direction:column;justify-content:center}
+#savings-rate{grid-area:sr}
+#emergency-fund{grid-area:ef}
+#debt-load{grid-area:dl}
+#spending-stability{grid-area:ss}
+.health-page [aria-label="Bills on Time"]{grid-area:bills}
+.health-page [aria-label="Credit Score"]{grid-area:credit}
+#no-spend-streak{grid-area:streak}
+#score-moves{grid-area:moves}
+.health-page [aria-label="Risk Watch"]{grid-area:risk}
+.health-page [aria-label="Slushie Says"]{grid-area:says}
+#score-card h2{text-align:center}
+.health-page .gauge{max-width:340px}
+@media (max-width:1100px){
+  .health-page{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;
+    grid-template-areas:"score score" "sr ef" "dl ss" "bills credit" "streak moves" "risk says" "trend trend"}
+}
+@media (max-width:600px){
+  .health-page{grid-template-columns:minmax(0,1fr);grid-template-rows:none;
+    grid-template-areas:"score" "sr" "ef" "dl" "ss" "bills" "credit" "streak" "moves" "risk" "says" "trend"}
+}
+
+/* ---------- tablet: icon-only sidebar, like the other redesigned pages ---------- */
+@media (min-width:701px) and (max-width:980px){
+  .shell>.side{display:flex}
+}
+/* ---------- phone: room for the bottom bar ---------- */
+@media (max-width:700px){
+  .wrap{padding-bottom:96px}
+}
+
