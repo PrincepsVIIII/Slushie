@@ -1,0 +1,45 @@
+/* Slushie - Budgets page visuals (UI only). Uses the shared theme tokens. */
+
+/* summary tiles: icon in a circle, label, big number (same tiles as Transactions) */
+.summary-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:700px){.summary-row{grid-template-columns:minmax(0,1fr)}}
+.summary.bud-stat{--c:var(--accent);--c-text:var(--blue-text,var(--accent));background:var(--surface);border:0;border-radius:16px;padding:16px 18px;margin:0;
+  display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-content:center;min-width:0}
+.bud-stat>*:not(.bud-stat-ic){grid-column:2}
+.bud-stat-ic{grid-column:1;grid-row:1 / 6;align-self:center;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c-text)}
+.bud-stat-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bud-stat .month{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted);margin-bottom:2px}
+.bud-stat .total{font-size:30px;font-weight:700;letter-spacing:-.6px;color:var(--text);line-height:1.2}
+.bud-stat .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.summary.bud-stat-save{--c:var(--success);--c-text:var(--success)}
+.bud-stat-save .total{color:var(--success)}
+:root[data-mode="light"] .summary.bud-stat-save{--c-text:#15803D}
+:root[data-mode="light"] .bud-stat-save .total{color:#15803D}
+.bud-overall{height:8px;border-radius:99px;margin-top:10px;background:color-mix(in srgb,var(--border) 60%,transparent)}
+.bud-overall i{border-radius:99px}
+
+/* budget adjustment box only shows when the adjustment card does */
+.bud-adjust-wrap:has(#budget-adjustment[hidden]){display:none}
+
+/* expense rows: category icon, colored bar, status pills in the Overview colors
+   (theme color = fine, grape = over budget or low on funds) */
+.sec .exp-head{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted)}
+.sec .exp{transition:background .15s;border-radius:8px}
+.sec .exp:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.sec .exp .cat{display:flex;align-items:center;gap:10px;font-size:14px;min-width:0}
+.bud-ic{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+  color:var(--cat,var(--accent));background:color-mix(in srgb,var(--cat,var(--accent)) 16%,transparent)}
+.bud-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sec .exp .amt{font-size:15px}
+.sec .bar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--border) 60%,transparent)}
+.sec .bar i{border-radius:99px}
+.sec .bar i.ok,.sec .bar i.near,.bud-overall i.ok{background:var(--accent)}
+.sec .bar i:not(.ok):not(.near),.bud-overall i:not(.ok){background:var(--grape,#9B8AFB)}
+.sec .status.ok,.sec .status.low{border:0;font-weight:600}
+.sec .status.ok{color:var(--blue-text,var(--accent));background:var(--accent-tint)}
+.sec .status.low{color:var(--grape-text,#9B8AFB);background:var(--grape-tint,rgba(155,138,251,.16))}
+.sec .budget-alert--warning{background:var(--grape-tint,rgba(155,138,251,.16));border-left-color:var(--grape,#9B8AFB);color:var(--text)}
+.sec .budget-alert--heads-up{background:var(--accent-tint);border-left-color:var(--accent)}
+.sec .card > .ch:has(> .btn){justify-content:flex-end}
+.sec .card > .ch:empty{display:none}
