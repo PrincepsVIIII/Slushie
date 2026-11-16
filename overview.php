@@ -609,6 +609,10 @@ $monthLbl = strtoupper(date('F Y'));
   .bottom-nav{border-top:1px solid var(--side-line)}
   :root[data-mode="light"] .brand .wordmark{content:url(frontend/assets/logo/wordmark-light.png)}
   :root[data-mode="light"] .brand .cup-mark{content:url(frontend/assets/logo/cup-light.png)}
+
+  /* Financial Planning and Wish List are part of Goals: their sidebar links only show while you're in Goals */
+  .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+    a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-calendar-widget.css">
