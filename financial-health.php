@@ -169,16 +169,16 @@ try {
   .pillar-top h2{font-size:14px;font-weight:600;line-height:22px}
   .chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;line-height:14px;white-space:nowrap}
   .chip[hidden]{display:none}
-  .chip.good{background:var(--success-tint);color:var(--success)}
-  .chip.building{background:var(--warn-tint);color:var(--warn)}
+  .chip.good{background:var(--accent-tint);color:var(--accent)}
+  .chip.building{background:var(--accent-tint);color:var(--accent)}
   .chip.low{background:var(--accent-tint);color:var(--accent)}
   .ef-value{font-size:28px;font-weight:800;line-height:34px;font-variant-numeric:tabular-nums}
   .ef-value{overflow-wrap:anywhere;min-width:0}
   .ef-caption{color:var(--subtle);font-size:11px;font-weight:500;line-height:16px}
   .ef-track{height:8px;border-radius:999px;background:var(--canvas);overflow:hidden}
-  .ef-fill{height:100%;width:0;border-radius:999px;background:var(--warn)}
-  .ef-fill.good{background:var(--success)}
-  .ef-fill.low{background:var(--accent)}
+  .ef-fill{height:100%;width:0;border-radius:999px;background:var(--accent-fill, var(--accent))}
+  .ef-fill.good{background:var(--accent-fill, var(--accent))}
+  .ef-fill.low{background:var(--accent-fill, var(--accent))}
   .ef-message{color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
   .ef-error{color:var(--danger);font-size:14px}
   .ef-state[hidden],.ef-error[hidden],#ef-retry[hidden]{display:none}
