@@ -2,8 +2,8 @@
  * Slushie - Transactions page visuals (UI only, same look as the Overview).
  *
  * Reads what the page's own scripts already put on the screen and adds color:
- *   - each transaction row gets its category as a small chip, and amounts show
- *     green with "+" for income (both drawn with CSS, so the row text is unchanged)
+ *   - each transaction row gets its category as a small chip; CSS supplies amount
+ *     signs and colors income/refunds green using the renderer's row classification
  *   - the Transactions tile shows how many rows the list already has
  *   - Earnings by Source gets a bar per source sized against the biggest source
  * It never sends requests or changes any data; it only watches the page.
@@ -32,10 +32,7 @@ function paintRows() {
   for (const tr of body.querySelectorAll('tr')) {
     count += 1;
     const category = tr.querySelector('.tx-icon-btn')?.title ?? '';
-    const amountCell = tr.querySelector('.tx-amount');
     const merchant = tr.querySelector('.tx-merchant');
-    const income = category.trim().toLowerCase() === 'income';
-    if (tr.classList.contains('tx-in') !== income) tr.classList.toggle('tx-in', income);
     if (merchant && merchant.dataset.category !== category) {
       merchant.dataset.category = category;
       merchant.style.setProperty('--cat', iconColor(iconFor(category)));

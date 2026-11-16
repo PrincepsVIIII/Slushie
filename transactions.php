@@ -724,6 +724,9 @@ function render() {
   for (const row of rows) {
     const tr = document.createElement('tr');
     tr.dataset.id = row.id;
+    const income = row.category.trim().toLowerCase() === 'income';
+    const refund = row.isSpending === true && Money.units(row.amount) < 0n;
+    tr.className = income || refund ? 'tx-in' : '';
     const iconButton = document.createElement('button');
     iconButton.type = 'button';
     iconButton.className = 'tx-icon-btn';
@@ -734,8 +737,9 @@ function render() {
     cell(tr, '', 'tx-iconcell').appendChild(iconButton);
     cell(tr, shortDate(row.date), 'tx-date');
     cell(tr, row.merchant, 'tx-merchant');
-    // Figma shows the amount with the currency code under it
-    const amount = cell(tr, Money.round(row.amount, row.currency).replace(/\B(?=(\d{3})+(?!\d))/g, ','), 'tx-amount');
+    // CSS supplies the sign; retain original signed amounts for spending calculations.
+    const roundedAmount = Money.round(row.amount, row.currency).replace(/^-/, '');
+    const amount = cell(tr, roundedAmount.replace(/\B(?=(\d{3})+(?!\d))/g, ','), 'tx-amount');
     const code = document.createElement('small');
     code.textContent = Money.label(row.currency);
     amount.appendChild(code);
@@ -757,8 +761,8 @@ function render() {
   $('tx-empty').hidden = rows.length > 0;
   $('tx-table').hidden = rows.length === 0;
   $('tx-actions-head').hidden = !editing;
-  // #274: income is not spending
-  $('total-spent').textContent = Money.format(Money.add(rows.filter(row => row.category.trim().toLowerCase() !== 'income').map(row => row.amount).concat('0')));
+  // The API excludes income, card payments and transfers; signed refunds adjust spending.
+  $('total-spent').textContent = Money.format(Money.add(rows.filter(row => row.isSpending === true).map(row => row.amount)));
   $('tx-count').textContent = 'Showing ' + rows.length + ' of ' + rows.length + ' transactions';
 }
 
