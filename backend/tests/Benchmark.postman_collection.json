@@ -1,0 +1,946 @@
+{
+  "info": {
+    "name": "Task 325 Peer Benchmark",
+    "description": "Peer Benchmark API checks for #325. Reseed first (SUDO-dbseed). Set base_url to the app URL with no /api and no trailing slash. Run all requests in order with cookies on. Accounts benchCred and EmptyCred use the password variable (Slushie2026!). The csrf token is captured from GET api/settings.php. Test 4 and Test 5 put the data back when they finish.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup - Log out any old session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 1 - Log in as benchCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to overview.php', () => pm.expect(pm.response.headers.get('Location') || '').to.match(/overview\\.php$/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "benchCred",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 1 - Benchmark amounts",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const row = name => (pm.response.json().categories || []).find(c => c.category === name);",
+              "pm.test('Income range is 50000-70000', () => { pm.expect(pm.response.json().incomeRange).to.eql('50000-70000'); pm.expect(pm.response.json().incomeRangeLabel).to.eql('$50,000 to $69,999'); });",
+              "pm.test('Eating out 5000.00 vs 239.75', () => { pm.expect(row('Eating out').spent).to.eql('5000.00'); pm.expect(row('Eating out').benchmark).to.eql('239.75'); });",
+              "pm.test('Groceries 1.00 vs 461.33', () => { pm.expect(row('Groceries').spent).to.eql('1.00'); pm.expect(row('Groceries').benchmark).to.eql('461.33'); });",
+              "pm.test('Transport 870.00 vs 869.75', () => { pm.expect(row('Transport').spent).to.eql('870.00'); pm.expect(row('Transport').benchmark).to.eql('869.75'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Statuses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const row = name => (pm.response.json().categories || []).find(c => c.category === name);",
+              "pm.test('Eating out is above', () => pm.expect(row('Eating out').status).to.eql('above'));",
+              "pm.test('Groceries is below', () => pm.expect(row('Groceries').status).to.eql('below'));",
+              "pm.test('Transport is inline', () => pm.expect(row('Transport').status).to.eql('inline'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Income and last month are not counted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const row = name => (pm.response.json().categories || []).find(c => c.category === name);",
+              "pm.test('No Income entry', () => pm.expect(row('Income')).to.be.undefined);",
+              "pm.test('No Shopping entry', () => pm.expect(row('Shopping')).to.be.undefined);",
+              "pm.test('No 900.00 anywhere', () => pm.expect(pm.response.text()).to.not.include('900.00'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Get settings and csrf token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has a csrfToken', () => pm.expect(pm.response.json().csrfToken).to.be.a('string').and.not.empty);",
+              "pm.collectionVariables.set('csrf_token', pm.response.json().csrfToken);",
+              "pm.test('incomeRange is 50000-70000', () => pm.expect(pm.response.json().incomeRange).to.eql('50000-70000'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/settings.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "settings.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Save 100000-150000",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Saved range returned', () => pm.expect(pm.response.json()).to.eql({incomeRange: '100000-150000'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{csrf_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/settings.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "settings.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"incomeRange\": \"100000-150000\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Benchmark uses the new range",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const row = name => (pm.response.json().categories || []).find(c => c.category === name);",
+              "pm.test('Range is 100000-150000', () => { pm.expect(pm.response.json().incomeRange).to.eql('100000-150000'); pm.expect(pm.response.json().incomeRangeLabel).to.eql('$100,000 to $149,999'); });",
+              "pm.test('Eating out benchmark 408.92, spent 5000.00', () => { pm.expect(row('Eating out').benchmark).to.eql('408.92'); pm.expect(row('Eating out').spent).to.eql('5000.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Restore 50000-70000",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{csrf_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/settings.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "settings.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"incomeRange\": \"50000-70000\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Add a Shopping purchase today",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const p = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());",
+              "pm.collectionVariables.set('today', p);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('new_tx_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"merchant\": \"Target\", \"category\": \"Shopping\", \"amount\": \"100.00\", \"date\": \"{{today}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Shopping shows up",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const row = name => (pm.response.json().categories || []).find(c => c.category === name);",
+              "pm.test('Shopping 100.00 vs 111.58', () => { pm.expect(row('Shopping').spent).to.eql('100.00'); pm.expect(row('Shopping').benchmark).to.eql('111.58'); });",
+              "pm.test('Eating out still 5000.00', () => pm.expect(row('Eating out').spent).to.eql('5000.00'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Delete the purchase",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 or 204', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php?username=benchCred&id={{new_tx_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            },
+            {
+              "key": "id",
+              "value": "{{new_tx_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Shopping is gone",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const row = name => (pm.response.json().categories || []).find(c => c.category === name);",
+              "pm.test('No Shopping entry', () => pm.expect(row('Shopping')).to.be.undefined);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Get csrf token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Has a csrfToken', () => pm.expect(pm.response.json().csrfToken).to.be.a('string').and.not.empty);",
+              "pm.collectionVariables.set('csrf_token', pm.response.json().csrfToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/settings.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "settings.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Invalid range is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Please choose a valid income range.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{csrf_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/settings.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "settings.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"incomeRange\": \"notARange\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Range did not change",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Still 50000-70000', () => pm.expect(pm.response.json().incomeRange).to.eql('50000-70000'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Currency still saves",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Body is currency USD', () => pm.expect(pm.response.json()).to.eql({currency: 'USD'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{csrf_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/settings.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "settings.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"currency\": \"USD\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8 - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 8 - Log in as EmptyCred",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to overview.php', () => pm.expect(pm.response.headers.get('Location') || '').to.match(/overview\\.php$/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "EmptyCred",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 8 - No spending gives an empty list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Range is 50000-70000', () => pm.expect(pm.response.json().incomeRange).to.eql('50000-70000'));",
+              "pm.test('categories is []', () => pm.expect(pm.response.json().categories).to.eql([]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=EmptyCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "EmptyCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 9 - Another user's benchmark is forbidden",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Forbidden body', () => pm.expect(pm.response.json()).to.eql({error: 'Forbidden.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 10 - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 10 - Logged out is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Auth body', () => pm.expect(pm.response.json()).to.eql({error: 'Authentication required.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/benchmark.php?username=benchCred",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "benchmark.php"
+          ],
+          "query": [
+            {
+              "key": "username",
+              "value": "benchCred"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q"
+    },
+    {
+      "key": "password",
+      "value": "Slushie2026!"
+    },
+    {
+      "key": "csrf_token",
+      "value": ""
+    },
+    {
+      "key": "new_tx_id",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    }
+  ]
+}

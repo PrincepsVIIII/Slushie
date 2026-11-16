@@ -7,7 +7,7 @@
  * Same sidebar, tokens and top bar as accounts.php, with Financial Health active.
  * Gated with auth_require_login().
  *
- * DATA: three requests go out together on load, and each card handles its own
+ * DATA: four requests go out together on load (the fourth is the streak, below), and each card handles its own
  * response, so one failed or slow request never changes or hides another card.
  *   GET api/months_covered.php?username=<username> returns {savings, essential_monthly,
  *     months_covered, score} (backend cards #272/#337). months_covered is a number (shown to
@@ -18,6 +18,18 @@
  *   GET api/credit_utilization.php returns {utilization, totalBalance, totalLimit, cards}.
  *     utilization is a one-decimal string such as "30.0", or null (with a message) when
  *     there is no credit card with a limit.
+ *
+ * Card #336 follow-up (reads fields added by backend card #337, no extra request):
+ *   Spending stability uses months_covered.php's spending_stability (0-100, shown as
+ *     "85 out of 100", or null with fewer than 3 months of spending).
+ *   What will move your score most lists months_covered.php's improvements
+ *     ([{factor, points, tip}]) in the order sent, as "<tip> (+N points)". A null score asks
+ *     for essential expenses; an empty list with a score of 100 reads "maxed out"; a missing
+ *     list, or an empty one below 100, shows the card's error. Both cards read the response on their own promise chain, so
+ *     they never change the gauge, Emergency fund or Score over time.
+ *   No-Spend Streak is Jayda's shared partial (partials/no_spend_streak.php, user story #77),
+ *     filled in by frontend/no-spend-streak.js from api/no_spend_streak.php (a fourth
+ *     request, independent of the others) and styled by frontend/no-spend-streak.css.
  */
 
 declare(strict_types=1);
@@ -185,9 +197,16 @@ try {
   .trend{display:block;width:100%;height:auto}
   .trend-months{display:flex}
   .trend-months span{flex:1;text-align:center;color:var(--muted);font-size:11px;font-weight:500;line-height:16px}
+  .moves-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .moves-list[hidden]{display:none}
+  .moves-list li{padding:12px 14px;border-radius:10px;background:var(--raised);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+  .move-points{color:var(--success);font-weight:700;white-space:nowrap}
+  /* No-Spend Streak partial (#77): match the side column's panels and drop .card's bottom margin (the stack uses gap) */
+  #no-spend-streak{padding:24px;border-radius:16px;margin-bottom:0;min-width:0}
   @media (max-width:1100px){.health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.score-row,.next-row{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:600px){.trend-months span{font-size:10px}.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.pillar,.panel{padding:20px}.panel.tall{min-height:240px}}
 </style>
+<link rel="stylesheet" href="frontend/no-spend-streak.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -315,9 +334,15 @@ try {
           <div class="pillar-top"><h2>Bills on time</h2></div>
           <span class="soon">Not implemented yet</span>
         </section>
-        <section class="card pillar todo" aria-label="Spending stability">
-          <div class="pillar-top"><h2>Spending stability</h2></div>
-          <span class="soon">Not implemented yet</span>
+        <section class="card pillar" id="spending-stability" aria-labelledby="ss-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="ss-title">Spending stability</h2></div>
+          <p class="ef-message ef-state" id="ss-loading">Loading…</p>
+          <div class="ef-state" id="ss-body" hidden>
+            <p class="ef-value" id="ss-value"></p>
+            <p class="ef-caption">out of 100</p>
+          </div>
+          <p class="ef-message ef-state" id="ss-empty" hidden>Add at least 3 months of spending to see your stability.</p>
+          <p class="ef-error ef-state" id="ss-error" role="alert" hidden>Could not load your spending stability.</p>
         </section>
         <section class="card pillar todo" aria-label="Credit score">
           <div class="pillar-top"><h2>Credit score</h2></div>
@@ -326,19 +351,19 @@ try {
         </div>
 
         <div class="next-row">
-          <section class="card panel list" aria-label="What will move your score most">
-          <h2>What will move your score most</h2>
-          <span class="soon">Not implemented yet</span>
-        </section>
+          <section class="card panel" id="score-moves" aria-labelledby="sm-title" aria-busy="true">
+            <h2 id="sm-title">What will move your score most</h2>
+            <p class="ef-message state" id="sm-loading">Loading…</p>
+            <ol class="moves-list state" id="sm-body" hidden></ol>
+            <p class="ef-message state" id="sm-empty" hidden></p>
+            <p class="ef-error state" id="sm-error" role="alert" hidden>Could not load your score tips.</p>
+          </section>
           <div class="side-stack">
             <section class="card panel small" aria-label="Risk watch">
           <h2>Risk watch</h2>
           <span class="soon">Not implemented yet</span>
         </section>
-            <section class="card panel small" aria-label="No-spend streak">
-          <h2>No-spend streak</h2>
-          <span class="soon">Not implemented yet</span>
-        </section>
+<?php require __DIR__ . '/partials/no_spend_streak.php'; ?>
             <section class="card panel small" aria-label="Slushie says">
           <h2>Slushie says</h2>
           <span class="soon">Not implemented yet</span>
@@ -491,11 +516,16 @@ try {
   function load() {
     show('ef-loading');
     showScore('loading');
-    fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    showExtras('loading');
+    var request = fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(function (r) {
         if (!r.ok) throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load your emergency fund.');
         return r.json();
-      })
+      });
+    // Spending stability and score tips read the same response on their own chain, so a value
+    // they cannot show never changes the gauge, the emergency fund or the score history.
+    request.then(renderExtras, function () { showExtras('error'); });
+    request
       .then(function (j) {
         var m = j && j.months_covered;
         m = (m === null || m === undefined) ? null : Number(m);
@@ -573,6 +603,73 @@ try {
     });
   }
 
+  // ---- Spending stability and What will move your score most (card #336) ----
+  // Both come from the months_covered.php response load() already fetches (card #337 fields).
+  // A missing spending_stability shows its empty message (renderMoves has its own rules); a value
+  // that cannot be shown shows that card's own error, and never the other card's.
+  function showExtras(which) {
+    ['ss', 'sm'].forEach(function (prefix) { showPillar(prefix, which); });
+    $('spending-stability').setAttribute('aria-busy', which === 'loading' ? 'true' : 'false');
+    $('score-moves').setAttribute('aria-busy', which === 'loading' ? 'true' : 'false');
+  }
+
+  function renderExtra(prefix, cardId, render, j) {
+    var which;
+    try { which = render(j); } catch (e) { which = 'error'; }
+    showPillar(prefix, which);
+    $(cardId).setAttribute('aria-busy', 'false');
+  }
+
+  function renderExtras(j) {
+    renderExtra('ss', 'spending-stability', renderStability, j);
+    renderExtra('sm', 'score-moves', renderMoves, j);
+  }
+
+  // spending_stability: a whole number 0-100, or null with fewer than 3 months of spending.
+  function renderStability(j) {
+    if (!j || typeof j !== 'object') throw new Error('Bad response');
+    var v = numberOrNull(j.spending_stability);
+    if (v === null) return 'empty';
+    if (v < 0 || v > 100) throw new Error('Bad value');
+    $('ss-value').textContent = String(Math.round(v));
+    return 'body';
+  }
+
+  // improvements: [{factor, points, tip}] in the order the API sends (most points first).
+  // Checked in order: no score asks for essential expenses; a non-empty list is shown; an empty
+  // list with a score of 100 is "maxed out"; anything else (list missing, or empty below 100)
+  // throws so the card shows its error. A failed request is handled by load().
+  function renderMoves(j) {
+    if (!j || typeof j !== 'object') throw new Error('Bad response');
+    var score = numberOrNull(j.score);
+    if (score === null) {
+      $('sm-empty').textContent = 'Add your essential expenses to see what will move your score.';
+      return 'empty';
+    }
+    var list = j.improvements;
+    if (!Array.isArray(list)) throw new Error('Missing improvements');
+    if (list.length === 0) {
+      if (score !== 100) throw new Error('No tips below 100');
+      $('sm-empty').textContent = 'Your score is maxed out. Nice work.';
+      return 'empty';
+    }
+    var items = list.map(function (item) {
+      var points = item ? numberOrNull(item.points) : null;
+      if (!item || typeof item.tip !== 'string' || item.tip.trim() === '' || points === null || points < 0) {
+        throw new Error('Bad item');
+      }
+      points = Math.round(points);
+      var li = document.createElement('li');
+      var b = document.createElement('b');
+      b.className = 'move-points';
+      b.textContent = '(+' + points + (points === 1 ? ' point)' : ' points)');
+      li.append(item.tip.trim() + ' ', b);
+      return li;
+    });
+    $('sm-body').replaceChildren.apply($('sm-body'), items);
+    return 'body';
+  }
+
   $('ef-retry').addEventListener('click', load);
   // All three requests go out together; each card fills in as its own response arrives.
   load();
@@ -580,6 +677,7 @@ try {
   loadDebtLoad();
 })();
 </script>
+<script type="module" src="frontend/no-spend-streak.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

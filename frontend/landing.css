@@ -1,7 +1,7 @@
-/* Slushie landing page (card #285, story #284). Colors match the rest of the app. */
+/* Slushie landing page (card #285, story #284). Colors follow the Slushie theme: navy, slushie blue, money green, grape. */
 :root{
-  --canvas:#101214; --surface:#191d20; --border:#30363a;
-  --text:#f4f5f5; --muted:#a1aaaf; --accent:#ff8968;
+  --canvas:#000000; --surface:#11161D; --border:#2A3441;
+  --text:#ffffff; --muted:#8E9AAA; --accent:#48BBF5;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
@@ -11,13 +11,15 @@ a{color:inherit;text-decoration:none}
 
 .top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
      max-width:1100px;margin:0 auto;padding:20px 24px}
-.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600}
-.brand .logo{width:32px;height:38px;flex:0 0 32px}
+.brand{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:600}
+.brand .logo,.brand .wordmark{width:auto;height:44px;flex:0 0 auto;display:block}
 .actions{display:flex;gap:10px}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;
      border:1px solid var(--border);font-weight:500;font-size:15px}
 .btn:hover{border-color:var(--muted)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0d06}
+.btn.login{background:#ffffff;border-color:#ffffff;color:#000000}
+.btn.login:hover{background:#e6f6fe;border-color:#e6f6fe}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#0B2440}
 .btn.primary:hover{filter:brightness(1.08)}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -39,6 +41,7 @@ main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:0 24px 64px}
 @media (max-width:700px){
   .top{padding:16px}
   .brand{font-size:19px}
+  .brand .logo,.brand .wordmark{height:36px}
   .btn{padding:0 14px;font-size:14px}
   main{padding:0 16px 48px}
   .hero{padding:48px 0 40px}
@@ -59,12 +62,12 @@ main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:0 24px 64px}
 /* "without the brain freeze." looks frozen: frosty letters with icicles dripping off each one. */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ice-word .ice{position:relative;display:inline-block;
-  background:linear-gradient(180deg,#ffffff 0%,#ffe1d6 22%,#ff8968 50%,#f66646 100%);
+  background:linear-gradient(180deg,#ffffff 0%,#d9f1fd 22%,#48BBF5 55%,#2a9fe0 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
-  -webkit-text-stroke:1px #e6f4f1;paint-order:stroke fill;
-  filter:drop-shadow(0 0 6px rgba(207,227,221,.35))}
+  -webkit-text-stroke:1px #e6f6fe;paint-order:stroke fill;
+  filter:drop-shadow(0 0 6px rgba(72,187,245,.35))}
 .ice-word .ice::after{content:"";position:absolute;left:50%;top:.9em;width:.22em;height:calc(var(--drip) * 1.5);
-  transform:translateX(-50%);background:linear-gradient(180deg,#e6f4f1,#bfe0e8);
+  transform:translateX(-50%);background:linear-gradient(180deg,#e6f6fe,#bfe7fb);
   clip-path:polygon(0 0,100% 0,50% 100%);opacity:.95}
 .frozen{display:block}
 .ice-word .w{white-space:nowrap}
@@ -82,9 +85,9 @@ body{position:relative;overflow-x:hidden}
 .particles .sa{clip-path:polygon(18% 0,82% 8%,100% 55%,70% 100%,12% 88%,0 40%)}
 .particles .sb{clip-path:polygon(40% 0,100% 22%,88% 78%,35% 100%,0 62%,8% 15%)}
 .particles .sc{clip-path:polygon(0 20%,60% 0,100% 35%,85% 100%,20% 82%)}
-.particles .ice{background:linear-gradient(135deg,#ffffff 0%,#e6f4f1 45%,#bfe0e8 100%)}
-.particles .drop{background:linear-gradient(135deg,#ffe1d6 0%,#ffb39d 50%,#ff8968 100%)}
-.particles .cherry{background:linear-gradient(135deg,#ffb39d 0%,#f66646 70%,#d4492c 100%)}
+.particles .ice{background:linear-gradient(135deg,#ffffff 0%,#e6f6fe 45%,#bfe7fb 100%)}
+.particles .drop{background:linear-gradient(135deg,#d9f1fd 0%,#8fd4f8 50%,#48BBF5 100%)}
+.particles .cherry{background:linear-gradient(135deg,#d6cffd 0%,#9B8AFB 70%,#7a66f0 100%)}
 @keyframes slush-fall{
   0%{transform:translate(0,-30px) rotate(0deg)}
   50%{transform:translate(calc(var(--drift) * -0.5),55vh) rotate(calc(var(--spin) / 2))}
@@ -92,11 +95,28 @@ body{position:relative;overflow-x:hidden}
 }
 /* A few money pieces mixed into the slush, to show Slushie is about your money. */
 .particles .coin,.particles .bill{display:flex;align-items:center;justify-content:center;opacity:.5;
-  font-weight:800;line-height:1;color:#1f4d3a;font-size:calc(var(--s) * .62)}
-.particles .coin{border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9f2e6 0%,#97cfb3 55%,#6fb394 100%);
-  box-shadow:inset 0 0 0 2px rgba(31,77,58,.35)}
+  font-weight:800;line-height:1;color:#14532d;font-size:calc(var(--s) * .62)}
+.particles .coin{border-radius:50%;background:radial-gradient(circle at 35% 30%,#dcfce7 0%,#86efac 55%,#22C55E 100%);
+  box-shadow:inset 0 0 0 2px rgba(20,83,45,.35)}
 .particles .bill{width:calc(var(--s) * 1.7);height:var(--s);border-radius:3px;
-  background:linear-gradient(135deg,#d9f2e6 0%,#97cfb3 100%);box-shadow:inset 0 0 0 2px rgba(31,77,58,.35)}
+  background:linear-gradient(135deg,#dcfce7 0%,#86efac 100%);box-shadow:inset 0 0 0 2px rgba(20,83,45,.35)}
 @media (prefers-reduced-motion:reduce){
   .particles .p{animation:none;top:calc(var(--x) * 0.9)}
+}
+
+/* Light mode: follows the device's system setting. Same four theme colors, only the background and text flip. */
+.brand picture{display:block}
+@media (prefers-color-scheme: light){
+  :root{--canvas:#ffffff; --surface:#F3F7FB; --border:#DCE5EE; --text:#16284F; --muted:#5B6B82}
+  .btn.login{background:#16284F;border-color:#16284F;color:#ffffff}
+  .btn.login:hover{background:#1f3868;border-color:#1f3868}
+  .ice-word .ice{background:linear-gradient(180deg,#8fd4f8 0%,#48BBF5 40%,#2a9fe0 70%,#16284F 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-stroke:1px #ffffff;
+    filter:drop-shadow(0 1px 4px rgba(22,40,79,.25))}
+  .ice-word .ice::after{background:linear-gradient(180deg,#8fd4f8,#48BBF5)}
+  .particles .ice{background:linear-gradient(135deg,#e6f6fe 0%,#bfe7fb 45%,#8fd4f8 100%)}
+  .particles .p{opacity:.85}
+  .slush .big-cup path[fill="#11161D"]{fill:#F3F7FB;stroke:#16284F}
+  .slush .big-cup rect[fill="#e6f6fe"]{fill:#16284F}
+  .slush .big-cup rect[rx="7"]{fill:#dcfce7;stroke:#16284F;stroke-width:2}
 }

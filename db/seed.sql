@@ -492,3 +492,24 @@ INSERT INTO transactions (user_id, transaction_date, merchant, bank_category, ca
 
 INSERT INTO spending_perspective_preferences (user_id, essential_categories) VALUES
   ((SELECT id FROM users WHERE username = 'custom77'), '["Eating out"]');
+
+-- ===========================================================================
+-- #52 Peer Benchmark (task #325). Password for both: Slushie2026!
+--   benchCred  income range 50000-70000. This month: Eating out 5000.00,
+--              Groceries 1.00, Transport 870.00, plus a paycheck (Income).
+--              Last month: Best Buy Shopping 900.00 (must not count).
+--   EmptyCred  income range 50000-70000, no transactions.
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('benchCred', 'EmptyCred');
+
+INSERT INTO users (username, password, currency, income_range) VALUES
+  ('benchCred', '$2y$12$a2Xo7Sruz.H8IVulqkytsedJRY..0rHRHa8UIanD1EMtklzoaXSy.', 'USD', '50000-70000'),
+  ('EmptyCred', '$2y$12$a2Xo7Sruz.H8IVulqkytsedJRY..0rHRHa8UIanD1EMtklzoaXSy.', 'USD', '50000-70000');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Nobu',     NULL, 'Eating out', 5000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  NULL, 'Groceries',     1.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Shell',    NULL, 'Transport',   870.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', NULL, 'Income',     4000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), CURDATE() - INTERVAL 1 MONTH,      'Best Buy', NULL, 'Shopping',    900.00, 'manual', 'USD');
