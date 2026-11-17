@@ -212,6 +212,12 @@ try {
     .suggestion-prompt{font-size:13px}
   }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/financial-planning-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -220,14 +226,11 @@ try {
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
     <div class="brand">
-      <span class="cup" aria-hidden="true"></span>slushie
+      <img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40">
       <button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
     </div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
@@ -335,6 +338,13 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a class="on" href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 
 <script>
@@ -374,6 +384,10 @@ try {
       menuToggle.setAttribute('aria-expanded', 'true');
       if (menuClose) menuClose.focus();
     });
+
+    // The phone bar's "more" button opens the same menu as the top-left menu button.
+    const bottomMore = document.getElementById('bottom-more');
+    if (bottomMore) bottomMore.addEventListener('click', function () { menuToggle.click(); });
 
     if (menuClose) {
       menuClose.addEventListener('click', function () {
@@ -554,6 +568,7 @@ try {
   loadSuggestions();
 })();
 </script>
+<script type="module" src="frontend/financial-planning-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
