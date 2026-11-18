@@ -193,18 +193,46 @@ function transactions_row(array $row): array
     ];
 }
 
-// One query for both the list and a single row, always limited to this user
-function transactions_select(PDO $connection, int $userId, ?int $id = null): array
+// One query for both the list (with optional date range) and a single row, always limited to this user
+function transactions_validate_date(string $date): bool
 {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return false;
+    }
+    $d = DateTime::createFromFormat('!Y-m-d', $date);
+    return $d !== false && $d->format('Y-m-d') === $date;
+}
+
+function transactions_select(
+    PDO $connection,
+    int $userId,
+    ?int $id = null,
+    ?string $start = null,
+    ?string $end = null
+): array {
     $currency = money_user_currency($connection, $userId);
     $display = money_sql_convert('amount', 'currency', $currency);
+    $where = 'WHERE user_id = ?';
+    $params = [$userId];
+
+    if ($id !== null) {
+        $where .= ' AND id = ?';
+        $params[] = $id;
+    }
+
+    if ($start !== null && $end !== null) {
+        $where .= ' AND transaction_date >= ? AND transaction_date <= ?';
+        $params[] = $start;
+        $params[] = $end;
+    }
+
     $sql = "SELECT id, transaction_date, merchant, description, category, bank_category, source, amount, currency,
                    '{$currency}' AS displayCurrency, {$display} AS displayAmount
               FROM transactions
-             WHERE user_id = ?" . ($id === null ? '' : ' AND id = ?') . '
-             ORDER BY transaction_date DESC, id DESC';
+             {$where}
+             ORDER BY transaction_date DESC, id DESC";
     $stmt = $connection->prepare($sql);
-    $stmt->execute($id === null ? [$userId] : [$userId, $id]);
+    $stmt->execute($params);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -232,9 +260,53 @@ function transactions_handle_api(string $method): void
             }
         }
 
-        // GET with no id returns the whole list
+        // GET with no id returns the whole list (or filtered by start and end date range)
         if ($method === 'GET' && !isset($_GET['id'])) {
-            transactions_json(array_map('transactions_row', transactions_select($connection, $userId)));
+            $hasStartKey = isset($_GET['start']);
+            $hasEndKey   = isset($_GET['end']);
+
+            // If only one query parameter is present in the request
+            if ($hasStartKey xor $hasEndKey) {
+                transactions_json(['error' => 'Choose both a start date and an end date.'], 400);
+            }
+
+            // If neither query parameter is present, return the full list
+            if (!$hasStartKey && !$hasEndKey) {
+                transactions_json(array_map('transactions_row', transactions_select($connection, $userId)));
+            }
+
+            // Both start and end parameters were sent
+            $rawStart = $_GET['start'];
+            $rawEnd   = $_GET['end'];
+
+            if (!is_string($rawStart) || !is_string($rawEnd)) {
+                transactions_json(['error' => 'Dates must be real dates in YYYY-MM-DD format.'], 400);
+            }
+
+            $start = trim($rawStart);
+            $end   = trim($rawEnd);
+
+            // Both empty (e.g. ?start=&end=): treat as no filter, return full list
+            if ($start === '' && $end === '') {
+                transactions_json(array_map('transactions_row', transactions_select($connection, $userId)));
+            }
+
+            // Only one non-empty: return 400
+            if ($start === '' || $end === '') {
+                transactions_json(['error' => 'Choose both a start date and an end date.'], 400);
+            }
+
+            // Both provided: validate YYYY-MM-DD format strictly
+            if (!transactions_validate_date($start) || !transactions_validate_date($end)) {
+                transactions_json(['error' => 'Dates must be real dates in YYYY-MM-DD format.'], 400);
+            }
+
+            // Validate start <= end
+            if ($start > $end) {
+                transactions_json(['error' => 'Your start date must be on or before your end date.'], 400);
+            }
+
+            transactions_json(array_map('transactions_row', transactions_select($connection, $userId, null, $start, $end)));
         }
 
         // GET one, PATCH and DELETE need a positive whole-number id

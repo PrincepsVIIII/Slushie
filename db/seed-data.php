@@ -42,6 +42,9 @@ function seed_database_pool(PDO $pdo): void
     // 2d. Change username test accounts (rename111, taken111)
     run_sql_file($pdo, __DIR__ . '/seed-change-username.sql');
 
+    // 2e. Date range filter test accounts and fixtures (range117, taken111)
+    run_sql_file($pdo, __DIR__ . '/seed-transactions-date-range.sql');
+
     // 3. Bills test fixtures (securedev)
     // Ensure securedev exists before running seed-bills.sql
     $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
