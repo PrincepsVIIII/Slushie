@@ -202,9 +202,30 @@ try {
   .tx-table td.tx-actions .btn + .btn{margin-left:6px}
   .tx-empty{color:var(--muted);padding:20px 2px}
   .tx-table td.tx-iconcell{width:56px;padding-right:0}
-  .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
+  .err{background:var(--danger-tint, #2a1717);border:1px solid var(--danger-border, #7a3a3a);color:var(--danger, #dc2626);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
+  :root[data-mode="light"] .err{background:#fee2e2;border:1px solid #f87171;color:#dc2626}
+  :root[data-mode="dark"] .err{background:#2a1717;border:1px solid #7a3a3a;color:#dc2626}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
+
+  /* #309: Date range filter */
+  .tx-date-filter{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:12px 0 16px;padding-top:4px}
+  .tx-date-filter .filter-group{display:flex;flex-direction:column;gap:4px}
+  .tx-date-filter label{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+  .tx-date-filter input[type=date]{background:var(--raised);border:1px solid var(--border);border-radius:7px;
+    color:var(--text);padding:8px 12px;font:inherit;font-size:13px;min-height:38px;box-sizing:border-box}
+  .tx-date-filter .filter-actions{display:flex;align-items:center;gap:8px}
+  .tx-date-filter .btn{min-height:38px;box-sizing:border-box}
+  .tx-date-filter .btn.primary{background:#FB923C;border-color:#FB923C;color:#0B1220;font-weight:600}
+  .tx-date-filter .btn.primary:hover{background:#ea580c;border-color:#ea580c}
+
+  @media (max-width:600px){
+    .tx-date-filter{flex-direction:column;align-items:stretch;gap:10px}
+    .tx-date-filter .filter-group{width:100%}
+    .tx-date-filter input[type=date]{width:100%}
+    .tx-date-filter .filter-actions{flex-direction:column;width:100%;gap:8px}
+    .tx-date-filter .filter-actions .btn{width:100%;text-align:center}
+  }
 
   .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
@@ -356,6 +377,22 @@ try {
               <!-- Static starting message; JavaScript replaces it from here on. -->
               <div class="results-msg">Search your transactions by seller, category or amount.</div>
             </div>
+
+            <!-- #309: Date range filter -->
+            <form class="tx-date-filter" id="tx-date-filter" novalidate>
+              <div class="filter-group">
+                <label for="filter-start">From</label>
+                <input type="date" id="filter-start" name="start" aria-label="From">
+              </div>
+              <div class="filter-group">
+                <label for="filter-end">To</label>
+                <input type="date" id="filter-end" name="end" aria-label="To">
+              </div>
+              <div class="filter-actions">
+                <button type="button" class="btn primary" id="btn-filter-apply">Apply</button>
+                <button type="button" class="btn" id="btn-filter-clear">Clear</button>
+              </div>
+            </form>
 
             <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
             <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
@@ -691,6 +728,7 @@ const $ = id => document.getElementById(id);
 let rows = [];
 let editing = false;
 let current = null;
+let isFiltered = false;
 
 // Show a stored date like 2026-09-12 as 9/12/2026, like the Figma and the search results
 function shortDate(iso) {
@@ -735,7 +773,9 @@ function render() {
     iconButton.setAttribute('aria-label', 'Category ' + row.category + '. Choose an icon for ' + row.merchant + ' on ' + niceDate(row.date));
     iconButton.appendChild(iconTile(iconFor(row.category), 36));
     cell(tr, '', 'tx-iconcell').appendChild(iconButton);
-    cell(tr, shortDate(row.date), 'tx-date');
+    const dateCell = cell(tr, shortDate(row.date), 'tx-date');
+    dateCell.dataset.date = row.date;
+    dateCell.title = niceDate(row.date);
     cell(tr, row.merchant, 'tx-merchant');
     // CSS supplies the sign; retain original signed amounts for spending calculations.
     const roundedAmount = Money.round(row.amount, row.currency).replace(/^-/, '');
@@ -758,6 +798,12 @@ function render() {
     }
     body.appendChild(tr);
   }
+  const filtered = typeof isFiltered !== 'undefined' && isFiltered;
+  if (filtered) {
+    $('tx-empty').textContent = 'No transactions in this date range.';
+  } else {
+    $('tx-empty').textContent = 'You have no transactions yet.';
+  }
   $('tx-empty').hidden = rows.length > 0;
   $('tx-table').hidden = rows.length === 0;
   $('tx-actions-head').hidden = !editing;
@@ -767,16 +813,61 @@ function render() {
 }
 
 async function load() {
+  const url = (arguments.length > 0 && typeof arguments[0] === 'string') ? arguments[0] : api;
   try {
-    const response = await fetch(api, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     if (!response.ok) throw new Error();
-    rows = await response.json();
+    const data = await response.json();
+    if (!Array.isArray(data)) throw new Error();
+    rows = data;
     showError('');
+    render();
   } catch {
     showError('Could not load your transactions right now.');
   }
-  render();
 }
+
+function normalizeDateInput(raw) {
+  if (!raw) return '';
+  raw = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  if (match) {
+    return match[3] + '-' + match[1].padStart(2, '0') + '-' + match[2].padStart(2, '0');
+  }
+  return raw;
+}
+
+function applyFilter() {
+  const start = normalizeDateInput($('filter-start').value);
+  const end = normalizeDateInput($('filter-end').value);
+
+  if (!start || !end) {
+    showError('Choose both a start date and an end date.');
+    return;
+  }
+  if (start > end) {
+    showError('Your start date must be on or before your end date.');
+    return;
+  }
+  isFiltered = true;
+  load(api + '?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end));
+}
+
+function clearFilter() {
+  $('filter-start').value = '';
+  $('filter-end').value = '';
+  isFiltered = false;
+  showError('');
+  load(api);
+}
+
+$('btn-filter-apply').addEventListener('click', applyFilter);
+$('btn-filter-clear').addEventListener('click', clearFilter);
+$('tx-date-filter').addEventListener('submit', event => {
+  event.preventDefault();
+  applyFilter();
+});
 
 // Modify switches the list to Edit Transactions; Finish Modifying switches back
 $('btn-mode').addEventListener('click', () => {
