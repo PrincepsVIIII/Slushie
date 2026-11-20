@@ -122,6 +122,7 @@ SET t.category = COALESCE(m.category, 'Other');
 --    "Saved This Month" is the same rows filtered to the current month.
 --    term is 'short' or 'long'. completed_on is set once the goal is reached.
 --    target_date and monthly_contribution are optional (editable goals).
+--    completed_manually is 1 once the user marks the goal completed (card #312).
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS goals (
     id            INT AUTO_INCREMENT PRIMARY KEY,
@@ -135,6 +136,7 @@ CREATE TABLE IF NOT EXISTS goals (
     monthly_contribution DECIMAL(10, 2) NULL,
     monthly_currency VARCHAR(8) NOT NULL DEFAULT 'USD',
     is_essential     TINYINT(1) NOT NULL DEFAULT 0,
+    completed_manually TINYINT(1) NOT NULL DEFAULT 0,
     KEY idx_goals_user (user_id, id),
     CONSTRAINT fk_goals_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

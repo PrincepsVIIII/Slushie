@@ -1,0 +1,1031 @@
+{
+  "info": {
+    "name": "Task 312",
+    "description": "Mark goal as completed API checks (card #312; frontend card #311). PATCH api/goals.php?id=<id> with {\"completed\": true} completes a goal at its current total, and that sticks through later edits. Run the whole collection in order with the Collection Runner. It seeds with SUDO-dbseed at the start and again before test 4, and looks up each goal id by name from GET api/goals.php, so no phpMyAdmin step is needed. Test 5 runs right after tests 2 and 3 because it needs the goal test 2 completed; tests 7 to 9 run after the second seed so Japan trip starts not completed. displaySavedAmount and displayTargetAmount are compared as numbers to 2 decimals, because the database can return them with more decimal places; savedAmount and targetAmount are compared exactly. \"today\" is the current date in America/New_York, set by the collection pre-request script. Set base_url to the server's cse-442q URL with no /api and no trailing slash.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Today in America/New_York as YYYY-MM-DD (en-CA formats dates that way).",
+          "pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup - Seed the database (SUDO-dbseed)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Exact seed response', () => pm.expect(pm.response.json()).to.eql({ success: true, message: 'Database seeded successfully.', action: 'db-seed' }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "SUDO-dbseed"
+            },
+            {
+              "key": "password",
+              "value": "TeamSlushie!"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Setup - Log in as goals121",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after following the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{goals_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Setup - Look up goal ids by name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const byName = (n) => pm.response.json().find((g) => g.name === n);",
+              "pm.test('Exactly the 3 seeded goals', () => pm.expect(pm.response.json().map((g) => g.name).sort()).to.eql(['Concert tickets', 'Emergency fund', 'Japan trip']));",
+              "pm.collectionVariables.set('japan_id', byName('Japan trip').id);",
+              "pm.collectionVariables.set('emergency_id', byName('Emergency fund').id);",
+              "pm.collectionVariables.set('concert_id', byName('Concert tickets').id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Mark Japan trip as completed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const goal = pm.response.json();",
+              "const amt = (v) => Number(v).toFixed(2);",
+              "pm.test('Japan trip is completed today at its current total', () => {",
+              "  pm.expect(goal.name).to.eql('Japan trip');",
+              "  pm.expect(goal.isCompleted).to.eql(true);",
+              "  pm.expect(goal.savedAmount).to.eql('1800.00');",
+              "  pm.expect(amt(goal.displaySavedAmount)).to.eql('1800.00');",
+              "  pm.expect(amt(goal.displayTargetAmount)).to.eql('2000.00');",
+              "  pm.expect(goal.progressPercent).to.eql(90);",
+              "  pm.expect(goal.completedOn).to.eql(pm.collectionVariables.get('today'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": true}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - GET shows Japan trip completed, Emergency fund not",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const byName = (n) => pm.response.json().find((g) => g.name === n);",
+              "const amt = (v) => Number(v).toFixed(2);",
+              "pm.test('Japan trip completed with its final total', () => {",
+              "  const g = byName('Japan trip');",
+              "  pm.expect(g.isCompleted).to.eql(true);",
+              "  pm.expect(g.savedAmount).to.eql('1800.00');",
+              "  pm.expect(amt(g.displaySavedAmount)).to.eql('1800.00');",
+              "  pm.expect(amt(g.displayTargetAmount)).to.eql('2000.00');",
+              "});",
+              "pm.test('Emergency fund not completed', () => {",
+              "  const g = byName('Emergency fund');",
+              "  pm.expect(g.isCompleted).to.eql(false);",
+              "  pm.expect(g.completedOn).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Rename Japan trip, it stays completed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const goal = pm.response.json();",
+              "pm.test('Renamed and still completed today', () => {",
+              "  pm.expect(goal.name).to.eql('Japan trip 2027');",
+              "  pm.expect(goal.isCompleted).to.eql(true);",
+              "  pm.expect(goal.completedOn).to.eql(pm.collectionVariables.get('today'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Japan trip 2027\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - completed false is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Exact error', () => pm.expect(pm.response.text()).to.eql('{\"error\":\"completed must be true.\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{emergency_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{emergency_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": false}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - completed \"yes\" is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Exact error', () => pm.expect(pm.response.text()).to.eql('{\"error\":\"completed must be true.\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{emergency_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{emergency_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": \"yes\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Emergency fund is still not completed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const byName = (n) => pm.response.json().find((g) => g.name === n);",
+              "pm.test('Emergency fund completedOn is still null', () => { const g = byName('Emergency fund'); pm.expect(g.isCompleted).to.eql(false); pm.expect(g.completedOn).to.eql(null); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Reseed the database (SUDO-dbseed)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Exact seed response', () => pm.expect(pm.response.json()).to.eql({ success: true, message: 'Database seeded successfully.', action: 'db-seed' }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "SUDO-dbseed"
+            },
+            {
+              "key": "password",
+              "value": "TeamSlushie!"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 4 - Log in as goals121 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after following the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{goals_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Look up goal ids by name again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const byName = (n) => pm.response.json().find((g) => g.name === n);",
+              "pm.test('Exactly the 3 seeded goals', () => pm.expect(pm.response.json().map((g) => g.name).sort()).to.eql(['Concert tickets', 'Emergency fund', 'Japan trip']));",
+              "pm.collectionVariables.set('japan_id', byName('Japan trip').id);",
+              "pm.collectionVariables.set('emergency_id', byName('Emergency fund').id);",
+              "pm.collectionVariables.set('concert_id', byName('Concert tickets').id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Completing Concert tickets keeps its date",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const goal = pm.response.json();",
+              "pm.test('Completed with the same completedOn as before', () => {",
+              "  pm.expect(goal.isCompleted).to.eql(true);",
+              "  pm.expect(goal.completedOn).to.eql('2026-10-20');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{concert_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{concert_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": true}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Log in as range117",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after following the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{other_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{other_password}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - range117 cannot complete goals121's Japan trip",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Exact error', () => pm.expect(pm.response.text()).to.eql('{\"error\":\"Goal not found.\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": true}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Missing id 999999",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Exact error', () => pm.expect(pm.response.text()).to.eql('{\"error\":\"Goal not found.\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id=999999",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "999999"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": true}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Log in as goals121 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after following the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{goals_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Japan trip is still not completed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const byName = (n) => pm.response.json().find((g) => g.name === n);",
+              "pm.test('Japan trip is not completed and completedOn is null', () => { const g = byName('Japan trip'); pm.expect(g.isCompleted).to.eql(false); pm.expect(g.completedOn).to.eql(null); pm.expect(g.savedAmount).to.eql('1800.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8 - Log out (removes the session cookie)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 8 - Logged out PATCH is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Exact error', () => pm.expect(pm.response.text()).to.eql('{\"error\":\"Authentication required.\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"completed\": true}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 9 - Log in as goals121 again",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after following the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{goals_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{goals_password}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 9 - Plain text body is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 415', () => pm.response.to.have.status(415));",
+              "pm.test('Exact error', () => pm.expect(pm.response.text()).to.eql('{\"error\":\"Content-Type must be application/json.\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/plain"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "{{japan_id}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "completed=true"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 9 - Japan trip is still not completed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const byName = (n) => pm.response.json().find((g) => g.name === n);",
+              "pm.test('Japan trip is not completed and completedOn is null', () => { const g = byName('Japan trip'); pm.expect(g.isCompleted).to.eql(false); pm.expect(g.completedOn).to.eql(null); pm.expect(g.savedAmount).to.eql('1800.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "goals_user",
+      "value": "goals121"
+    },
+    {
+      "key": "goals_password",
+      "value": "Goals121Pass!"
+    },
+    {
+      "key": "other_user",
+      "value": "range117"
+    },
+    {
+      "key": "other_password",
+      "value": "Range117Pass!"
+    },
+    {
+      "key": "japan_id",
+      "value": ""
+    },
+    {
+      "key": "emergency_id",
+      "value": ""
+    },
+    {
+      "key": "concert_id",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    }
+  ]
+}

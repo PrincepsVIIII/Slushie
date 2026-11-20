@@ -66,3 +66,8 @@
   .wrap{padding-bottom:96px}
   .suggestions-list:not([hidden]){grid-template-columns:minmax(0,1fr)}
 }
+
+/* ---------- sidebar spacing matches the other pages ----------
+   This page sets line-height 1.5 on the body, which made the sidebar links
+   taller than on Goals and Wish List. */
+.side,.mobile-menu .side{line-height:normal}
