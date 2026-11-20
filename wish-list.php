@@ -3,6 +3,8 @@
  * Slushie - Wish List
  * Card #261: lists the items a user is saving up for and adds new ones
  * (blocks user story #81). Gets and saves items through api/wishlist.php (#262).
+ * Card #291: each item has a Remove button that opens a Remove Wish List Item
+ * window; Remove Item sends DELETE api/wishlist.php (#292) and reloads the list.
  *
  * Follows the Figma "Wish List - Desktop" and "Add Wish List Item - Desktop"
  * frames: a total value card, an Item / Price / Date added table, and an
@@ -173,6 +175,11 @@ try {
   .wl-dialog .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:18px}
   .wl-dialog .actions .btn{min-height:44px}
   #wl-save:disabled{opacity:.6;cursor:progress}
+  /* Remove item (card #291) */
+  .wl-row .wl-remove{margin-top:10px;min-height:36px;padding:6px 14px}
+  .wl-dialog .confirm{color:var(--text);font-size:14px;overflow-wrap:anywhere}
+  #wl-remove-confirm:disabled,#wl-remove-cancel:disabled{opacity:.6;cursor:progress}
+  @media (max-width:600px){.wl-row .wl-remove{min-height:44px}}
 
   @media (max-width:980px){
     .side{display:none}
@@ -306,6 +313,19 @@ try {
   </form>
 </dialog>
 
+<!-- ---------------- REMOVE WISH LIST ITEM (card #291) ---------------- -->
+<dialog class="wl-dialog" id="wl-remove-dialog" aria-labelledby="wl-remove-title" aria-describedby="wl-remove-text">
+  <div class="dh">
+    <h2 id="wl-remove-title">Remove Wish List Item</h2>
+  </div>
+  <p class="confirm" id="wl-remove-text"></p>
+  <div class="derr" id="wl-remove-error" role="alert" hidden></div>
+  <div class="actions">
+    <button type="button" class="btn" id="wl-remove-cancel">Cancel</button>
+    <button type="button" class="btn primary" id="wl-remove-confirm">Remove Item</button>
+  </div>
+</dialog>
+
 <nav class="bottom-nav" aria-label="Quick navigation">
   <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
   <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
@@ -367,10 +387,14 @@ function render(data) {
   rows.replaceChildren(...data.items.map(item => {
     const row = document.createElement('div');
     row.className = 'wl-row';
-    row.innerHTML = '<div class="wl-item"><span class="tag">' + TAG + '</span><span class="name"></span></div><div class="wl-price"></div><div class="wl-date"></div>';
+    row.innerHTML = '<div class="wl-item"><span class="tag">' + TAG + '</span><span class="name"></span></div><div class="wl-price"></div><div class="wl-date"></div>' +
+      '<button type="button" class="btn sm danger wl-remove" aria-haspopup="dialog">Remove</button>';
     row.querySelector('.name').textContent = item.name;
     row.querySelector('.wl-price').textContent = money(item.price);
     row.querySelector('.wl-date').textContent = added(item.added_at);
+    const removeButton = row.querySelector('.wl-remove');
+    removeButton.setAttribute('aria-label', 'Remove ' + item.name);
+    removeButton.addEventListener('click', () => openRemove(item));
     return row;
   }));
 }
@@ -439,6 +463,59 @@ form.addEventListener('submit', async event => {
     showError("Couldn't save your item. Please try again.");
   } finally {
     save.disabled = false;
+  }
+});
+
+// ---------------- Remove Item dialog (card #291) ----------------
+// Opens a confirm window for one item. Remove Item sends DELETE api/wishlist.php
+// with {"id": ...} once, then reloads the list. If it fails, the window stays open
+// with an error and the item stays on the page.
+const removeDialog = $('wl-remove-dialog'), removeError = $('wl-remove-error');
+const removeConfirm = $('wl-remove-confirm'), removeCancel = $('wl-remove-cancel');
+let removeTarget = null;
+let removing = false;
+
+function showRemoveError(text) { removeError.textContent = text; removeError.hidden = !text; }
+
+/** Locks or unlocks the window's buttons while a remove is being sent. */
+function setRemoving(busy) {
+  removing = busy;
+  removeConfirm.disabled = busy;
+  removeCancel.disabled = busy;
+}
+
+function openRemove(item) {
+  removeTarget = item;
+  $('wl-remove-text').textContent = 'Remove ' + item.name + ' from your wish list?';
+  showRemoveError('');
+  setRemoving(false);
+  removeDialog.showModal();
+  removeCancel.focus();
+}
+
+removeCancel.addEventListener('click', () => { if (!removing) removeDialog.close(); });
+removeDialog.addEventListener('click', event => { if (event.target === removeDialog && !removing) removeDialog.close(); });
+// Esc closes the window, except while a remove is being sent.
+removeDialog.addEventListener('cancel', event => { if (removing) event.preventDefault(); });
+removeDialog.addEventListener('close', () => { removeTarget = null; $('wl-open').focus(); });
+
+removeConfirm.addEventListener('click', async () => {
+  if (removing || !removeTarget) return;
+  setRemoving(true);
+  showRemoveError('');
+  try {
+    const response = await fetch(API, {
+      method: 'DELETE', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: removeTarget.id}),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    setRemoving(false);
+    removeDialog.close();
+    await load();
+  } catch {
+    showRemoveError("Couldn't remove this item. Please try again.");
+    setRemoving(false);
   }
 });
 
