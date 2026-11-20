@@ -33,6 +33,9 @@ function seed_database_pool(PDO $pdo): void
     // 2. Goals test fixtures (goalterm1, goalterm1u)
     run_sql_file($pdo, __DIR__ . '/seed-goals.sql');
 
+    // 2a. Mark goal completed fixtures (goals121)
+    run_sql_file($pdo, __DIR__ . '/seed-goals-complete.sql');
+
     // 2b. Transaction category fixtures (catdev, catdev2)
     run_sql_file($pdo, __DIR__ . '/seed-categories.sql');
 
