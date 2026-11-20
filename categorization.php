@@ -305,6 +305,12 @@ try {
   }
 </style>
 <link rel="stylesheet" href="frontend/category_icons.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/categorization-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -312,10 +318,7 @@ try {
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -410,6 +413,14 @@ try {
     </div>
   </div>
 </div>
+
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a class="on" href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
@@ -604,10 +615,18 @@ const setMenu = open => {
 };
 menuToggle.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
 backdrop.addEventListener('click', () => setMenu(false));
+// Phone bottom bar: "More pages" opens the same menu
+const bottomMore = $('bottom-more');
+bottomMore.addEventListener('click', () => {
+  setMenu(true);
+  bottomMore.setAttribute('aria-expanded', 'true');
+});
+backdrop.addEventListener('click', () => bottomMore.setAttribute('aria-expanded', 'false'));
 
 load();
 loadIncome();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
+<script type="module" src="frontend/categorization-visuals.js"></script>
 </body>
 </html>
