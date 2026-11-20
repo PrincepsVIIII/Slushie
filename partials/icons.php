@@ -15,6 +15,7 @@ function slushie_icon(string $name): string
     static $paths = [
         'overview'      => '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
         'accounts'      => '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h3"/>',
+        'projections'   => '<path d="M3 21h18M3 21V3"/><path d="m7 16 4-4 3 3 6-8m-5 0h5v5"/>',
         'transactions'  => '<path d="M5 8h14"/><path d="M15 4l4 4-4 4"/><path d="M19 16H5"/><path d="M9 12l-4 4 4 4"/>',
         'budgets'       => '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5a9 9 0 0 1 5.5 5.5H15z"/>',
         'calendar'      => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/>',

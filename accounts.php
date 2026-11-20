@@ -83,6 +83,7 @@ try {
   .nav a:hover{background:var(--raised);color:var(--text)}
   .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
   .nav a.sub{padding-left:38px;font-size:13px}
+  .nav a.projection-link .ic{display:none}
   .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);
               width:100%;background:none;border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
   .nav button:hover{background:var(--raised);color:var(--text)}
@@ -174,7 +175,7 @@ try {
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .menu-close{margin-left:auto}
-  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .menu-toggle:focus-visible,.menu-close:focus-visible,#bottom-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .topbar .page-name{margin-right:auto}
   .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}
@@ -186,7 +187,12 @@ try {
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
-  @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
+  @media (min-width:701px) and (max-width:980px){
+    .shell>.side .nav a.projection-link{display:flex}
+    .shell>.side .nav a.projection-link .ic{display:block}
+    .shell>.side .nav,.shell>.side .foot{padding-inline:0}
+  }
+  @media (max-width:700px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.head-row .btn{min-height:44px}.cats{grid-template-columns:minmax(0,1fr)}}
   /* Overview-style layout: allocation on the left, Net Worth and Income stacked on the right */
   .sec-stack{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -218,7 +224,7 @@ try {
     <nav class="nav" aria-label="Main navigation">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a href="accounts.php"<?= $projectionPage ? '' : ' class="on" aria-current="page"' ?>><?= slushie_icon('accounts') ?>Accounts</a>
-      <a class="sub<?= $projectionPage ? ' on' : '' ?>" href="future-projections.php"<?= $projectionPage ? ' aria-current="page"' : '' ?>>Future Projections</a>
+      <a class="sub projection-link<?= $projectionPage ? ' on' : '' ?>" href="future-projections.php" title="Future Projections"<?= $projectionPage ? ' aria-current="page"' : '' ?>><?= slushie_icon('projections') ?>Future Projections</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
       <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
@@ -235,7 +241,7 @@ try {
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <a class="who" href="frontend/profile.php">
+      <a class="who" href="frontend/profile.php" aria-label="Profile" title="Profile">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
           <?= e($username) ?>
@@ -351,7 +357,7 @@ try {
   <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
   <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
   <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
-  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
 </nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php if (!$projectionPage): ?>
@@ -487,18 +493,25 @@ try {
   'use strict';
   var menu = document.getElementById('mobile-menu');
   var menuToggle = document.getElementById('menu-toggle');
-  var sidebar = document.querySelector('.side');
-  var mobile = window.matchMedia('(max-width:980px)');
-  menuToggle.addEventListener('click', function () {
-    if (menu.open) return;
+  var bottomMore = document.getElementById('bottom-more');
+  var menuClose = document.getElementById('menu-close');
+  var sidebar = document.getElementById('sidebar');
+  var shell = sidebar.parentElement;
+  var mobile = window.matchMedia('(max-width:700px)');
+  var menuOpener;
+
+  function openMenu(event) {
+    if (!mobile.matches || menu.open) return;
+    menuOpener = event.currentTarget;
     menu.append(sidebar);
     menu.showModal();
     menuToggle.setAttribute('aria-expanded', 'true');
-    document.getElementById('menu-close').focus();
-  });
-  document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
-  var bottomMore = document.getElementById('bottom-more');
-  if (bottomMore) bottomMore.addEventListener('click', function () { menuToggle.click(); });
+    bottomMore.setAttribute('aria-expanded', 'true');
+    menuClose.focus();
+  }
+  menuToggle.addEventListener('click', openMenu);
+  bottomMore.addEventListener('click', openMenu);
+  menuClose.addEventListener('click', function () { menu.close(); });
   menu.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
     var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
@@ -510,20 +523,19 @@ try {
       event.preventDefault(); first.focus();
     }
   });
-  menu.addEventListener('close', function () {
-    if (menu.open) return;
-    document.querySelector('.shell').prepend(sidebar);
+  function restoreSidebar() {
+    if (menu.open || sidebar.parentElement !== menu) return;
+    shell.prepend(sidebar);
     menuToggle.setAttribute('aria-expanded', 'false');
-    (mobile.matches ? menuToggle : sidebar.querySelector('[aria-current="page"]')).focus();
-  });
+    bottomMore.setAttribute('aria-expanded', 'false');
+    (mobile.matches ? menuOpener : sidebar.querySelector('[aria-current="page"]')).focus();
+  }
+  menu.addEventListener('close', restoreSidebar);
   menu.addEventListener('click', function (event) { if (event.target.closest('a')) menu.close(); });
   mobile.addEventListener('change', function () { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', function () {
     if (menu.open) menu.close();
-    else if (sidebar.parentElement === menu) {
-      document.querySelector('.shell').prepend(sidebar);
-      menuToggle.setAttribute('aria-expanded', 'false');
-    }
+    else restoreSidebar();
   });
 
 <?php if (!$projectionPage): ?>
