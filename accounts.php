@@ -200,6 +200,7 @@ try {
     background:var(--accent-tint);color:var(--blue-text,var(--accent))}
 </style>
 <link rel="stylesheet" href="frontend/income.css">
+<link rel="stylesheet" href="frontend/future-projections.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
 <?php appearance_head(); ?>
@@ -401,6 +402,72 @@ try {
           </table>
         </details>
       </div>
+    </section>
+  </div>
+</dialog>
+
+<dialog class="projection-dialog" id="future-projections-dialog" aria-labelledby="projection-title" aria-describedby="projection-intro">
+  <header class="projection-header">
+    <div>
+      <h2 id="projection-title">Future Projections</h2>
+      <p id="projection-intro">See how your balances and monthly investments could grow.</p>
+    </div>
+    <button class="btn" type="button" id="projection-close" aria-label="Close projections" autofocus>Close</button>
+  </header>
+
+  <p id="projection-announcement" class="projection-announcement" role="status" aria-atomic="true"></p>
+  <p id="projection-loading" class="projection-help" hidden>Loading projection…</p>
+  <div id="projection-request-error" class="projection-feedback" hidden>
+    <p id="projection-error-message" role="alert"></p>
+    <button class="btn" id="projection-retry" type="button" hidden>Try again</button>
+    <button class="btn" id="projection-reload" type="button" hidden>Reload Accounts</button>
+  </div>
+
+  <div id="projection-content" class="projection-content" hidden>
+    <form id="projection-form" class="projection-panel" novalidate>
+      <h3>Build your projection</h3>
+      <div class="projection-start">
+        <p>Starting Balance</p>
+        <strong id="projection-starting-balance"></strong>
+        <p id="projection-source" class="projection-help"></p>
+      </div>
+      <fieldset class="projection-bank-accounts" id="projection-banks" aria-describedby="projection-bank-error" hidden>
+        <legend>Include bank accounts</legend>
+        <div id="projection-bank-options"></div>
+        <p id="projection-bank-error" class="projection-field-error" hidden></p>
+      </fieldset>
+      <div class="field">
+        <label for="projection-monthly">Monthly investment</label>
+        <input id="projection-monthly" name="monthlyContribution" type="text" inputmode="decimal" maxlength="11"
+               autocomplete="off" required data-money-zero="true" aria-describedby="projection-monthly-help projection-monthly-error">
+        <p id="projection-monthly-help" class="projection-help"></p>
+        <p id="projection-monthly-error" class="projection-field-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="projection-year">Target year</label>
+        <input id="projection-year" name="targetYear" type="text" inputmode="numeric" maxlength="4"
+               autocomplete="off" required aria-describedby="projection-year-help projection-year-error">
+        <p id="projection-year-help" class="projection-help"></p>
+        <p id="projection-year-error" class="projection-field-error" hidden></p>
+      </div>
+      <div class="field">
+        <label for="projection-strategy">Investment strategy</label>
+        <select id="projection-strategy" name="strategy" aria-describedby="projection-strategy-error"></select>
+        <p id="projection-strategy-error" class="projection-field-error" hidden></p>
+      </div>
+      <button type="submit" class="btn primary" id="projection-update">Update projection</button>
+    </form>
+
+    <section class="projection-panel" aria-labelledby="projection-estimate-heading">
+      <h3 id="projection-estimate-heading"></h3>
+      <p id="projection-estimate" class="projection-estimate"></p>
+      <p id="projection-assumptions" class="projection-help"></p>
+      <p id="projection-draft-note" class="projection-draft-note" hidden>Showing the last applied projection. Select Update projection to apply your changes.</p>
+      <dl class="projection-breakdown">
+        <div><dt id="projection-start-label">Starting investments</dt><dd id="projection-breakdown-start"></dd></div>
+        <div><dt>Monthly additions</dt><dd id="projection-breakdown-additions"></dd></div>
+        <div><dt>Estimated growth</dt><dd id="projection-breakdown-growth"></dd></div>
+      </dl>
     </section>
   </div>
 </dialog>
@@ -642,7 +709,14 @@ try {
     CATS.forEach(function (c) {
       var list = accounts.filter(function (a) { return a.cat === c.key; });
       out += '<section class="card category" data-cat="' + c.key + '"><div class="ch"><h2>' + c.label +
-             '</h2><span class="total">' + fmt(t.by[c.key]) + '</span></div>';
+             '</h2><span class="total">' + fmt(t.by[c.key]) + '</span>';
+      if (c.key === 'investments') {
+        out += '<div class="projection-actions">' +
+          '<button type="button" class="btn projection-menu-toggle" id="projection-menu-toggle" aria-label="More investment actions" aria-expanded="false" aria-controls="projection-menu">&#8230;</button>' +
+          '<div id="projection-menu" class="projection-menu" hidden><button type="button" class="btn" id="projection-open" aria-haspopup="dialog" aria-controls="future-projections-dialog">Future Projections</button></div>' +
+          '</div>';
+      }
+      out += '</div>';
       if (c.key === 'creditCards') out += utilHtml();
       if (!list.length) out += '<p class="empty">No accounts yet.</p>';
       else {
@@ -1012,6 +1086,7 @@ try {
 </script>
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module" src="frontend/income.js"></script>
+<script type="module" src="frontend/future-projections.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

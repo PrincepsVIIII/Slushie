@@ -1,0 +1,235 @@
+.projection-actions {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.projection-menu-toggle {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.projection-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  z-index: 2;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 20%);
+  white-space: nowrap;
+}
+
+.projection-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(560px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--canvas);
+  color: var(--text);
+}
+
+.projection-dialog::backdrop {
+  background: var(--dialog-overlay);
+}
+
+html:has(.projection-dialog[open]) {
+  overflow: hidden;
+}
+
+.projection-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.projection-header h2 {
+  margin-bottom: 6px;
+  font-size: clamp(21px, 4vw, 26px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+
+.projection-header p,
+.projection-help {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.projection-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.projection-dialog .btn,
+.projection-dialog .field input,
+.projection-dialog .field select {
+  min-height: 44px;
+}
+
+.projection-dialog .btn[aria-disabled="true"] {
+  opacity: .65;
+  cursor: wait;
+}
+
+.projection-content {
+  display: grid;
+  gap: 14px;
+}
+
+.projection-content[hidden] {
+  display: none;
+}
+
+.projection-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.projection-panel h3,
+.projection-bank-accounts legend {
+  font-weight: 600;
+}
+
+.projection-panel h3 {
+  font-size: 16px;
+}
+
+.projection-start {
+  display: grid;
+  gap: 3px;
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--raised);
+}
+
+.projection-start strong,
+.projection-estimate,
+.projection-breakdown dd {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.projection-start strong {
+  font-size: 23px;
+}
+
+.projection-bank-accounts {
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.projection-bank-accounts legend {
+  padding: 0 3px;
+  font-size: 13px;
+}
+
+.projection-bank-accounts label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 33px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.projection-bank-accounts input {
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+
+.projection-dialog .field p,
+.projection-field-error {
+  margin-top: 5px;
+}
+
+.projection-field-error,
+.projection-feedback {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.projection-dialog [aria-invalid="true"] {
+  border-color: var(--danger-border);
+}
+
+.projection-feedback {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 9px;
+  background: var(--danger-tint);
+}
+
+.projection-feedback .btn {
+  margin-top: 8px;
+}
+
+.projection-estimate {
+  margin: 7px 0;
+  color: var(--text);
+  font-size: clamp(28px, 6vw, 38px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.projection-draft-note {
+  margin-top: 10px;
+  color: var(--warn);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.projection-breakdown {
+  margin-top: 13px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: var(--raised);
+}
+
+.projection-breakdown div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 12px;
+  padding: 8px 0;
+}
+
+.projection-breakdown div + div {
+  border-top: 1px solid var(--border);
+}
+
+.projection-breakdown dt {
+  color: var(--muted);
+}
+
+.projection-breakdown dd {
+  font-weight: 600;
+}
