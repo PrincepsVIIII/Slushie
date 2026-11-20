@@ -131,7 +131,7 @@ Postman must keep the `PHPSESSID` cookie between related requests; check **Cooki
 
 ### Future projections collection
 
-Run the shared development seed with `php db/db-seed.php`, or load the projection seed after `db/schema.sql`. The `projections215` fixture contains Retirement ($73,000), Brokerage ($7,800), and Savings ($2,000). [Projection seed](db/seed-future-projections.sql)
+Run the shared development seed with `php db/db-seed.php`, or load the projection seed after `db/schema.sql`. The `projections10` fixture contains Retirement ($73,000), Brokerage ($7,800), and Savings ($2,000). [Projection seed](db/seed-future-projections.sql)
 
 Import the collection and set `base_url` to the app root without a trailing slash. Set `projection_password` to `Slushie2026!` for a freshly seeded account. If the account already exists, use its current password. Run the collection in order with the cookie jar enabled and automatic redirects disabled for login. The collection discovers the base year and account IDs from the API. [Future projections Postman collection](backend/tests/Task_215.postman_collection.json)
 

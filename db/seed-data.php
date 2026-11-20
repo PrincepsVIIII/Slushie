@@ -357,6 +357,6 @@ function seed_database_pool(PDO $pdo): void
     goals_ensure_columns($pdo);
     run_sql_file($pdo, __DIR__ . '/seed-investment-suggestions.sql');
 
-    // 14. Future projections fixtures (projections215, card #215)
+    // 14. Future projections fixtures (projections10, card #215)
     run_sql_file($pdo, __DIR__ . '/seed-future-projections.sql');
 }

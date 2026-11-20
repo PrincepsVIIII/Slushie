@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task 215 - Future Projections",
-    "description": "Run in order with Postman's cookie jar enabled. Apply db/seed-future-projections.sql after db/schema.sql, or use php db/db-seed.php in a development database. Set base_url to the app root without a trailing slash and projection_password to the projections215 password. The fixture request reads the server's base year and discovers account IDs.",
+    "description": "Run in order with Postman's cookie jar enabled. Apply db/seed-future-projections.sql after db/schema.sql, or use php db/db-seed.php in a development database. Set base_url to the app root without a trailing slash and projection_password to the projections10 password. The fixture request reads the server's base year and discovers account IDs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -18,7 +18,7 @@
   ],
   "item": [
     {
-      "name": "Login as projections215",
+      "name": "Login as projections10",
       "event": [
         {
           "listen": "test",
@@ -56,7 +56,7 @@
           "urlencoded": [
             {
               "key": "username",
-              "value": "projections215",
+              "value": "projections10",
               "type": "text"
             },
             {
