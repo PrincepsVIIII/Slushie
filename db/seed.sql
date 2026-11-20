@@ -438,6 +438,23 @@ INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
   ((SELECT id FROM users WHERE username = 'wish81'), 'Nike shoes', 120.00, 'USD', '2026-10-01');
 
 -- ===========================================================================
+-- Task #290 (edit a wish list item; user story #287) test account.
+-- Password: Slushie2026! (same bcrypt hash as the accounts above).
+-- Safe to re-run: the account is deleted (its items go with it) and recreated,
+-- which also puts back any item a test edited.
+--   wishedit289  AirPods 249.00 (added 2026-11-01), Winter coat 129.50 (added 2026-10-15)
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'wishedit289';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('wishedit289', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
+  ((SELECT id FROM users WHERE username = 'wishedit289'), 'AirPods',     249.00, 'USD', '2026-11-01'),
+  ((SELECT id FROM users WHERE username = 'wishedit289'), 'Winter coat', 129.50, 'USD', '2026-10-15');
+
+-- ===========================================================================
 -- User story #284 (landing page; tasks #285, #286) acceptance test account.
 -- Password: TeamSlushie!
 -- Safe to re-run: the account is deleted and recreated, so it is never duplicated.
