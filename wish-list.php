@@ -3,6 +3,11 @@
  * Slushie - Wish List
  * Card #261: lists the items a user is saving up for and adds new ones
  * (blocks user story #81). Gets and saves items through api/wishlist.php (#262).
+ * Card #291: each item has a Remove button that opens a Remove Wish List Item
+ * window; Remove Item sends DELETE api/wishlist.php (#292) and reloads the list.
+ * Card #289: each item has an Edit button that opens an Edit Wish List Item
+ * window filled in with the item's name and price; Save Changes sends PATCH
+ * api/wishlist.php (#290) and reloads the list (blocks user story #287).
  *
  * Follows the Figma "Wish List - Desktop" and "Add Wish List Item - Desktop"
  * frames: a total value card, an Item / Price / Date added table, and an
@@ -173,6 +178,16 @@ try {
   .wl-dialog .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:18px}
   .wl-dialog .actions .btn{min-height:44px}
   #wl-save:disabled{opacity:.6;cursor:progress}
+  /* Remove item (card #291) */
+  .wl-row .wl-remove{margin-top:10px;min-height:36px;padding:6px 14px}
+  .wl-dialog .confirm{color:var(--text);font-size:14px;overflow-wrap:anywhere}
+  #wl-remove-confirm:disabled,#wl-remove-cancel:disabled{opacity:.6;cursor:progress}
+  @media (max-width:600px){.wl-row .wl-remove{min-height:44px}}
+  /* Edit item (card #289) */
+  .wl-row .wl-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .wl-row .wl-actions .wl-remove,.wl-row .wl-actions .wl-edit{margin-top:0;min-height:36px;padding:6px 14px}
+  #wl-edit-save:disabled{opacity:.6;cursor:progress}
+  @media (max-width:600px){.wl-row .wl-actions .wl-edit,.wl-row .wl-actions .wl-remove{min-height:44px}}
 
   @media (max-width:980px){
     .side{display:none}
@@ -306,6 +321,46 @@ try {
   </form>
 </dialog>
 
+<!-- ---------------- EDIT WISH LIST ITEM (card #289) ---------------- -->
+<dialog class="wl-dialog" id="wl-edit-dialog" aria-labelledby="wl-edit-title">
+  <form id="wl-edit-form" novalidate>
+    <div class="dh">
+      <div>
+        <h2 id="wl-edit-title">Edit Wish List Item</h2>
+        <p>Change the item's name or price.</p>
+      </div>
+      <button type="button" class="x" id="wl-edit-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="field">
+      <label for="wl-edit-name">Item name</label>
+      <input id="wl-edit-name" name="name" type="text" maxlength="100" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="wl-edit-price">Price</label>
+      <div class="money"><span id="wl-edit-currency" aria-hidden="true"></span><input id="wl-edit-price" name="price" type="text" inputmode="decimal" autocomplete="off"></div>
+    </div>
+    <p class="hint">The date added stays the same.</p>
+    <div class="derr" id="wl-edit-error" role="alert" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn" id="wl-edit-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="wl-edit-save">Save Changes</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ---------------- REMOVE WISH LIST ITEM (card #291) ---------------- -->
+<dialog class="wl-dialog" id="wl-remove-dialog" aria-labelledby="wl-remove-title" aria-describedby="wl-remove-text">
+  <div class="dh">
+    <h2 id="wl-remove-title">Remove Wish List Item</h2>
+  </div>
+  <p class="confirm" id="wl-remove-text"></p>
+  <div class="derr" id="wl-remove-error" role="alert" hidden></div>
+  <div class="actions">
+    <button type="button" class="btn" id="wl-remove-cancel">Cancel</button>
+    <button type="button" class="btn primary" id="wl-remove-confirm">Remove Item</button>
+  </div>
+</dialog>
+
 <nav class="bottom-nav" aria-label="Quick navigation">
   <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
   <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
@@ -367,10 +422,18 @@ function render(data) {
   rows.replaceChildren(...data.items.map(item => {
     const row = document.createElement('div');
     row.className = 'wl-row';
-    row.innerHTML = '<div class="wl-item"><span class="tag">' + TAG + '</span><span class="name"></span></div><div class="wl-price"></div><div class="wl-date"></div>';
+    row.innerHTML = '<div class="wl-item"><span class="tag">' + TAG + '</span><span class="name"></span></div><div class="wl-price"></div><div class="wl-date"></div>' +
+      '<div class="wl-actions"><button type="button" class="btn sm wl-edit" aria-haspopup="dialog">Edit</button>' +
+      '<button type="button" class="btn sm danger wl-remove" aria-haspopup="dialog">Remove</button></div>';
     row.querySelector('.name').textContent = item.name;
     row.querySelector('.wl-price').textContent = money(item.price);
     row.querySelector('.wl-date').textContent = added(item.added_at);
+    const removeButton = row.querySelector('.wl-remove');
+    removeButton.setAttribute('aria-label', 'Remove ' + item.name);
+    removeButton.addEventListener('click', () => openRemove(item));
+    const editButton = row.querySelector('.wl-edit');
+    editButton.setAttribute('aria-label', 'Edit ' + item.name);
+    editButton.addEventListener('click', () => openEdit(item));
     return row;
   }));
 }
@@ -439,6 +502,125 @@ form.addEventListener('submit', async event => {
     showError("Couldn't save your item. Please try again.");
   } finally {
     save.disabled = false;
+  }
+});
+
+// ---------------- Remove Item dialog (card #291) ----------------
+// Opens a confirm window for one item. Remove Item sends DELETE api/wishlist.php
+// with {"id": ...} once, then reloads the list. If it fails, the window stays open
+// with an error and the item stays on the page.
+const removeDialog = $('wl-remove-dialog'), removeError = $('wl-remove-error');
+const removeConfirm = $('wl-remove-confirm'), removeCancel = $('wl-remove-cancel');
+let removeTarget = null;
+let removing = false;
+
+function showRemoveError(text) { removeError.textContent = text; removeError.hidden = !text; }
+
+/** Locks or unlocks the window's buttons while a remove is being sent. */
+function setRemoving(busy) {
+  removing = busy;
+  removeConfirm.disabled = busy;
+  removeCancel.disabled = busy;
+}
+
+function openRemove(item) {
+  removeTarget = item;
+  $('wl-remove-text').textContent = 'Remove ' + item.name + ' from your wish list?';
+  showRemoveError('');
+  setRemoving(false);
+  removeDialog.showModal();
+  removeCancel.focus();
+}
+
+removeCancel.addEventListener('click', () => { if (!removing) removeDialog.close(); });
+removeDialog.addEventListener('click', event => { if (event.target === removeDialog && !removing) removeDialog.close(); });
+// Esc closes the window, except while a remove is being sent.
+removeDialog.addEventListener('cancel', event => { if (removing) event.preventDefault(); });
+removeDialog.addEventListener('close', () => { removeTarget = null; $('wl-open').focus(); });
+
+removeConfirm.addEventListener('click', async () => {
+  if (removing || !removeTarget) return;
+  setRemoving(true);
+  showRemoveError('');
+  try {
+    const response = await fetch(API, {
+      method: 'DELETE', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: removeTarget.id}),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    setRemoving(false);
+    removeDialog.close();
+    await load();
+  } catch {
+    showRemoveError("Couldn't remove this item. Please try again.");
+    setRemoving(false);
+  }
+});
+
+// ---------------- Edit Item dialog (card #289) ----------------
+// Opens a window filled in with one item's name and price. Save Changes checks
+// the boxes the same way as Add Item, sends PATCH api/wishlist.php with
+// {"id", "name", "price"} once, then reloads the list. If it fails, the window
+// stays open with an error and keeps what was typed.
+const editDialog = $('wl-edit-dialog'), editForm = $('wl-edit-form'), editError = $('wl-edit-error'), editSave = $('wl-edit-save');
+let editTarget = null;
+let editing = false;
+
+function showEditError(text) { editError.textContent = text; editError.hidden = !text; }
+
+function openEdit(item) {
+  editTarget = item;
+  $('wl-edit-name').value = item.name;
+  $('wl-edit-price').value = item.price;
+  $('wl-edit-currency').textContent = label(currency);
+  showEditError('');
+  editSave.disabled = false;
+  editDialog.showModal();
+  $('wl-edit-price').style.paddingLeft = ($('wl-edit-currency').offsetWidth + 22) + 'px';
+  $('wl-edit-name').focus();
+}
+
+$('wl-edit-cancel').addEventListener('click', () => { if (!editing) editDialog.close(); });
+$('wl-edit-close').addEventListener('click', () => { if (!editing) editDialog.close(); });
+editDialog.addEventListener('click', event => { if (event.target === editDialog && !editing) editDialog.close(); });
+// Esc closes the window, except while a change is being saved.
+editDialog.addEventListener('cancel', event => { if (editing) event.preventDefault(); });
+editDialog.addEventListener('close', () => { editTarget = null; $('wl-open').focus(); });
+
+editForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (editing || !editTarget) return;
+  const name = $('wl-edit-name').value.replace(/\s+/g, ' ').trim();
+  const price = $('wl-edit-price').value.trim();
+  if (!name) { showEditError('Please enter an item name.'); $('wl-edit-name').focus(); return; }
+  if (name.length > NAME_MAX) { showEditError('Item name must be 100 characters or fewer.'); $('wl-edit-name').focus(); return; }
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
+    showEditError('Please enter a valid price.'); $('wl-edit-price').focus(); return;
+  }
+  showEditError('');
+  editing = true;
+  editSave.disabled = true;
+  try {
+    const response = await fetch(API, {
+      method: 'PATCH', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: editTarget.id, name, price}),
+    });
+    if (!response.ok) {
+      let message = "Couldn't save your changes. Please try again.";
+      try { const body = await response.json(); if (response.status === 400 && typeof body.error === 'string') message = body.error; } catch { /* not JSON */ }
+      showEditError(message);
+      return;
+    }
+    editing = false;
+    editDialog.close();
+    await load();
+  } catch {
+    showEditError("Couldn't save your changes. Please try again.");
+  } finally {
+    editing = false;
+    editSave.disabled = false;
   }
 });
 

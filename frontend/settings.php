@@ -86,15 +86,18 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   /* Income range (card #324) */ #income-range-select{display:block;width:100%;max-width:440px;padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px;font:inherit}#income-range-status:empty{display:none}
   /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status,#username-status{margin:12px 0 0}#password-status:empty,#username-status:empty{margin:0}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="slushie-theme.css">
+<link rel="stylesheet" href="settings-visuals.css">
 <?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie<button type="button" id="menu-close" aria-label="Close navigation menu">×</button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="assets/logo/cup-dark.png" alt="" width="24" height="40"><button type="button" id="menu-close" aria-label="Close navigation menu">×</button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -210,6 +213,13 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
     </main>
   </div>
 </div>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="../overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="../transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="../budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="../goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/../partials/money.php'; ?>
 <script type="module" src="settings.js"></script>
@@ -217,5 +227,10 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 <script type="module" src="change_password.js"></script>
 <script type="module" src="income-range.js"></script>
 <script type="module" src="avatar.js"></script>
+<script type="module">
+// Phone bottom bar: "More pages" opens the same menu as the Menu button
+document.getElementById('bottom-more').addEventListener('click', () => document.getElementById('menu-toggle').click());
+</script>
+<script type="module" src="settings-visuals.js"></script>
 </body>
 </html>

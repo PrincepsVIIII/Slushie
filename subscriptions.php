@@ -215,6 +215,12 @@ try {
   .details-content .months-val{color:var(--muted);font-size:12px;margin-top:4px}
   .details-actions{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/subscriptions-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -222,10 +228,7 @@ try {
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main Navigation">
@@ -445,6 +448,14 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
+
 <!-- Raw Initial Data Embed -->
 <script id="initial-subscriptions-data" type="application/json">
 <?= json_encode($subscriptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>
@@ -533,6 +544,15 @@ import * as Money from './frontend/money.js';
       }
     });
     backdrop.addEventListener('click', closeNav);
+    // Phone bottom bar: "More pages" opens the same menu
+    var bottomMore = document.getElementById('bottom-more');
+    if (bottomMore) {
+      bottomMore.addEventListener('click', function () {
+        openNav();
+        bottomMore.setAttribute('aria-expanded', 'true');
+      });
+      backdrop.addEventListener('click', function () { bottomMore.setAttribute('aria-expanded', 'false'); });
+    }
   }
 
   function renderTable() {
@@ -941,5 +961,6 @@ import * as Money from './frontend/money.js';
 })();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
+<script type="module" src="frontend/subscriptions-visuals.js"></script>
 </body>
 </html>
