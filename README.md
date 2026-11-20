@@ -129,6 +129,12 @@ For a clean end-to-end test, send these requests in this order:
 
 Postman must keep the `PHPSESSID` cookie between related requests; check **Cookies** for the target host if the session result is unexpected. Run the anonymous session request after logout. Log out before each negative login case so an earlier successful session does not remain authenticated. To test replay after logout, save your own `PHPSESSID` value before logout, clear Postman's cookies for that host after logout, and send a session request with the saved cookie. A fixed cookie from an exported collection does not test replay of *your* session.
 
+### Future projections collection
+
+Run the shared development seed with `php db/db-seed.php`, or load the projection seed after `db/schema.sql`. The `projections215` fixture contains Retirement ($73,000), Brokerage ($7,800), and Savings ($2,000). [Projection seed](db/seed-future-projections.sql)
+
+Import the collection and set `base_url` to the app root without a trailing slash. Set `projection_password` to `Slushie2026!` for a freshly seeded account. If the account already exists, use its current password. Run the collection in order with the cookie jar enabled and automatic redirects disabled for login. The collection discovers the base year and account IDs from the API. [Future projections Postman collection](backend/tests/Task_215.postman_collection.json)
+
 ### Upcoming bills collection
 
 [`backend/tests/Task_209.postman_collection.json`](backend/tests/Task_209.postman_collection.json) creates and checks the bill fixtures through the API. Use an empty, dedicated `bob` test account in a database whose bills table has the recurrence columns. Create `bob` once through `/api/signup.php` if needed, then set `base_url` and `bob_password` in a private Postman environment. Run the collection in order with Postman's cookie jar enabled and without automatically following the login redirect. The collection calculates due dates from the current New York date, runs the six original bill cases and two recurrence cases, checks validation and cross-user ownership, and deletes its fixtures at the end. For the cross-user checks, also create an empty, dedicated second test account and set `other_username` and `other_password` in the environment.
