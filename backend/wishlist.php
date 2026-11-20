@@ -9,6 +9,10 @@ declare(strict_types=1);
  * POST api/wishlist.php   add an item. JSON body (or form fields):
  *                         {"name": "Headphones", "price": "89.99"}
  *                         The date added is always today (America/New_York).
+ * DELETE api/wishlist.php remove one item (card #292). JSON body: {"id": 101}
+ *                         200 {"message": "Item removed.", "id": 101}
+ *                         400 when the id is missing or not a whole number above 0
+ *                         404 when the item does not exist or is someone else's
  *
  * Each item stores the currency it was entered in, so changing currency in
  * Settings converts prices instead of relabeling them. Every query is a
@@ -120,10 +124,32 @@ function wishlist_post(PDO $connection, int $userId): never
     wishlist_json(['message' => 'Item added.'], 201);
 }
 
+/** The item id from the request, or null when it is missing or not a whole number above 0. */
+function wishlist_item_id(mixed $value): ?int
+{
+    return is_int($value) && $value > 0 ? $value : null;
+}
+
+/** Removes one of the user's items. Someone else's item counts as not found. */
+function wishlist_delete(PDO $connection, int $userId): never
+{
+    $input = wishlist_input();
+    $id = wishlist_item_id($input['id'] ?? null);
+    if ($id === null) {
+        wishlist_json(['error' => 'Please choose a valid item.'], 400);
+    }
+    $query = $connection->prepare('DELETE FROM wishlist_items WHERE id = ? AND user_id = ?');
+    $query->execute([$id, $userId]);
+    if ($query->rowCount() === 0) {
+        wishlist_json(['error' => 'Item not found.'], 404);
+    }
+    wishlist_json(['message' => 'Item removed.', 'id' => $id]);
+}
+
 function wishlist_handle_request(string $method): void
 {
-    if ($method !== 'GET' && $method !== 'POST') {
-        header('Allow: GET, POST');
+    if (!in_array($method, ['GET', 'POST', 'DELETE'], true)) {
+        header('Allow: GET, POST, DELETE');
         wishlist_json(['error' => 'Method not allowed.'], 405);
     }
     $userId = auth_user_id();
@@ -132,7 +158,11 @@ function wishlist_handle_request(string $method): void
     }
     try {
         $connection = db();
-        $method === 'POST' ? wishlist_post($connection, $userId) : wishlist_get($connection, $userId);
+        match ($method) {
+            'POST' => wishlist_post($connection, $userId),
+            'DELETE' => wishlist_delete($connection, $userId),
+            default => wishlist_get($connection, $userId),
+        };
     } catch (Throwable $error) {
         error_log('Slushie wish list error: ' . $error->getMessage());
         wishlist_json(['error' => 'Your wish list is temporarily unavailable.'], 500);
