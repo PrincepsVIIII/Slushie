@@ -24,40 +24,17 @@
   white-space: nowrap;
 }
 
-.projection-dialog {
-  position: fixed;
-  inset: 0;
-  width: min(1120px, calc(100% - 24px));
-  max-width: none;
-  max-height: calc(100dvh - 24px);
-  margin: auto;
-  padding: clamp(16px, 4vw, 28px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--canvas);
-  color: var(--text);
+.wrap.projection-page {
+  max-width: 1240px;
+  margin-inline: auto;
   --projection-growth: color-mix(in srgb, var(--success) 62%, var(--text));
 }
 
-.projection-dialog::backdrop {
-  background: var(--dialog-overlay);
-}
-
-html:has(.projection-dialog[open]) {
-  overflow: hidden;
-}
-
 .projection-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
   margin-bottom: 18px;
 }
 
-.projection-header h2 {
+.projection-header h1 {
   margin-bottom: 6px;
   font-size: clamp(21px, 4vw, 26px);
   font-weight: 700;
@@ -81,13 +58,13 @@ html:has(.projection-dialog[open]) {
   white-space: nowrap;
 }
 
-.projection-dialog .btn,
-.projection-dialog .field input,
-.projection-dialog .field select {
+.projection-page .btn,
+.projection-page .field input,
+.projection-page .field select {
   min-height: 44px;
 }
 
-.projection-dialog .btn[aria-disabled="true"] {
+.projection-page .btn[aria-disabled="true"] {
   opacity: .65;
   cursor: wait;
 }
@@ -111,7 +88,7 @@ html:has(.projection-dialog[open]) {
 }
 
 .projection-panel h3,
-.projection-bank-accounts legend {
+.projection-account-group legend {
   font-weight: 600;
 }
 
@@ -146,34 +123,130 @@ html:has(.projection-dialog[open]) {
   font-size: 23px;
 }
 
-.projection-bank-accounts {
+.projection-account-picker {
   min-width: 0;
   margin-bottom: 14px;
-  padding: 5px 10px;
   border: 1px solid var(--border);
   border-radius: 9px;
 }
 
-.projection-bank-accounts legend {
-  padding: 0 3px;
+.projection-account-picker summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projection-account-picker summary::-webkit-details-marker {
+  display: none;
+}
+
+.projection-account-picker summary::after {
+  width: 6px;
+  height: 6px;
+  margin-inline: 3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  content: '';
+}
+
+.projection-account-picker[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+#projection-selection-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.projection-picker-groups {
+  padding: 6px 10px 10px;
+}
+
+.projection-account-group {
+  min-width: 0;
+  border: 0;
+}
+
+.projection-account-group:not([hidden]) + .projection-account-group {
+  margin-top: 12px;
+}
+
+.projection-account-group legend {
+  padding-block: 0 7px;
+  color: var(--muted);
   font-size: 13px;
 }
 
-.projection-bank-accounts label {
-  display: flex;
+.projection-account-option {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: 33px;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.projection-bank-accounts input {
-  flex: 0 0 auto;
-  accent-color: var(--accent);
+.projection-account-option + .projection-account-option {
+  margin-top: 5px;
 }
 
-.projection-dialog .field p,
+.projection-account-option[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.projection-account-description {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.projection-account-description strong {
+  font-weight: 600;
+}
+
+.projection-account-description span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-account-state {
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.projection-account-option[aria-pressed="true"] .projection-account-state {
+  background: var(--accent-tint);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.projection-account-option:focus-visible,
+.projection-account-picker summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.projection-page .field p,
 .projection-field-error {
   margin-top: 5px;
 }
@@ -185,7 +258,7 @@ html:has(.projection-dialog[open]) {
   line-height: 1.5;
 }
 
-.projection-dialog [aria-invalid="true"] {
+.projection-page [aria-invalid="true"] {
   border-color: var(--danger-border);
 }
 

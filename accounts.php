@@ -23,9 +23,10 @@ require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/partials/icons.php';
 
+$projectionPage = $projectionPage ?? false;
+
 if (auth_user_id() === null) {
-    $base = auth_base_path();
-    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    header('Location: frontend/login.php', true, 303);
     exit;
 }
 $userId = auth_require_login();
@@ -52,7 +53,7 @@ try {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Accounts</title>
+<title><?= $projectionPage ? 'Future Projections' : 'Accounts' ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -199,7 +200,9 @@ try {
   .sec .cats .card .ch .total{font-size:15px;font-weight:700;padding:3px 10px;border-radius:999px;
     background:var(--accent-tint);color:var(--blue-text,var(--accent))}
 </style>
+<?php if (!$projectionPage): ?>
 <link rel="stylesheet" href="frontend/income.css">
+<?php endif; ?>
 <link rel="stylesheet" href="frontend/future-projections.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
@@ -214,7 +217,8 @@ try {
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
-      <a class="on" href="accounts.php" aria-current="page"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="accounts.php"<?= $projectionPage ? '' : ' class="on" aria-current="page"' ?>><?= slushie_icon('accounts') ?>Accounts</a>
+      <a class="sub<?= $projectionPage ? ' on' : '' ?>" href="future-projections.php"<?= $projectionPage ? ' aria-current="page"' : '' ?>>Future Projections</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
       <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
@@ -248,7 +252,10 @@ try {
     <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Accounts</span><?php appearance_controls(); ?></div>
     <?php appearance_feedback(); ?>
 
-    <div class="wrap">
+    <main class="wrap<?= $projectionPage ? ' projection-page' : '' ?>">
+    <?php if ($projectionPage): ?>
+      <?php require __DIR__ . '/partials/future-projections.php'; ?>
+    <?php else: ?>
       <div class="head head-row">
         <div>
           <h1>Accounts</h1>
@@ -334,7 +341,8 @@ try {
           <div class="cats" id="categories"></div>
         </section>
       </div>
-    </div>
+    <?php endif; ?>
+    </main>
   </div>
 </div>
 
@@ -346,6 +354,7 @@ try {
   <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
 </nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<?php if (!$projectionPage): ?>
 <dialog class="income-dialog" id="income-history-dialog" aria-labelledby="income-history-title" aria-describedby="income-history-intro">
   <div class="income-dialog-inner">
     <header class="income-dialog-header">
@@ -402,92 +411,6 @@ try {
           </table>
         </details>
       </div>
-    </section>
-  </div>
-</dialog>
-
-<dialog class="projection-dialog" id="future-projections-dialog" aria-labelledby="projection-title" aria-describedby="projection-intro">
-  <header class="projection-header">
-    <div>
-      <h2 id="projection-title">Future Projections</h2>
-      <p id="projection-intro">See how your balances and monthly investments could grow.</p>
-    </div>
-    <button class="btn" type="button" id="projection-close" aria-label="Close projections" autofocus>Close</button>
-  </header>
-
-  <p id="projection-announcement" class="projection-announcement" role="status" aria-atomic="true"></p>
-  <p id="projection-loading" class="projection-help" hidden>Loading projection…</p>
-  <div id="projection-request-error" class="projection-feedback" hidden>
-    <p id="projection-error-message" role="alert"></p>
-    <button class="btn" id="projection-retry" type="button" hidden>Try again</button>
-    <button class="btn" id="projection-reload" type="button" hidden>Reload Accounts</button>
-  </div>
-
-  <div id="projection-content" class="projection-content" hidden>
-    <form id="projection-form" class="projection-panel" novalidate>
-      <h3>Build your projection</h3>
-      <div class="projection-start">
-        <p>Starting Balance</p>
-        <strong id="projection-starting-balance"></strong>
-        <p id="projection-source" class="projection-help"></p>
-      </div>
-      <fieldset class="projection-bank-accounts" id="projection-banks" aria-describedby="projection-bank-error" hidden>
-        <legend>Include bank accounts</legend>
-        <div id="projection-bank-options"></div>
-        <p id="projection-bank-error" class="projection-field-error" hidden></p>
-      </fieldset>
-      <div class="field">
-        <label for="projection-monthly">Monthly investment</label>
-        <input id="projection-monthly" name="monthlyContribution" type="text" inputmode="decimal" maxlength="11"
-               autocomplete="off" required data-money-zero="true" aria-describedby="projection-monthly-help projection-monthly-error">
-        <p id="projection-monthly-help" class="projection-help"></p>
-        <p id="projection-monthly-error" class="projection-field-error" hidden></p>
-      </div>
-      <div class="field">
-        <label for="projection-year">Target year</label>
-        <input id="projection-year" name="targetYear" type="text" inputmode="numeric" maxlength="4"
-               autocomplete="off" required aria-describedby="projection-year-help projection-year-error">
-        <p id="projection-year-help" class="projection-help"></p>
-        <p id="projection-year-error" class="projection-field-error" hidden></p>
-      </div>
-      <div class="field">
-        <label for="projection-strategy">Investment strategy</label>
-        <select id="projection-strategy" name="strategy" aria-describedby="projection-strategy-error"></select>
-        <p id="projection-strategy-error" class="projection-field-error" hidden></p>
-      </div>
-      <button type="submit" class="btn primary" id="projection-update">Update projection</button>
-    </form>
-
-    <section class="projection-panel projection-results" aria-labelledby="projection-estimate-heading">
-      <h3 id="projection-estimate-heading"></h3>
-      <p id="projection-estimate" class="projection-estimate"></p>
-      <p id="projection-assumptions" class="projection-help"></p>
-      <p id="projection-draft-note" class="projection-draft-note" hidden>Showing the last applied projection. Select Update projection to apply your changes.</p>
-      <figure class="projection-growth">
-        <figcaption>
-          <h4>Investment growth</h4>
-          <ul class="projection-legend" aria-label="Chart legend">
-            <li><span class="projection-swatch" aria-hidden="true"></span>Projected balance</li>
-            <li><span class="projection-swatch projection-swatch-principal" aria-hidden="true"></span>Starting balance + additions</li>
-          </ul>
-        </figcaption>
-        <svg id="projection-growth-chart" role="img" aria-labelledby="projection-chart-title" aria-describedby="projection-chart-description"></svg>
-      </figure>
-      <dl class="projection-breakdown">
-        <div><dt id="projection-start-label">Starting investments</dt><dd id="projection-breakdown-start"></dd></div>
-        <div><dt>Monthly additions</dt><dd id="projection-breakdown-additions"></dd></div>
-        <div><dt>Estimated growth</dt><dd id="projection-breakdown-growth"></dd></div>
-      </dl>
-      <details id="projection-years" class="projection-years">
-        <summary>View year-by-year values</summary>
-        <table aria-label="Yearly projection values">
-          <thead>
-            <tr><th scope="col">Year</th><th scope="col">Projected balance</th><th scope="col">Starting balance + additions</th></tr>
-          </thead>
-          <tbody id="projection-year-rows"></tbody>
-        </table>
-      </details>
-      <p class="projection-help projection-method">Illustrative estimate with monthly compounding and contributions at month-end. Taxes, fees, and inflation are excluded.</p>
     </section>
   </div>
 </dialog>
@@ -557,6 +480,7 @@ try {
     </div>
   </div>
 </div>
+<?php endif; ?>
 
 <script>
 (function () {
@@ -602,6 +526,7 @@ try {
     }
   });
 
+<?php if (!$projectionPage): ?>
   var USERNAME = <?= json_encode($username) ?>;
   var API = 'api/accounts.php?username=' + encodeURIComponent(USERNAME);
   function accountUrl(id) {
@@ -733,7 +658,7 @@ try {
       if (c.key === 'investments') {
         out += '<div class="projection-actions">' +
           '<button type="button" class="btn projection-menu-toggle" id="projection-menu-toggle" aria-label="More investment actions" aria-expanded="false" aria-controls="projection-menu">&#8230;</button>' +
-          '<div id="projection-menu" class="projection-menu" hidden><button type="button" class="btn" id="projection-open" aria-haspopup="dialog" aria-controls="future-projections-dialog">Future Projections</button></div>' +
+          '<div id="projection-menu" class="projection-menu" hidden><a class="btn" id="projection-open" href="future-projections.php">Future Projections</a></div>' +
           '</div>';
       }
       out += '</div>';
@@ -1020,6 +945,28 @@ try {
     openModal($('delete-popup'), 'delete-cancel');
   });
   $('delete-cancel').addEventListener('click', function () { pendingDelete = null; closeModal($('delete-popup')); });
+
+  function setProjectionMenu(open) {
+    var menu = $('projection-menu');
+    if (!menu) return;
+    menu.hidden = !open;
+    $('projection-menu-toggle').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('#projection-menu-toggle')) {
+      setProjectionMenu($('projection-menu').hidden);
+    } else if (!event.target.closest('.projection-actions') || event.target.closest('#projection-open')) {
+      setProjectionMenu(false);
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    var menu = $('projection-menu');
+    if (event.key === 'Escape' && menu && !menu.hidden) {
+      setProjectionMenu(false);
+      $('projection-menu-toggle').focus();
+    }
+  });
+
   $('delete-confirm').addEventListener('click', function () {
     var a = pendingDelete; pendingDelete = null;
     if (!a) return closeModal($('delete-popup'));
@@ -1102,11 +1049,15 @@ try {
   render();
   load();
   window.__slushieAccounts = {totals: totals, accounts: function () { return accounts; }};
+<?php endif; ?>
 })();
 </script>
 <?php require __DIR__ . '/partials/money.php'; ?>
-<script type="module" src="frontend/income.js"></script>
+<?php if ($projectionPage): ?>
 <script type="module" src="frontend/future-projections.js"></script>
+<?php else: ?>
+<script type="module" src="frontend/income.js"></script>
+<?php endif; ?>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
