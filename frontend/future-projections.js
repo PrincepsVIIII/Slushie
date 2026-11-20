@@ -1,4 +1,5 @@
 import * as Money from './money.js';
+import {createProjectionChart} from './future-projection-chart.js';
 
 const endpoint = 'api/future_projections.php';
 const byId = id => document.getElementById(id);
@@ -17,6 +18,8 @@ const requestError = byId('projection-request-error');
 const errorMessage = byId('projection-error-message');
 const retry = byId('projection-retry');
 const reload = byId('projection-reload');
+const yearlyValues = byId('projection-years');
+const renderGrowthChart = createProjectionChart(byId('projection-growth-chart'));
 
 const fields = {
   monthlyContribution: [contribution, byId('projection-monthly-error')],
@@ -100,6 +103,20 @@ function populateForm(data) {
   banks.hidden = data.bankAccounts.length === 0;
 }
 
+function renderYearlyValues(rows, money) {
+  const tableRows = rows.map(({year, balance, contributedPrincipal}) => {
+    const row = document.createElement('tr');
+    const heading = document.createElement('th');
+    heading.scope = 'row';
+    heading.textContent = year;
+    row.append(heading);
+    row.insertCell().textContent = money(balance);
+    row.insertCell().textContent = money(contributedPrincipal);
+    return row;
+  });
+  byId('projection-year-rows').replaceChildren(...tableRows);
+}
+
 function renderProjection(data) {
   if (!projection) populateForm(data);
   const {currency, inputs, strategies} = data;
@@ -125,6 +142,8 @@ function renderProjection(data) {
   byId('projection-breakdown-growth').textContent = money(data.estimatedGrowth);
   projection = data;
   content.hidden = false;
+  renderGrowthChart(data.yearlyBalances, currency, money);
+  renderYearlyValues(data.yearlyBalances, money);
   updateDraftNote();
   announcement.textContent = `Estimated balance in ${inputs.targetYear}: ${money(data.projectedBalance)}.`;
 }
@@ -159,7 +178,7 @@ async function loadProjection(parameters) {
       showRequestError('Your session expired. Reload Accounts to sign in again.', 'reload');
     } else if (response.status === 400 && Object.hasOwn(fields, data?.field) && data.error) {
       showFieldError(data.field, data.error);
-    } else if (response.ok && data?.inputs) {
+    } else if (response.ok && data?.inputs && Array.isArray(data.yearlyBalances) && data.yearlyBalances.length > 1) {
       renderProjection(data);
     } else {
       showRequestError('Could not load the projection. Try again.', 'retry');
@@ -227,6 +246,7 @@ document.addEventListener('click', event => {
     request = null;
     projection = null;
     content.hidden = true;
+    yearlyValues.open = false;
     Object.keys(fields).forEach(name => showFieldError(name));
     dialog.showModal();
     dialog.scrollTop = 0;

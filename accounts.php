@@ -458,16 +458,36 @@ try {
       <button type="submit" class="btn primary" id="projection-update">Update projection</button>
     </form>
 
-    <section class="projection-panel" aria-labelledby="projection-estimate-heading">
+    <section class="projection-panel projection-results" aria-labelledby="projection-estimate-heading">
       <h3 id="projection-estimate-heading"></h3>
       <p id="projection-estimate" class="projection-estimate"></p>
       <p id="projection-assumptions" class="projection-help"></p>
       <p id="projection-draft-note" class="projection-draft-note" hidden>Showing the last applied projection. Select Update projection to apply your changes.</p>
+      <figure class="projection-growth">
+        <figcaption>
+          <h4>Investment growth</h4>
+          <ul class="projection-legend" aria-label="Chart legend">
+            <li><span class="projection-swatch" aria-hidden="true"></span>Projected balance</li>
+            <li><span class="projection-swatch projection-swatch-principal" aria-hidden="true"></span>Starting balance + additions</li>
+          </ul>
+        </figcaption>
+        <svg id="projection-growth-chart" role="img" aria-labelledby="projection-chart-title" aria-describedby="projection-chart-description"></svg>
+      </figure>
       <dl class="projection-breakdown">
         <div><dt id="projection-start-label">Starting investments</dt><dd id="projection-breakdown-start"></dd></div>
         <div><dt>Monthly additions</dt><dd id="projection-breakdown-additions"></dd></div>
         <div><dt>Estimated growth</dt><dd id="projection-breakdown-growth"></dd></div>
       </dl>
+      <details id="projection-years" class="projection-years">
+        <summary>View year-by-year values</summary>
+        <table aria-label="Yearly projection values">
+          <thead>
+            <tr><th scope="col">Year</th><th scope="col">Projected balance</th><th scope="col">Starting balance + additions</th></tr>
+          </thead>
+          <tbody id="projection-year-rows"></tbody>
+        </table>
+      </details>
+      <p class="projection-help projection-method">Illustrative estimate with monthly compounding and contributions at month-end. Taxes, fees, and inflation are excluded.</p>
     </section>
   </div>
 </dialog>

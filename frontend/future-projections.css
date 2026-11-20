@@ -27,7 +27,7 @@
 .projection-dialog {
   position: fixed;
   inset: 0;
-  width: min(560px, calc(100% - 24px));
+  width: min(1120px, calc(100% - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
   margin: auto;
@@ -38,6 +38,7 @@
   border-radius: 16px;
   background: var(--canvas);
   color: var(--text);
+  --projection-growth: color-mix(in srgb, var(--success) 62%, var(--text));
 }
 
 .projection-dialog::backdrop {
@@ -93,7 +94,8 @@ html:has(.projection-dialog[open]) {
 
 .projection-content {
   display: grid;
-  gap: 14px;
+  align-items: start;
+  gap: 16px;
 }
 
 .projection-content[hidden] {
@@ -102,7 +104,7 @@ html:has(.projection-dialog[open]) {
 
 .projection-panel {
   min-width: 0;
-  padding: 16px;
+  padding: clamp(14px, 2.5vw, 22px);
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
@@ -115,6 +117,13 @@ html:has(.projection-dialog[open]) {
 
 .projection-panel h3 {
   font-size: 16px;
+}
+
+@media (min-width: 800px) {
+  .projection-content {
+    grid-template-columns: minmax(238px, 31fr) minmax(0, 69fr);
+    gap: 20px;
+  }
 }
 
 .projection-start {
@@ -194,7 +203,7 @@ html:has(.projection-dialog[open]) {
 
 .projection-estimate {
   margin: 7px 0;
-  color: var(--text);
+  color: color-mix(in srgb, var(--accent) 65%, var(--text));
   font-size: clamp(28px, 6vw, 38px);
   font-weight: 700;
   letter-spacing: -.035em;
@@ -205,6 +214,82 @@ html:has(.projection-dialog[open]) {
   color: var(--warn);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.projection-growth {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.projection-growth h4 {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.projection-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+}
+
+.projection-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.projection-swatch {
+  width: 19px;
+  border-top: 2px solid var(--projection-growth);
+}
+
+.projection-swatch-principal {
+  border-top: 2px dashed var(--muted);
+}
+
+#projection-growth-chart {
+  display: block;
+  width: 100%;
+  height: clamp(190px, 24vw, 260px);
+  overflow: visible;
+}
+
+.projection-axis {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-grid {
+  stroke: var(--border);
+}
+
+.projection-balance-line,
+.projection-principal-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.projection-balance-line {
+  stroke: var(--projection-growth);
+  stroke-width: 2.5;
+}
+
+.projection-balance-end {
+  fill: var(--projection-growth);
+}
+
+.projection-principal-line {
+  stroke: var(--muted);
+  stroke-dasharray: 5 5;
 }
 
 .projection-breakdown {
@@ -232,4 +317,48 @@ html:has(.projection-dialog[open]) {
 
 .projection-breakdown dd {
   font-weight: 600;
+}
+
+.projection-years {
+  margin-top: 12px;
+}
+
+.projection-years summary {
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projection-years summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.projection-years table {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-years th,
+.projection-years td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.projection-years tr > :first-child {
+  text-align: left;
+}
+
+.projection-years thead {
+  color: var(--muted);
+}
+
+.projection-method {
+  margin-top: 7px;
 }
