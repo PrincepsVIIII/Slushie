@@ -26,6 +26,22 @@ function future_projections_input_error(string $field, string $message, int $sta
     future_projections_json(['error' => $message, 'field' => $field], $status);
 }
 
+function future_projections_account_ids(mixed $rawIds, string $field): array
+{
+    if (!is_array($rawIds) || !array_is_list($rawIds)) {
+        future_projections_input_error($field, 'Select accounts using a list of account IDs.');
+    }
+    $accountIds = [];
+    foreach ($rawIds as $rawId) {
+        if (!is_string($rawId) || !ctype_digit($rawId) || (int) $rawId < 1 || (int) $rawId > 2147483647) {
+            future_projections_input_error($field, 'Select accounts using valid account IDs.');
+        }
+        $id = (int) $rawId;
+        $accountIds[$id] = $id;
+    }
+    return array_values($accountIds);
+}
+
 function future_projections_inputs(array $query, string $currency, int $baseYear): array
 {
     if (isset($query['inputCurrency']) && !is_string($query['inputCurrency'])) {
@@ -57,64 +73,73 @@ function future_projections_inputs(array $query, string $currency, int $baseYear
         future_projections_input_error('strategy', 'Choose Conservative, Balanced, or Growth.');
     }
 
-    $rawIds = $query['bankAccountIds'] ?? [];
-    if (!is_array($rawIds) || !array_is_list($rawIds)) {
-        future_projections_input_error('bankAccountIds', 'Select bank accounts using a list of account IDs.');
-    }
-    $bankAccountIds = [];
-    foreach ($rawIds as $rawId) {
-        if (!is_string($rawId) || !ctype_digit($rawId) || (int) $rawId < 1 || (int) $rawId > 2147483647) {
-            future_projections_input_error('bankAccountIds', 'Select bank accounts using valid account IDs.');
-        }
-        $id = (int) $rawId;
-        $bankAccountIds[$id] = $id;
+    // Omission defaults to all owned investments. An empty value selects none.
+    $investmentIds = $query['investmentAccountIds'] ?? null;
+    if ($investmentIds !== null) {
+        $investmentIds = future_projections_account_ids(
+            $investmentIds === '' ? [] : $investmentIds,
+            'investmentAccountIds'
+        );
     }
 
     return [
         'monthlyContribution' => money_round($contribution, $precision),
         'targetYear' => (int) $year,
         'strategy' => $strategy,
-        'bankAccountIds' => array_values($bankAccountIds),
+        'investmentAccountIds' => $investmentIds,
+        'bankAccountIds' => future_projections_account_ids($query['bankAccountIds'] ?? [], 'bankAccountIds'),
     ];
 }
 
-function future_projections_account_sources(PDO $connection, int $userId, array $bankAccountIds): array
+function future_projections_account_sources(PDO $connection, int $userId, array $inputs, string $currency, int $precision): array
 {
-    // Read the account options and sum from the same snapshot, using the stored USD balances.
-    $selection = $bankAccountIds ?: [null];
+    // Read the account options and USD total from the same snapshot.
+    $investmentIds = $inputs['investmentAccountIds'];
+    $selection = array_merge($investmentIds ?? [], $inputs['bankAccountIds']) ?: [null];
     $placeholders = implode(', ', array_fill(0, count($selection), '?'));
+    $defaultInvestments = $investmentIds === null ? "type = 'investment' OR " : '';
+    $displayBalance = money_sql_convert('balance', 'stored_currency', $currency);
     $query = $connection->prepare(
-        "SELECT id, name, type,
-                SUM(CASE WHEN type = 'investment' OR id IN ({$placeholders}) THEN balance ELSE 0 END)
+        "SELECT id, name, type, {$displayBalance} AS display_balance,
+                SUM(CASE WHEN {$defaultInvestments}id IN ({$placeholders}) THEN balance ELSE 0 END)
                     OVER () AS starting_balance
-           FROM accounts
-          WHERE user_id = ? AND BINARY type IN ('investment', 'bank')
+           FROM (
+               SELECT id, name, type, balance, 'USD' AS stored_currency
+                 FROM accounts
+                WHERE user_id = ? AND BINARY type IN ('investment', 'bank')
+           ) eligible
           ORDER BY id"
     );
     $query->execute([...$selection, $userId]);
 
-    $bankAccounts = [];
-    $investmentAccountCount = 0;
+    $accounts = ['investment' => [], 'bank' => []];
     $startingBalanceUsd = '0.00';
     while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
         $startingBalanceUsd = (string) $row['starting_balance'];
-        if ($row['type'] === 'investment') {
-            $investmentAccountCount++;
-        } else {
-            $id = (int) $row['id'];
-            $bankAccounts[$id] = ['id' => $id, 'name' => (string) $row['name']];
-        }
+        $id = (int) $row['id'];
+        $accounts[$row['type']][$id] = [
+            'id' => $id,
+            'name' => (string) $row['name'],
+            'displayBalance' => money_round((string) $row['display_balance'], $precision),
+        ];
     }
 
-    foreach ($bankAccountIds as $id) {
-        if (!isset($bankAccounts[$id])) {
-            future_projections_input_error('bankAccountIds', 'One or more selected bank accounts are unavailable.');
+    $selectedInvestments = $investmentIds ?? array_keys($accounts['investment']);
+    foreach ([
+        'investmentAccountIds' => ['investment', $selectedInvestments],
+        'bankAccountIds' => ['bank', $inputs['bankAccountIds']],
+    ] as $field => [$type, $ids]) {
+        foreach ($ids as $id) {
+            if (!isset($accounts[$type][$id])) {
+                future_projections_input_error($field, "One or more selected {$type} accounts are unavailable.");
+            }
         }
     }
 
     return [
-        'bankAccounts' => array_values($bankAccounts),
-        'investmentAccountCount' => $investmentAccountCount,
+        'investmentAccounts' => array_values($accounts['investment']),
+        'bankAccounts' => array_values($accounts['bank']),
+        'selectedInvestmentAccountIds' => $selectedInvestments,
         'startingBalanceUsd' => $startingBalanceUsd,
     ];
 }
@@ -197,7 +222,8 @@ function future_projections_handle_request(string $method): never
         $inputs = future_projections_inputs($_GET, $currency, $baseYear);
 
         accounts_ensure_table($connection);
-        $sources = future_projections_account_sources($connection, $userId, $inputs['bankAccountIds']);
+        $sources = future_projections_account_sources($connection, $userId, $inputs, $currency, $precision);
+        $inputs['investmentAccountIds'] = $sources['selectedInvestmentAccountIds'];
         $startingBalance = money_round(money_convert($connection, $sources['startingBalanceUsd'], 'USD', $currency), $precision);
 
         future_projections_json([
@@ -206,8 +232,9 @@ function future_projections_handle_request(string $method): never
             'minTargetYear' => $baseYear + 1,
             'maxTargetYear' => $baseYear + FUTURE_PROJECTION_MAX_YEARS,
             'strategies' => FUTURE_PROJECTION_STRATEGIES,
+            'investmentAccounts' => $sources['investmentAccounts'],
             'bankAccounts' => $sources['bankAccounts'],
-            'investmentAccountCount' => $sources['investmentAccountCount'],
+            'investmentAccountCount' => count($sources['investmentAccounts']),
             'inputs' => $inputs,
             ...future_projections_calculate($connection, $startingBalance, $baseYear, $precision, $inputs),
         ]);
