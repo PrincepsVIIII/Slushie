@@ -17,11 +17,11 @@ DELETE FROM users WHERE username IN (
 );
 
 INSERT INTO users (username, password, currency, theme, income_range, display_username) VALUES
-  ('test341@slushie.com',        '$2y$12$KQfzg0EIzyVaWslfdXJIHeYG33YhStkP15k.RwrFPq4lWQND7q4UC', 'USD', 'slushie', NULL, NULL),
-  ('other341',                   '$2y$12$KQfzg0EIzyVaWslfdXJIHeYG33YhStkP15k.RwrFPq4lWQND7q4UC', 'USD', 'slushie', NULL, NULL),
-  ('first.last+341@slushie.com', '$2y$12$KQfzg0EIzyVaWslfdXJIHeYG33YhStkP15k.RwrFPq4lWQND7q4UC', 'USD', 'slushie', NULL, NULL),
-  ('@edge341.com',               '$2y$12$KQfzg0EIzyVaWslfdXJIHeYG33YhStkP15k.RwrFPq4lWQND7q4UC', 'USD', 'slushie', NULL, NULL),
-  ('new341@slushie.com',         '$2y$12$KQfzg0EIzyVaWslfdXJIHeYG33YhStkP15k.RwrFPq4lWQND7q4UC', 'USD', 'slushie', NULL, NULL);
+  ('test341@slushie.com',        '$2y$10$/c5cAtwsj9DEzCI3DMRbMOW8ZpyfOMy8.Moe1/Y/uFXm6t3VHWNBu', 'USD', 'slushie', NULL, NULL),
+  ('other341',                   '$2y$10$/c5cAtwsj9DEzCI3DMRbMOW8ZpyfOMy8.Moe1/Y/uFXm6t3VHWNBu', 'USD', 'slushie', NULL, NULL),
+  ('first.last+341@slushie.com', '$2y$10$/c5cAtwsj9DEzCI3DMRbMOW8ZpyfOMy8.Moe1/Y/uFXm6t3VHWNBu', 'USD', 'slushie', NULL, NULL),
+  ('@edge341.com',               '$2y$10$/c5cAtwsj9DEzCI3DMRbMOW8ZpyfOMy8.Moe1/Y/uFXm6t3VHWNBu', 'USD', 'slushie', NULL, NULL),
+  ('new341@slushie.com',         '$2y$10$/c5cAtwsj9DEzCI3DMRbMOW8ZpyfOMy8.Moe1/Y/uFXm6t3VHWNBu', 'USD', 'slushie', NULL, NULL);
 
 -- Accounts for User 1 (test341@slushie.com): 2 accounts
 INSERT INTO accounts (user_id, name, type, balance)
