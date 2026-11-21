@@ -109,14 +109,28 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .error{color:var(--accent)}
   .success{color:var(--success)}
 
-  /* Mobile menu button and dialog */
+  /* Mobile menu dialog (matching Overview) */
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .menu-close{margin-left:auto}
   .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
-  #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}
-  #mobile-menu::backdrop{background:var(--sidebar)}
+  .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+  .mobile-menu::backdrop{background:var(--sidebar)}body:has(.mobile-menu[open]){overflow:hidden}
+  .mobile-menu .side{display:flex!important;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}
+  .mobile-menu .brand .wordmark{display:block;height:40px;width:auto}
+  .mobile-menu .brand .cup-mark{display:none}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px;display:block}
+  .mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+  .mobile-menu .nav{gap:4px;display:flex;flex-direction:column;padding:0 10px}
+  .mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px;display:flex;align-items:center;justify-content:flex-start}
+  .mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}
+  .mobile-menu .foot{padding-top:24px;margin-top:auto}
+  .mobile-menu .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px}
+  .mobile-menu .who div{display:block}
+  .mobile-menu .who small{display:block;font-size:11px}
+  .mobile-menu .menu-close{display:inline-flex;margin-left:auto}
 
   /* Profile picture section */
   .pfp-row{display:flex;align-items:flex-start;gap:14px}
@@ -158,13 +172,32 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
     .secs{grid-template-columns:minmax(0,1fr)}
   }
 
-  @media(max-width:980px){
-    .shell>.side{display:none}
-    .menu-toggle,#mobile-menu .menu-close{display:inline-flex}
+  @media (min-width:701px) and (max-width:980px){
+    /* tablet: icon-only sidebar matching Overview */
+    .shell>.side,.side{display:flex!important;width:68px;flex:0 0 68px;padding:16px 0;align-items:center}
+    .side .brand{padding:0 0 18px;justify-content:center}
+    .side .brand .wordmark{display:none}
+    .side .brand .cup-mark{display:block}
+    .side h6,.side .ws,.side .nav a.sub,.side .who div{display:none}
+    .side .nav{padding:0 10px;align-items:center}
+    .side .nav a,.side .nav button{font-size:0;justify-content:center;width:44px;height:40px;padding:0;gap:0}
+    .side .nav .ic{width:20px;height:20px;flex:0 0 20px;opacity:1}
+    .side .who{justify-content:center;margin:12px 0 0}
+    .menu-toggle{display:none!important}
+    .shell{background:linear-gradient(90deg,var(--sidebar) 0 68px,transparent 68px)}
   }
 
-  @media(max-width:700px){
+  @media (max-width:700px){
+    .shell>.side,.side{display:none}
     .topbar #menu-toggle,#menu-toggle{display:none!important}
+    .bottom-nav{display:flex;justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:20;
+      background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+    .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
+      color:#C9D3E3;background:none;border:0;cursor:pointer}
+    .bottom-nav a.on{color:#fff;background:color-mix(in srgb,var(--accent) 28%,transparent)}
+    .bottom-nav .ic{width:22px;height:22px;flex:0 0 22px;opacity:1;fill:none}
+    .bottom-nav svg{width:22px;height:22px;fill:currentColor}
+    .bottom-nav .ic{fill:none}
     .wrap{padding:16px 12px 110px;max-width:100%}
     .sec{padding:14px;border-radius:14px}
     .sec .card{padding:14px;border-radius:10px}
@@ -367,7 +400,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   <a href="../goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
   <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
 </nav>
-<dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
+<dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 
 <script type="module" src="profile.js"></script>
 <script type="module" src="change_password.js"></script>

@@ -395,6 +395,9 @@ if (navMenu) {
       menuToggle.focus();
     }
   };
+  navMenu.onclick = event => {
+    if (event.target.closest('a')) navMenu.close();
+  };
 }
 
 if (bottomMore && menuToggle) {
