@@ -47,38 +47,42 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   a{color:inherit;text-decoration:none}
   .shell{display:flex;min-height:100vh}
 
-  /* ---------------- sidebar ---------------- */
-  .side{width:212px;flex:0 0 212px;background:var(--sidebar);
-        border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0;
+  /* ---------------- sidebar (matching Overview desktop view) ---------------- */
+  body{--sidebar:#000;--side-text:#C9D3E3;--side-muted:#8E9AAA;--side-strong:#fff;--side-hover:rgba(255,255,255,.08);--side-line:#2A3441}
+  :root[data-mode="light"] body{--sidebar:#fff;--side-text:#44546A;--side-muted:#5B6B82;--side-strong:#16284F;--side-hover:rgba(22,40,79,.06);--side-line:#DCE5EE}
+
+  @media (min-width:981px){.shell{background:linear-gradient(90deg,var(--sidebar) 0 212px,transparent 212px)}}
+  .side{width:212px;flex:0 0 212px;background:var(--sidebar);color:var(--side-text);
+        border-right:1px solid var(--side-line);display:flex;flex-direction:column;padding:18px 0;
         position:sticky;top:0;height:100vh;overflow-y:auto}
   html{scrollbar-gutter:stable;overflow-x:hidden}
-  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 20px;font-size:17px;font-weight:600}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 18px 22px;font-size:17px;font-weight:600}
   .brand .wordmark{display:block;height:40px;width:auto}
   .brand .cup-mark{display:none;height:36px;width:auto}
-  .side h6{font-size:10px;letter-spacing:.8px;color:var(--subtle);
+  .side h6{font-size:10px;letter-spacing:.8px;color:var(--side-muted);
            text-transform:uppercase;padding:0 18px;margin-bottom:8px}
-  .ws{margin:0 14px 22px;padding:9px 11px;background:var(--raised);
-      border:1px solid var(--border);border-radius:7px;color:var(--muted);
-      display:flex;justify-content:space-between;align-items:center}
   .nav{display:flex;flex-direction:column;gap:1px;padding:0 10px}
   .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;
-         border-radius:7px;color:var(--muted)}
-  .nav a:hover{background:var(--raised);color:var(--text)}
-  .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
+         border-radius:7px;color:var(--side-text)}
+  .nav a:hover{background:var(--side-hover);color:var(--side-strong)}
+  .nav a.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--side-strong);font-weight:600}
   .nav a.sub{padding-left:38px;font-size:13px}
+  /* Financial Planning and Wish List are part of Goals: their sidebar links only show while you're in Goals */
+  .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+    a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
   .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;
-              border-radius:7px;color:var(--muted);width:100%;background:none;
+              border-radius:7px;color:var(--side-text);width:100%;background:none;
               border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
-  .nav button:hover{background:var(--raised);color:var(--text)}
+  .nav button:hover{background:var(--side-hover);color:var(--side-strong)}
   .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
   .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
   .side .foot{margin-top:auto;padding:0 10px}
   .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px;
-       border-top:1px solid var(--border);overflow-wrap:anywhere}
-  .who .av{width:27px;height:27px;border-radius:50%;background:var(--raised);
+       border-top:1px solid var(--side-line);overflow-wrap:anywhere;color:var(--side-strong)}
+  .who .av{width:27px;height:27px;border-radius:50%;background:var(--side-hover);
            display:flex;align-items:center;justify-content:center;
-           font-size:10px;color:var(--muted);flex:0 0 27px}
-  .who small{display:block;color:var(--subtle);font-size:11px}
+           font-size:10px;color:var(--side-strong);flex:0 0 27px}
+  .who small{display:block;color:var(--side-muted);font-size:11px}
 
   [hidden]{display:none!important}
   button,input{font:inherit}
