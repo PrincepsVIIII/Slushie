@@ -12,6 +12,7 @@ require_once __DIR__ . '/../backend/accounts.php';
 require_once __DIR__ . '/../backend/goals.php';
 require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
+require_once __DIR__ . '/../backend/profile.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
 {
@@ -362,4 +363,10 @@ function seed_database_pool(PDO $pdo): void
 
     // 14. Future projections fixtures (projections10, card #215)
     run_sql_file($pdo, __DIR__ . '/seed-future-projections.sql');
+
+    // 15. Profile account information fixtures (test341@slushie.com, other341, first.last+341@slushie.com, @edge341.com, new341@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    profile_ensure_schema($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-profile.sql');
 }
