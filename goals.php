@@ -61,9 +61,20 @@ $error          = null;
 try {
     $pdo = db();
 
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
 
     $moneyContext = money_context($pdo, $userId);
     $currency = $moneyContext['currency'];
@@ -338,7 +349,7 @@ function pct(int $saved, int $target): int
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>

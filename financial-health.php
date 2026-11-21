@@ -53,11 +53,22 @@ function e(?string $v): string
 }
 
 $username = 'there';
+$loginUsername = '';
 try {
     $pdo = db();
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 } catch (Throwable $ex) {
     // Keep the page available; the card reports loading failures inline.
 }
@@ -244,7 +255,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -432,7 +443,7 @@ try {
   });
 
 
-  var USERNAME = <?= json_encode($username) ?>;
+  var USERNAME = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
   var API = 'api/months_covered.php?username=' + encodeURIComponent(USERNAME);
   function $(id) { return document.getElementById(id); }
 

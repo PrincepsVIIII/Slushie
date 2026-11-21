@@ -33,6 +33,7 @@ function e(?string $v): string
 
 $subscriptions = [];
 $username      = 'there';
+$loginUsername = '';
 $error         = $_SESSION['subscriptions_error'] ?? null;
 unset($_SESSION['subscriptions_error']);
 
@@ -41,9 +42,19 @@ try {
     subscriptions_ensure_table($pdo);
     $moneyContext = money_context($pdo, $userId);
 
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 
     $subscriptions = subscriptions_fetch_all($pdo, $userId);
 } catch (Throwable $err) {
@@ -253,7 +264,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -470,7 +481,7 @@ import * as Money from './frontend/money.js';
   // State
   var subscriptionsList = [];
   var currentSelectedSub = null;
-  var currentUsername = <?= json_encode($username) ?>;
+  var currentUsername = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
 
   try {
     var rawData = document.getElementById('initial-subscriptions-data');

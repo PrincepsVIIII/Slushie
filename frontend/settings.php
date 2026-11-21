@@ -8,9 +8,19 @@ require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../partials/icons.php';
 $username = 'Account';
 try {
-    $query = db()->prepare('SELECT username FROM users WHERE id = ?');
+    $pdo = db();
+    require_once __DIR__ . '/../backend/profile.php';
+    profile_ensure_schema($pdo);
+    $query = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $query->execute([$userId]);
-    $username = (string) ($query->fetchColumn() ?: 'Account');
+    $userRow = $query->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 } catch (Throwable $error) { /* The picker reports API errors inline. */ }
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 ?>

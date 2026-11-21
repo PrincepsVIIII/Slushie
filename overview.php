@@ -36,9 +36,20 @@ $userId = auth_require_login();
 try {
     $pdo = db();
 
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
 
     // Does this account have anything at all? Drives the empty state.
     $stmt = $pdo->prepare('SELECT COUNT(*) FROM transactions WHERE user_id = ?');
@@ -386,6 +397,7 @@ $monthLbl = strtoupper(date('F Y'));
     .shell{background:linear-gradient(90deg,var(--sidebar) 0 68px,transparent 68px)}
   }
   @media (max-width:700px){
+    .menu-toggle{display:none!important}
     .bottom-nav{display:flex;justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:20;
       background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
     .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
@@ -651,7 +663,7 @@ $monthLbl = strtoupper(date('F Y'));
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
