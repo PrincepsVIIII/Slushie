@@ -9,6 +9,7 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/theme.php';
 require_once __DIR__ . '/../backend/benchmark.php';
+require_once __DIR__ . '/../backend/profile.php';
 require_once __DIR__ . '/seed-data.php';
 
 function db_seed_run(?PDO $pdo = null): array
@@ -20,6 +21,7 @@ function db_seed_run(?PDO $pdo = null): array
     currency_migrate($pdo);
     theme_ensure_column($pdo);
     benchmark_ensure_column($pdo);
+    profile_ensure_schema($pdo);
 
     // Only reset (or add if they don't exist) seed accounts and data from the shared pool
     seed_database_pool($pdo);
