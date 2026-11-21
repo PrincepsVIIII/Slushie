@@ -70,9 +70,10 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   /* Financial Planning and Wish List are part of Goals: their sidebar links only show while you're in Goals */
   .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
     a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
-  .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;
+  .side .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;
               border-radius:7px;color:var(--side-text);width:100%;background:none;
-              border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+              border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer;
+              min-height:auto;height:auto}
   .nav button:hover{background:var(--side-hover);color:var(--side-strong)}
   .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
   .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}

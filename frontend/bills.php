@@ -8,12 +8,23 @@ $userId = auth_require_login();
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/money.php';
 $username = 'Account';
+$loginUsername = '';
 try {
     $pdo = db();
     $moneyContext = money_context($pdo, $userId);
-    $query = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/../backend/profile.php';
+    profile_ensure_schema($pdo);
+    $query = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $query->execute([$userId]);
-    $username = (string) ($query->fetchColumn() ?: 'Account');
+    $userRow = $query->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 } catch (Throwable $error) { /* Keep navigation usable if the database is unavailable. */ }
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 ?>
@@ -95,7 +106,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
       <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
-    <a class="who" href="profile.php" style="color:inherit;text-decoration:none"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></a>
+    <a class="who" href="profile.php" style="color:inherit;text-decoration:none"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><span id="sidebar-username"><?= e($username) ?></span><small>Personal account</small></div></a>
     <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form>
   </div>
 </aside>
@@ -145,7 +156,7 @@ menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const USERNAME = <?= json_encode($username) ?>;
+const USERNAME = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
 const origGetId = document.getElementById.bind(document);
 document.getElementById = function(id) {
   if (id === 'reminder') return origGetId('reminderDays');
