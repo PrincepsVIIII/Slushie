@@ -3,7 +3,7 @@
  * Slushie - Export Data
  * Card #305: data export screen (frontend; user story #44).
  *
- * Same sidebar, CSS tokens, top bar and mobile menu as goals.php, with the
+ * Same sidebar, CSS tokens, top bar and mobile menu as overview.php, with the
  * theme includes from overview.php. Logged-out visitors get a 303 to the
  * login page.
  *
@@ -63,7 +63,10 @@ try {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Export Data</title>
+<title>Export Data · Slushie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -77,7 +80,7 @@ try {
   a{color:inherit;text-decoration:none}
   .shell{display:flex;min-height:100vh}
 
-  /* ---------------- sidebar (same as goals.php) ---------------- */
+  /* ---------------- sidebar (same as overview.php) ---------------- */
   .side{width:212px;flex:0 0 212px;background:var(--sidebar);
         border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
   .side{position:sticky;top:0;height:100vh;overflow-y:auto}
@@ -99,6 +102,7 @@ try {
               border-radius:7px;color:var(--muted);width:100%;background:none;
               border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
   .nav button:hover{background:var(--raised);color:var(--text)}
+  .side .nav button{min-height:auto;height:auto}
   .ic{width:16px;height:16px;flex:0 0 16px;opacity:.7;transition:opacity .15s}
   .nav a:hover .ic,.nav button:hover .ic,.nav a.on .ic{opacity:1}
   .side .foot{margin-top:auto;padding:0 10px}
@@ -112,19 +116,19 @@ try {
   /* ---------------- main ---------------- */
   .main{flex:1;min-width:0;display:flex;flex-direction:column}
   .topbar{display:flex;align-items:center;justify-content:space-between;
-          padding:12px 26px;border-bottom:1px solid var(--border);color:var(--muted)}
-  .wrap{padding:26px;max-width:1240px;width:100%}
+          padding:0 26px;min-height:44px;border-bottom:1px solid var(--border);color:var(--muted)}
+  .wrap{padding:26px;max-width:1680px;width:100%}
 
   /* header and buttons (same as overview.php) */
   .head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:22px}
-  .head h1{font-size:25px;font-weight:600;margin-bottom:3px}
+  .head h1{font-size:26px;font-weight:700;letter-spacing:-.4px;margin-bottom:3px}
   .head p{color:var(--muted)}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:17px 19px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
   .card .ch h2{font-size:15px;font-weight:600}
 
@@ -134,12 +138,96 @@ try {
   .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}body:has(.mobile-menu[open]){overflow:hidden}
-  .mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
-  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}.mobile-menu .cup{width:44px;height:44px;flex:0 0 44px;background:none}.mobile-menu .cup::before{content:"🥤";font-size:36px}
-  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px}.mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px}
-  .mobile-menu .nav{gap:4px}.mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px}.mobile-menu .nav a.sub{padding-left:52px}
-  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
+  .mobile-menu .side{display:flex!important;position:static;width:100%;height:auto;min-height:100%;overflow-y:visible;padding:calc(20px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom));border:0}
+  .mobile-menu .brand{padding:0 24px 28px;font-size:28px;gap:12px}
+  .mobile-menu .brand .wordmark{display:block;height:40px;width:auto}
+  .mobile-menu .brand .cup-mark{display:none}
+  .mobile-menu h6{padding:0 24px;margin-bottom:12px;font-size:12px;display:block}
+  .mobile-menu .ws{margin:0 24px 28px;padding:14px 16px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+  .mobile-menu .nav{gap:4px;display:flex;flex-direction:column;padding:0 10px}
+  .mobile-menu .nav a,.mobile-menu .nav button{min-height:56px;padding:12px 14px;font-size:17px;gap:16px;display:flex;align-items:center;justify-content:flex-start}
+  .mobile-menu .nav a.sub{padding-left:52px}
+  .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}
+  .mobile-menu .foot{padding-top:24px;margin-top:auto}
+  .mobile-menu .who{display:flex;align-items:center;gap:9px;margin:14px 8px 0;padding-top:14px}
+  .mobile-menu .who div{display:block}
+  .mobile-menu .who small{display:block;font-size:11px}
+  .mobile-menu .menu-close{display:inline-flex;margin-left:auto}
+
   @media (max-width:980px){.side{display:none}.head{flex-wrap:wrap}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
+
+  /* ================= Slushie theme for Overview consistency ================= */
+  body{--canvas:#000;--surface:#11161D;--raised:#1A212B;--border:#2A3441;--text:#fff;--muted:#8E9AAA;--subtle:#8E9AAA;
+       --success:#22C55E;--grape:#9B8AFB;--sidebar:#16284F}
+  :root[data-mode="light"] body{--canvas:#fff;--surface:#F3F7FB;--raised:#E8EEF5;--border:#DCE5EE;--text:#16284F;--muted:#5B6B82;--subtle:#5B6B82;
+       --success:#22C55E;--sidebar:#16284F}
+  :root[data-mode="light"] body{--grape-tint:rgba(155,138,251,.26);--grape-text:#7a66f0;--blue-text:var(--accent)}
+
+  @media (min-width:981px){.shell{background:linear-gradient(90deg,var(--sidebar) 0 212px,transparent 212px)}}
+  .side{background:var(--sidebar);border-right:0;color:#C9D3E3}
+  .brand{padding-bottom:22px}.brand .wordmark{display:block;height:40px;width:auto}
+  .side h6{color:#8FA3C7}
+  .ws{background:rgba(255,255,255,.08);border-color:transparent;color:#C9D3E3}
+  .nav a,.nav button{color:#C9D3E3}
+  .nav a:hover,.nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+  .nav a.on{background:color-mix(in srgb,var(--accent) 28%,transparent);color:#fff}
+  .who{border-top-color:rgba(255,255,255,.14);color:#fff}.who small{color:#8FA3C7}.who .av{background:rgba(255,255,255,.12);color:#fff}
+  .mobile-menu,.mobile-menu::backdrop{background:var(--sidebar)}
+
+  .brand .cup-mark{display:none;height:36px;width:auto}
+
+  /* ---------- sidebar matches the mode: black in dark mode, white in light mode ---------- */
+  body{--sidebar:#000;--side-text:#C9D3E3;--side-muted:#8E9AAA;--side-strong:#fff;--side-hover:rgba(255,255,255,.08);--side-line:#2A3441}
+  :root[data-mode="light"] body{--sidebar:#fff;--side-text:#44546A;--side-muted:#5B6B82;--side-strong:#16284F;--side-hover:rgba(22,40,79,.06);--side-line:#DCE5EE}
+  .side{background:var(--sidebar);color:var(--side-text);border-right:1px solid var(--side-line)}
+  .side h6,.who small{color:var(--side-muted)}
+  .nav a,.nav button,.bottom-nav a,.bottom-nav button{color:var(--side-text)}
+  .nav a:hover,.nav button:hover{background:var(--side-hover);color:var(--side-strong)}
+  .nav a.on,.bottom-nav a.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--side-strong)}
+  .who{border-top-color:var(--side-line);color:var(--side-strong)}
+  .who .av{background:var(--side-hover);color:var(--side-strong)}
+  .bottom-nav{border-top:1px solid var(--side-line)}
+  :root[data-mode="light"] .brand .wordmark{content:url(frontend/assets/logo/wordmark-light.png)}
+  :root[data-mode="light"] .brand .cup-mark{content:url(frontend/assets/logo/cup-light.png)}
+
+  /* Financial Planning and Wish List are part of Goals: their sidebar links only show while you're in Goals */
+  .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+    a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+
+  /* phone bottom bar (hidden above 700px) */
+  .bottom-nav{display:none}
+
+  @media (min-width:701px) and (max-width:980px){
+    /* tablet: icon-only sidebar */
+    .shell>.side,.side{display:flex!important;width:68px;flex:0 0 68px;padding:16px 0;align-items:center}
+    .side .brand{padding:0 0 18px;justify-content:center}
+    .side .brand .wordmark{display:none}
+    .side .brand .cup-mark{display:block}
+    .side h6,.side .ws,.side .nav a.sub,.side .who div{display:none}
+    .side .nav{padding:0 10px;align-items:center}
+    .side .nav a,.side .nav button{font-size:0;justify-content:center;width:44px;height:40px;padding:0;gap:0}
+    .side .nav .ic{width:20px;height:20px;flex:0 0 20px;opacity:1}
+    .side .who{justify-content:center;margin:12px 0 0}
+    .menu-toggle{display:none!important}
+    .shell{background:linear-gradient(90deg,var(--sidebar) 0 68px,transparent 68px)}
+  }
+
+  @media (max-width:700px){
+    .shell>.side,.side{display:none}
+    .topbar #menu-toggle,#menu-toggle{display:none!important}
+    .bottom-nav{display:flex;justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:20;
+      background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+    .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
+      color:#C9D3E3;background:none;border:0;cursor:pointer}
+    .bottom-nav a.on{color:#fff;background:color-mix(in srgb,var(--accent) 28%,transparent)}
+    .bottom-nav .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}
+    .bottom-nav svg{width:22px;height:22px;fill:currentColor}
+    .bottom-nav .ic{fill:none}
+    .wrap{padding-bottom:96px}
+  }
+
+  /* One font and one type scale */
+  body,button,input{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
 </style>
 <link rel="stylesheet" href="frontend/export.css">
 <?php appearance_head(); ?>
@@ -148,14 +236,11 @@ try {
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
-  <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+  <aside class="side" id="sidebar">
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
-    <nav class="nav">
+    <nav class="nav" aria-label="Main navigation">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
@@ -171,7 +256,7 @@ try {
 
     <div class="foot">
       <nav class="nav">
-        <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
+        <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
       <a class="who" href="frontend/profile.php">
@@ -242,13 +327,26 @@ try {
   </div>
 </div>
 
+<!-- Mobile bottom navigation bar -->
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
+
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script>
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
 document.getElementById('menu-close').onclick = () => menu.close();
-menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
+const bottomMore = document.getElementById('bottom-more');
+if (bottomMore) {
+  bottomMore.onclick = () => menuToggle.click();
+}
+menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? (bottomMore || menuToggle) : sidebar.querySelector('a')).focus(); };
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
