@@ -181,6 +181,9 @@ try {
   .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
   .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .modal-actions .spacer{margin-right:auto}
+  .modal-box{max-width:420px}
+  .modal-sub{color:var(--muted);font-size:12px;margin:-6px 0 16px}
+  .edit-actions{margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
 
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
@@ -223,6 +226,7 @@ try {
 <link rel="stylesheet" href="frontend/future-projections.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -279,7 +283,7 @@ try {
           <p>Track your net worth across everything you own and owe.</p>
         </div>
         <div style="display:flex;gap:9px">
-          <button type="button" class="btn" id="edit-account-button">Edit</button>
+          <button type="button" class="btn" id="edit-account-button">Modify</button>
           <button type="button" class="btn primary" id="add-account-button">+ Add</button>
         </div>
       </div>
@@ -462,8 +466,9 @@ try {
 <!-- Edit pop-up -->
 <div class="modal" id="edit-popup" role="dialog" aria-modal="true" aria-labelledby="edit-title" hidden>
   <form class="modal-box" id="edit-form" novalidate>
-    <h2 id="edit-title">Edit account</h2>
+    <h2 id="edit-title">Modify Account</h2>
     <div class="field"><label for="edit-account">Account</label><select id="edit-account" name="account"></select></div>
+    <p class="modal-sub" id="edit-sub"></p>
     <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
     <div class="field" id="edit-credit-limit-group" hidden>
       <label for="edit-credit-limit">Credit Limit</label>
@@ -478,8 +483,8 @@ try {
       <input id="edit-due-date" name="dueDate" type="text" placeholder="YYYY-MM-DD or Month DD, YYYY" autocomplete="off">
     </div>
     <div class="modal-error" id="edit-error" role="alert" hidden></div>
-    <div class="modal-actions">
-      <button type="button" class="btn danger spacer" id="edit-delete">Delete</button>
+    <div class="modal-actions edit-actions">
+      <button type="button" class="btn danger spacer" id="edit-delete">Remove</button>
       <button type="button" class="btn" id="edit-cancel">Cancel</button>
       <button type="submit" class="btn primary" id="edit-save">Save</button>
     </div>
@@ -488,12 +493,12 @@ try {
 
 <!-- Delete confirmation -->
 <div class="modal" id="delete-popup" role="dialog" aria-modal="true" aria-labelledby="delete-title" hidden>
-  <div class="modal-box">
-    <h2 id="delete-title">Delete account</h2>
-    <p class="confirm-text" id="delete-text"></p>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="delete-title">Remove account?</h2>
+    <p class="remove-text" id="delete-text"></p>
+    <div class="remove-actions">
       <button type="button" class="btn" id="delete-cancel">Cancel</button>
-      <button type="button" class="btn danger solid" id="delete-confirm">Delete</button>
+      <button type="button" class="btn danger solid" id="delete-confirm">Remove</button>
     </div>
   </div>
 </div>
@@ -858,6 +863,8 @@ try {
   function syncEditFields() {
     var a = selectedAccount();
     $('edit-balance').value = a ? plain(a.cents) : '';
+    var kinds = { bank: 'Bank account', investment: 'Investment account', creditCard: 'Credit card', loan: 'Loan' };
+    $('edit-sub').textContent = a ? (kinds[a.type] || 'Account') : '';
     var isCard = a && (a.cat === 'creditCards' || a.type === 'creditCard');
     $('edit-credit-limit-group').hidden = !isCard;
     $('edit-credit-limit').value = isCard && a.limitCents != null ? plain(a.limitCents) : '';
@@ -963,7 +970,7 @@ try {
     var a = selectedAccount();
     if (!a) return showErr('edit-error', 'Choose an account.');
     pendingDelete = a;
-    $('delete-text').textContent = 'Delete "' + a.name + '"? This cannot be undone.';
+    $('delete-text').textContent = 'Remove "' + a.name + '"? This cannot be undone.';
     closeModal($('edit-popup'));
     openModal($('delete-popup'), 'delete-cancel');
   });
