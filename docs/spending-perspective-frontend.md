@@ -56,25 +56,27 @@ slushies, rubber ducks, and tiny plastic dinosaurs. Quantities round to the
 nearest quarter with upward ties; rounded values use “About,” and tiny positive
 values use “Less than ¼.” Zero spending has its own message and disabled swap.
 
-Collapsed comparisons show the first 48 sprites and a trailing ellipsis when
-more objects exist. Overflowing numeric amounts and quantities use an ellipsis;
+Collapsed comparisons show the first 48 sprites and a trailing “…” button when
+more objects exist. Clicking it expands the comparison for all three icon types.
+Overflowing numeric amounts and quantities use an ellipsis;
 currency and object labels remain readable, and assistive technology retains
 the complete numeric text. The header shows “Expand comparison” when either a
 number is clipped or more sprites exist. Container resizing updates this control.
 
-Expansion uses the full card width for complete wrapping numbers and up to 240 sprites per page.
-The range label counts illustrated objects, including one fractional object at
-the end when needed. Previous/Next controls appear when more than one page is
-needed. Only the current page is rendered; quantities, page indices, and ranges
-use scaled integers/BigInts so counts beyond JavaScript's safe integer range
-remain exact. Paging and expansion send no API requests.
+Expansion uses the full card width for complete wrapping numbers and every sprite
+in one continuous grid flowing down the page, with no pagination or inner scroll
+area. The fractional object follows all whole objects. Large grids append in
+animation-frame batches until complete, and offscreen images load lazily to keep
+the controls responsive. Quantities and sprite counts use scaled integers/BigInts
+so counts beyond JavaScript's safe integer range remain exact. Expansion sends
+no API requests. Keyboard users can activate “…” and focus moves to “Collapse
+comparison” when that button replaces it.
 
-“Collapse comparison” returns to the compact view. Collapsing or swapping resets
-pagination to the first page; page reload starts collapsed. Successful category
-saves preserve expansion and the selected equivalent while resetting the page.
-Failed saves leave the current comparison and page intact. Focus stays on usable
-controls when pagination reaches a boundary or resizing removes the need to
-expand.
+“Collapse comparison” returns to the compact view; page reload starts collapsed.
+Collapsing, swapping, or replacing the comparison cancels any pending sprite
+batches. Successful category saves preserve expansion and the selected equivalent.
+Failed saves leave the current comparison intact. Focus stays on usable controls
+when resizing removes the need to expand.
 
 “Choose essential categories” opens a native modal dialog. Its checkboxes are a
 draft; the card and saved selection change only after a valid successful PATCH
@@ -111,10 +113,11 @@ Category tests cover request payloads and CSRF headers, successful updates,
 cancel/reopen behavior, all/none/empty selections, duplicate and Income filtering,
 failure/retry/timeout behavior, pending-save guards, and responsive dialog access.
 
-Expansion tests cover 48/49 and 240/241 object boundaries, fractional final pages,
-complete accessible numbers, extremely large counts, pagination bounds and
-resets, preserved expansion after swaps/saves, keyboard use, and responsive
-number wrapping without horizontal overflow. Together the suite covers all nine
+Expansion tests cover 48/49 and former 240/241 object boundaries, final fractional
+sprites, thousands of all three icons in a continuous grid, complete accessible
+numbers, cancellable rendering of extremely large counts, preserved expansion
+after swaps/saves, keyboard use, and responsive number wrapping without horizontal
+overflow. Together the suite covers all nine
 supplied frontend scenarios with controlled responses; live persistence still
 requires the proposed backend endpoint and seed fixture.
 

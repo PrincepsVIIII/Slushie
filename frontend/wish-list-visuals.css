@@ -1,0 +1,71 @@
+/*
+ * Slushie - Wish List visuals (UI only, same look as the Overview).
+ *
+ * Loaded after the page's own styles and slushie-theme.css. It only restyles:
+ * the summary becomes a section box with a gift box drawing, and each saved
+ * item becomes a price tag tile in a grid. Element ids, text and behavior are
+ * unchanged.
+ */
+
+/* ---------- summary ---------- */
+.wrap .card{background:var(--surface);border:0;border-radius:16px}
+.wl-summary{padding:20px 22px;gap:24px}
+.wl-summary .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted)}
+.wl-summary .big{font-size:40px;font-weight:800;letter-spacing:-1px}
+.wl-summary .recent .name{font-size:18px}
+.wl-gift{width:120px;height:110px;margin-left:auto;flex:0 0 auto;overflow:visible}
+.wl-gift .wl-box,.wl-gift .wl-lid{fill:var(--accent-fill,var(--accent))}
+.wl-gift .wl-lid{filter:brightness(1.1)}
+.wl-gift .wl-ribbon,.wl-gift .wl-bow{fill:var(--text)}
+.wl-gift-lid-group{transform-origin:20px 54px;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.wl-summary:hover .wl-gift-lid-group{transform:rotate(-14deg) translateY(-6px)}
+.wl-gift{animation:wl-bob 3s ease-in-out infinite}
+@keyframes wl-bob{50%{transform:translateY(-5px)}}
+
+/* ---------- items as price tags in a grid ---------- */
+.wl-table{background:transparent!important;padding:0}
+.wl-head{display:none}
+#wl-rows:has(.wl-row){display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.wl-row{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:0;
+  padding:18px 18px 16px 22px;border:0!important;border-radius:6px 16px 16px 6px;background:var(--surface);
+  transition:transform .2s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}
+/* the tag's punched hole */
+.wl-row::before{content:"";position:absolute;top:18px;right:18px;width:12px;height:12px;border-radius:50%;
+  background:var(--canvas);box-shadow:inset 0 0 0 2px var(--border)}
+.wl-row:hover{transform:rotate(-2deg) translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.wl-row .wl-item{margin-bottom:6px;padding-right:22px}
+.wl-row .wl-item .tag{width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:var(--accent-tint);color:var(--accent)}
+.wl-row .wl-item .tag svg{width:18px;height:18px}
+.wl-row .wl-item .name{font-size:15px;font-weight:600}
+.wl-row .wl-price{font-size:22px;font-weight:800;color:var(--text)}
+.wl-row .wl-date{font-size:12px}
+.wl-note{background:var(--surface);border-radius:16px}
+
+/* ---------- phone ---------- */
+@media (max-width:700px){
+  .wrap{padding-bottom:96px}
+  .wl-gift{display:none}
+}
+@media (max-width:600px){
+  #wl-rows:has(.wl-row){grid-template-columns:minmax(0,1fr)}
+  .wl-row{padding:16px 16px 14px 20px}
+  .wl-row .wl-price,.wl-row .wl-date{grid-column:auto;text-align:left}
+}
+@media (prefers-reduced-motion:reduce){.wl-gift{animation:none}}
+
+/* ---------- empty wish list: a big open gift box ---------- */
+.wl-note.wl-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px 36px;font-size:15px}
+.wl-note.wl-empty strong{font-size:22px;font-weight:800;margin:6px 0 2px}
+.wl-empty-art{width:180px;height:auto;overflow:visible}
+.wl-empty-box{fill:var(--accent-fill,var(--accent))}
+.wl-empty-inside{fill:color-mix(in srgb,var(--accent-fill,var(--accent)) 55%,#000)}
+.wl-empty-lid rect:first-child{fill:var(--accent-fill,var(--accent));filter:brightness(1.1)}
+.wl-empty-ribbon{fill:var(--text)}
+.wl-empty-lid{transform-origin:34px 64px;transform:rotate(-12deg) translate(-2px,-4px);animation:wl-lid 2.6s ease-in-out infinite}
+@keyframes wl-lid{50%{transform:rotate(-18deg) translate(-3px,-10px)}}
+.wl-empty-sparkles path{fill:var(--accent-fill,var(--accent));animation:wl-twinkle 1.8s ease-in-out infinite}
+.wl-empty-sparkles path:nth-child(2){animation-delay:.6s}
+.wl-empty-sparkles path:nth-child(3){animation-delay:1.2s}
+@keyframes wl-twinkle{50%{opacity:.2;transform:scale(.8)}}
+.wl-empty-sparkles path{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:reduce){.wl-empty-lid,.wl-empty-sparkles path{animation:none}}

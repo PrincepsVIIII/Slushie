@@ -10,7 +10,8 @@ require_once __DIR__ . '/db.php';
  *   GET    /api/{username}/networth        totals, asset and liability allocation
  *   GET    /api/{username}/accounts        list of the user's accounts
  *   POST   /api/{username}/accounts        create {name, type, balance} -> 201 {id, ...}
- *   PATCH  /api/{username}/accounts/{id}   update {balance} and/or {name}
+ *                                          (creditCard also needs creditLimit > 0)
+ *   PATCH  /api/{username}/accounts/{id}   update {balance}, {name} and/or {creditLimit}
  *   DELETE /api/{username}/accounts/{id}   remove an account
  *
  * Account types: bank, investment, asset, creditLine (assets) and
@@ -49,6 +50,7 @@ function accounts_ensure_table(PDO $pdo): void
         'balance DECIMAL(14, 2) NOT NULL DEFAULT 0, ' .
         'interest_rate DECIMAL(6, 2) NULL, ' .
         'due_date DATE NULL, ' .
+        'credit_limit DECIMAL(14, 2) NULL, ' .
         'created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ' .
         'KEY idx_accounts_user (user_id), ' .
         'CONSTRAINT fk_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE' .
@@ -66,6 +68,13 @@ function accounts_ensure_table(PDO $pdo): void
         $stmt = $pdo->query("SHOW COLUMNS FROM accounts LIKE 'due_date'");
         if ($stmt && $stmt->rowCount() === 0) {
             $pdo->exec('ALTER TABLE accounts ADD COLUMN due_date DATE NULL AFTER interest_rate');
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $stmt = $pdo->query("SHOW COLUMNS FROM accounts LIKE 'credit_limit'");
+        if ($stmt && $stmt->rowCount() === 0) {
+            $pdo->exec('ALTER TABLE accounts ADD COLUMN credit_limit DECIMAL(14, 2) NULL AFTER due_date');
         }
     } catch (Throwable $e) {}
 }
@@ -86,6 +95,13 @@ function accounts_to_cents($value): ?int
         return null;
     }
     return (int) $m[1] * 100 + (int) str_pad($m[2] ?? '', 2, '0');
+}
+
+/** A credit limit in cents, or null unless it is a valid amount greater than 0. */
+function accounts_credit_limit_to_cents($value): ?int
+{
+    $cents = accounts_to_cents($value);
+    return ($cents === null || $cents <= 0) ? null : $cents;
 }
 
 function accounts_cents_to_amount(int $cents): float
@@ -112,12 +128,15 @@ function accounts_format(array $row): array
     if (isset($row['due_date']) && $row['due_date'] !== null) {
         $formatted['dueDate'] = (string) $row['due_date'];
     }
+    if (isset($row['credit_limit']) && $row['credit_limit'] !== null) {
+        $formatted['creditLimit'] = accounts_cents_to_amount(accounts_row_to_cents((string) $row['credit_limit']));
+    }
     return $formatted;
 }
 
 function accounts_list(PDO $pdo, int $userId): array
 {
-    $stmt = $pdo->prepare('SELECT id, name, type, balance, interest_rate, due_date FROM accounts WHERE user_id = ? ORDER BY id');
+    $stmt = $pdo->prepare('SELECT id, name, type, balance, interest_rate, due_date, credit_limit FROM accounts WHERE user_id = ? ORDER BY id');
     $stmt->execute([$userId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -171,6 +190,17 @@ function accounts_handle_request(string $method): void
         $urlUser  = isset($_GET['username']) ? (string) $_GET['username'] : '';
         $resource = str_ends_with((string) ($_SERVER['SCRIPT_NAME'] ?? ''), 'networth.php') ? 'networth' : 'accounts';
         $rawId    = isset($_GET['id']) && $_GET['id'] !== '' ? (string) $_GET['id'] : null;
+        if ($urlUser === '') {
+            $authId = auth_user_id();
+            if ($authId !== null) {
+                $userStmt = db()->prepare('SELECT username FROM users WHERE id = ?');
+                $userStmt->execute([$authId]);
+                $uName = $userStmt->fetchColumn();
+                if ($uName !== false) {
+                    $urlUser = (string) $uName;
+                }
+            }
+        }
         if ($urlUser === '') {
             accounts_json(['error' => 'Not found.'], 404);
         }
@@ -230,6 +260,15 @@ function accounts_handle_request(string $method): void
 
             $interestRate = null;
             $dueDate = null;
+            $creditLimit = null;
+
+            if ($type === 'creditCard') {
+                $limitCents = accounts_credit_limit_to_cents($body['creditLimit'] ?? null);
+                if ($limitCents === null) {
+                    accounts_json(['error' => 'Please enter a credit limit greater than 0.'], 400);
+                }
+                $creditLimit = number_format($limitCents / 100, 2, '.', '');
+            }
 
             if ($type === 'loan') {
                 if (!array_key_exists('interestRate', $body) || $body['interestRate'] === null || $body['interestRate'] === '') {
@@ -253,8 +292,8 @@ function accounts_handle_request(string $method): void
                 }
             }
 
-            $ins = $pdo->prepare('INSERT INTO accounts (user_id, name, type, balance, interest_rate, due_date) VALUES (?, ?, ?, ?, ?, ?)');
-            $ins->execute([$authId, $name, $type, number_format($cents / 100, 2, '.', ''), $interestRate, $dueDate]);
+            $ins = $pdo->prepare('INSERT INTO accounts (user_id, name, type, balance, interest_rate, due_date, credit_limit) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $ins->execute([$authId, $name, $type, number_format($cents / 100, 2, '.', ''), $interestRate, $dueDate, $creditLimit]);
             $newId = (int) $pdo->lastInsertId();
 
             if ($type === 'loan' && $dueDate !== null) {
@@ -274,11 +313,14 @@ function accounts_handle_request(string $method): void
             if ($dueDate !== null) {
                 $res['dueDate'] = (string) $dueDate;
             }
+            if ($creditLimit !== null) {
+                $res['creditLimit'] = (float) $creditLimit;
+            }
             accounts_json($res, 201);
         }
 
         if ($id !== null && in_array($method, ['PATCH', 'DELETE'], true)) {
-            $find = $pdo->prepare('SELECT id, name, type, balance, interest_rate, due_date FROM accounts WHERE id = ? AND user_id = ?');
+            $find = $pdo->prepare('SELECT id, name, type, balance, interest_rate, due_date, credit_limit FROM accounts WHERE id = ? AND user_id = ?');
             $find->execute([$id, $authId]);
             $row = $find->fetch(PDO::FETCH_ASSOC);
             if (!$row) {
@@ -296,6 +338,7 @@ function accounts_handle_request(string $method): void
             $balance = $row['balance'];
             $interestRate = $row['interest_rate'];
             $dueDate = $row['due_date'];
+            $creditLimit = $row['credit_limit'];
             $hasUpdate = false;
 
             if (array_key_exists('name', $body)) {
@@ -341,12 +384,24 @@ function accounts_handle_request(string $method): void
                 $hasUpdate = true;
             }
 
+            if (array_key_exists('creditLimit', $body)) {
+                if ($row['type'] !== 'creditCard') {
+                    accounts_json(['error' => 'Only credit cards have a credit limit.'], 400);
+                }
+                $limitCents = accounts_credit_limit_to_cents($body['creditLimit']);
+                if ($limitCents === null) {
+                    accounts_json(['error' => 'Please enter a credit limit greater than 0.'], 400);
+                }
+                $creditLimit = number_format($limitCents / 100, 2, '.', '');
+                $hasUpdate = true;
+            }
+
             if (!$hasUpdate) {
                 accounts_json(['error' => 'Nothing to update.'], 400);
             }
 
-            $pdo->prepare('UPDATE accounts SET name = ?, balance = ?, interest_rate = ?, due_date = ? WHERE id = ? AND user_id = ?')
-                ->execute([$name, $balance, $interestRate, $dueDate, $id, $authId]);
+            $pdo->prepare('UPDATE accounts SET name = ?, balance = ?, interest_rate = ?, due_date = ?, credit_limit = ? WHERE id = ? AND user_id = ?')
+                ->execute([$name, $balance, $interestRate, $dueDate, $creditLimit, $id, $authId]);
 
             if ($row['name'] !== $name || $row['due_date'] !== $dueDate) {
                 $pdo->prepare('UPDATE bills SET name = ?, due_date = ? WHERE user_id = ? AND name = ?')
@@ -360,6 +415,7 @@ function accounts_handle_request(string $method): void
                 'balance'       => $balance,
                 'interest_rate' => $interestRate,
                 'due_date'      => $dueDate,
+                'credit_limit'  => $creditLimit,
             ]));
         }
 

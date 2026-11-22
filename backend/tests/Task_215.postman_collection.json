@@ -1,0 +1,683 @@
+{
+  "info": {
+    "name": "Task 215 - Future Projections",
+    "description": "Run in order with Postman's cookie jar enabled. Apply db/seed-future-projections.sql after db/schema.sql, or use php db/db-seed.php in a development database. Set base_url to the app root without a trailing slash and projection_password to the projections10 password. The fixture request reads the server's base year and discovers account IDs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "projection_password",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Login as projections10",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login redirects to Overview', () => {",
+              "    pm.response.to.have.status(303);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/overview.php');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "projections10",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{projection_password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Read the seeded accounts and projection year limits",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "const retirement = body.investmentAccounts.find(account => account.name === 'Retirement');",
+              "const brokerage = body.investmentAccounts.find(account => account.name === 'Brokerage');",
+              "const savings = body.bankAccounts.find(account => account.name === 'Savings');",
+              "",
+              "pm.test('The signed-in user has the seeded investments and optional bank savings', () => {",
+              "    pm.expect(body.currency).to.eql('USD');",
+              "    pm.expect(body.startingBalance).to.eql('80800.00');",
+              "    pm.expect(retirement.displayBalance).to.eql('73000.00');",
+              "    pm.expect(brokerage.displayBalance).to.eql('7800.00');",
+              "    pm.expect(savings.displayBalance).to.eql('2000.00');",
+              "    pm.expect(body.inputs.investmentAccountIds).to.have.members([retirement.id, brokerage.id]);",
+              "    pm.expect(body.inputs.bankAccountIds).to.eql([]);",
+              "});",
+              "pm.test('Target year bounds are relative to the server base year', () => {",
+              "    pm.expect(Number.isInteger(body.baseYear)).to.eql(true);",
+              "    pm.expect(body.minTargetYear).to.eql(body.baseYear + 1);",
+              "    pm.expect(body.maxTargetYear).to.eql(body.baseYear + 50);",
+              "});",
+              "",
+              "pm.collectionVariables.set('projection_base_year', String(body.baseYear));",
+              "pm.collectionVariables.set('projection_year_10', String(body.baseYear + 10));",
+              "pm.collectionVariables.set('projection_year_20', String(body.baseYear + 20));",
+              "pm.collectionVariables.set('retirement_id', String(retirement?.id ?? ''));",
+              "pm.collectionVariables.set('savings_id', String(savings?.id ?? ''));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Balanced compounding returns an incorrect balance or breakdown",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Balanced uses a 5% annual return', () => {",
+              "    pm.expect(body.strategies.balanced.annualReturnPercent).to.eql(5);",
+              "});",
+              "pm.test('The balance equals the exact sum of starting funds, contributions, and growth', () => {",
+              "    pm.expect(body.startingBalance).to.eql('80800.00');",
+              "    pm.expect(body.totalContributions).to.eql('120000.00');",
+              "    pm.expect(body.estimatedGrowth).to.eql('223898.17');",
+              "    pm.expect(body.projectedBalance).to.eql('424698.17');",
+              "",
+              "    const cents = value => Number(value.replace('.', ''));",
+              "    const total = cents(body.startingBalance) + cents(body.totalContributions) + cents(body.estimatedGrowth);",
+              "    pm.expect(cents(body.projectedBalance)).to.eql(total);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_year_20}}&strategy=balanced&inputCurrency=USD",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ],
+          "query": [
+            {
+              "key": "monthlyContribution",
+              "value": "500"
+            },
+            {
+              "key": "targetYear",
+              "value": "{{projection_year_20}}"
+            },
+            {
+              "key": "strategy",
+              "value": "balanced"
+            },
+            {
+              "key": "inputCurrency",
+              "value": "USD"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Aggressive uses the wrong return or underestimates growth",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('The growth strategy uses a 7% annual return', () => {",
+              "    pm.expect(body.strategies.growth.annualReturnPercent).to.eql(7);",
+              "});",
+              "pm.test('The higher rate grows the same starting funds and contributions to the expected balance', () => {",
+              "    pm.expect(body.startingBalance).to.eql('80800.00');",
+              "    pm.expect(body.totalContributions).to.eql('120000.00');",
+              "    pm.expect(body.estimatedGrowth).to.eql('385993.43');",
+              "    pm.expect(body.projectedBalance).to.eql('586793.43');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_year_20}}&strategy=growth&inputCurrency=USD",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ],
+          "query": [
+            {
+              "key": "monthlyContribution",
+              "value": "500"
+            },
+            {
+              "key": "targetYear",
+              "value": "{{projection_year_20}}"
+            },
+            {
+              "key": "strategy",
+              "value": "growth"
+            },
+            {
+              "key": "inputCurrency",
+              "value": "USD"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Conservative uses the wrong return or overestimates growth",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Conservative uses a 3% annual return', () => {",
+              "    pm.expect(body.strategies.conservative.annualReturnPercent).to.eql(3);",
+              "});",
+              "pm.test('The lower rate compounds to the expected balance', () => {",
+              "    pm.expect(body.startingBalance).to.eql('80800.00');",
+              "    pm.expect(body.totalContributions).to.eql('120000.00');",
+              "    pm.expect(body.estimatedGrowth).to.eql('110468.00');",
+              "    pm.expect(body.projectedBalance).to.eql('311268.00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_year_20}}&strategy=conservative&inputCurrency=USD",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ],
+          "query": [
+            {
+              "key": "monthlyContribution",
+              "value": "500"
+            },
+            {
+              "key": "targetYear",
+              "value": "{{projection_year_20}}"
+            },
+            {
+              "key": "strategy",
+              "value": "conservative"
+            },
+            {
+              "key": "inputCurrency",
+              "value": "USD"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Changing the target year uses the wrong number of contribution months",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Ten years contributes for 120 months and ends in the requested year', () => {",
+              "    pm.expect(body.totalContributions).to.eql('60000.00');",
+              "    pm.expect(body.projectedBalance).to.eql('210719.51');",
+              "    pm.expect(body.yearlyBalances).to.have.lengthOf(11);",
+              "    const lastYear = body.yearlyBalances[body.yearlyBalances.length - 1];",
+              "    pm.expect(lastYear.year).to.eql(Number(pm.collectionVariables.get('projection_year_10')));",
+              "    pm.expect(lastYear.balance).to.eql(body.projectedBalance);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_year_10}}&strategy=balanced&inputCurrency=USD",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ],
+          "query": [
+            {
+              "key": "monthlyContribution",
+              "value": "500"
+            },
+            {
+              "key": "targetYear",
+              "value": "{{projection_year_10}}"
+            },
+            {
+              "key": "strategy",
+              "value": "balanced"
+            },
+            {
+              "key": "inputCurrency",
+              "value": "USD"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - A zero monthly contribution prevents the starting balance from growing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('The starting balance compounds over 20 years with zero additions', () => {",
+              "    pm.expect(body.startingBalance).to.eql('80800.00');",
+              "    pm.expect(body.totalContributions).to.eql('0.00');",
+              "    pm.expect(body.estimatedGrowth).to.eql('138381.34');",
+              "    pm.expect(body.projectedBalance).to.eql('219181.34');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=0&targetYear={{projection_year_20}}&strategy=balanced&inputCurrency=USD",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ],
+          "query": [
+            {
+              "key": "monthlyContribution",
+              "value": "0"
+            },
+            {
+              "key": "targetYear",
+              "value": "{{projection_year_20}}"
+            },
+            {
+              "key": "strategy",
+              "value": "balanced"
+            },
+            {
+              "key": "inputCurrency",
+              "value": "USD"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Invalid projection inputs are accepted",
+      "item": [
+        {
+          "name": "Test 6a - A target year outside the allowed range is accepted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 identifies the invalid targetYear field', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().field).to.eql('targetYear');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_base_year}}&strategy=balanced&inputCurrency=USD",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "future_projections.php"
+              ],
+              "query": [
+                {
+                  "key": "monthlyContribution",
+                  "value": "500"
+                },
+                {
+                  "key": "targetYear",
+                  "value": "{{projection_base_year}}"
+                },
+                {
+                  "key": "strategy",
+                  "value": "balanced"
+                },
+                {
+                  "key": "inputCurrency",
+                  "value": "USD"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Test 6b - An unsupported strategy is accepted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 identifies the invalid strategy field', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().field).to.eql('strategy');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_year_20}}&strategy=extreme&inputCurrency=USD",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "future_projections.php"
+              ],
+              "query": [
+                {
+                  "key": "monthlyContribution",
+                  "value": "500"
+                },
+                {
+                  "key": "targetYear",
+                  "value": "{{projection_year_20}}"
+                },
+                {
+                  "key": "strategy",
+                  "value": "extreme"
+                },
+                {
+                  "key": "inputCurrency",
+                  "value": "USD"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Test 6c - A negative monthly contribution is accepted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400 identifies the invalid monthlyContribution field', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().field).to.eql('monthlyContribution');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=-500&targetYear={{projection_year_20}}&strategy=balanced&inputCurrency=USD",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "future_projections.php"
+              ],
+              "query": [
+                {
+                  "key": "monthlyContribution",
+                  "value": "-500"
+                },
+                {
+                  "key": "targetYear",
+                  "value": "{{projection_year_20}}"
+                },
+                {
+                  "key": "strategy",
+                  "value": "balanced"
+                },
+                {
+                  "key": "inputCurrency",
+                  "value": "USD"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Test 7 - The projection counts excluded accounts or omits selected accounts",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('The projection uses only Retirement and Savings', () => {",
+              "    pm.expect(body.inputs.investmentAccountIds).to.eql([Number(pm.collectionVariables.get('retirement_id'))]);",
+              "    pm.expect(body.inputs.bankAccountIds).to.eql([Number(pm.collectionVariables.get('savings_id'))]);",
+              "    pm.expect(body.startingBalance).to.eql('75000.00');",
+              "    pm.expect(body.yearlyBalances[0].balance).to.eql('75000.00');",
+              "    pm.expect(body.projectedBalance).to.eql('408964.86');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/future_projections.php?monthlyContribution=500&targetYear={{projection_year_20}}&strategy=balanced&inputCurrency=USD&investmentAccountIds%5B%5D={{retirement_id}}&bankAccountIds%5B%5D={{savings_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "future_projections.php"
+          ],
+          "query": [
+            {
+              "key": "monthlyContribution",
+              "value": "500"
+            },
+            {
+              "key": "targetYear",
+              "value": "{{projection_year_20}}"
+            },
+            {
+              "key": "strategy",
+              "value": "balanced"
+            },
+            {
+              "key": "inputCurrency",
+              "value": "USD"
+            },
+            {
+              "key": "investmentAccountIds[]",
+              "value": "{{retirement_id}}"
+            },
+            {
+              "key": "bankAccountIds[]",
+              "value": "{{savings_id}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

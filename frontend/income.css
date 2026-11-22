@@ -170,7 +170,7 @@
 }
 
 .income-history-button:hover::after {
-  background: rgb(151 207 179 / 3%);
+  background: color-mix(in srgb, var(--success) 3%, transparent);
 }
 
 .income-history-button:focus-visible {
@@ -198,7 +198,7 @@
 }
 
 .income-dialog::backdrop {
-  background: rgb(0 0 0 / 72%);
+  background: var(--overlay);
   backdrop-filter: blur(4px);
 }
 

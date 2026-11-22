@@ -436,3 +436,97 @@ INSERT INTO users (username, password, currency) VALUES
 
 INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
   ((SELECT id FROM users WHERE username = 'wish81'), 'Nike shoes', 120.00, 'USD', '2026-10-01');
+
+-- ===========================================================================
+-- Task #290 (edit a wish list item; user story #287) test account.
+-- Password: Slushie2026! (same bcrypt hash as the accounts above).
+-- Safe to re-run: the account is deleted (its items go with it) and recreated,
+-- which also puts back any item a test edited.
+--   wishedit289  AirPods 249.00 (added 2026-11-01), Winter coat 129.50 (added 2026-10-15)
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'wishedit289';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('wishedit289', '$2y$12$C/8qsWUlsqCkY0FZaHZJSOMbwRv9Gv463aj7CMZfUJYP0rnhPCvW.', 'USD');
+
+INSERT INTO wishlist_items (user_id, name, price, currency, added_at) VALUES
+  ((SELECT id FROM users WHERE username = 'wishedit289'), 'AirPods',     249.00, 'USD', '2026-11-01'),
+  ((SELECT id FROM users WHERE username = 'wishedit289'), 'Winter coat', 129.50, 'USD', '2026-10-15');
+
+-- ===========================================================================
+-- User story #284 (landing page; tasks #285, #286) acceptance test account.
+-- Password: TeamSlushie!
+-- Safe to re-run: the account is deleted and recreated, so it is never duplicated.
+--   landing284  logs in to check the landing page still shows when logged in
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'landing284';
+
+INSERT INTO users (username, password, currency) VALUES
+  ('landing284', '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD');
+
+-- ===========================================================================
+-- User story #77 (no-spend streak) backend task test accounts.
+-- Password for all: TeamSlushie!
+-- Dates are relative to CURDATE(), so the streaks hold on any day the seed runs.
+-- Safe to re-run: the accounts are deleted (their transactions and
+-- preferences go with them through ON DELETE CASCADE) and recreated.
+--   streak77     Eating out 3 days ago, Groceries today           -> 3 days
+--   melt77       Eating out 3 days ago, Shopping today            -> 0 days, broken today
+--   fresh77      no transactions                                  -> 0 days, none yet
+--   essential77  only Groceries, Housing and bills and Income     -> 0 days, none yet
+--   edge77       future Shopping, a refund, a card payment, and
+--                Eating out 5 days ago                            -> 5 days
+--   custom77     Eating out saved as essential; Eating out
+--                yesterday, Shopping 6 days ago                   -> 6 days
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('streak77', 'melt77', 'fresh77', 'essential77', 'edge77', 'custom77');
+
+INSERT INTO users (username, password, currency) VALUES
+  ('streak77',    '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('melt77',      '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('fresh77',     '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('essential77', '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('edge77',      '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD'),
+  ('custom77',    '$2y$12$/87FGW60NkYdrYa1aIiJbehmJZeq3aOcQ9tZIi6ZMkhnFue9LQ4UK', 'USD');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'streak77'),    CURDATE() - INTERVAL 3 DAY, 'Chipotle',          NULL,             'Eating out',         12.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'streak77'),    CURDATE(),                  'Wegmans',           NULL,             'Groceries',          40.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'melt77'),      CURDATE() - INTERVAL 3 DAY, 'Chipotle',          NULL,             'Eating out',         12.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'melt77'),      CURDATE(),                  'Target',            NULL,             'Shopping',           20.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'essential77'), CURDATE() - INTERVAL 1 DAY, 'Wegmans',           NULL,             'Groceries',          30.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'essential77'), CURDATE() - INTERVAL 2 DAY, 'Rent',              NULL,             'Housing and bills', 900.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'essential77'), CURDATE() - INTERVAL 1 DAY, 'Paycheck',          NULL,             'Income',           1000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() + INTERVAL 2 DAY, 'Target',            NULL,             'Shopping',           50.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() - INTERVAL 1 DAY, 'Amazon refund',     NULL,             'Shopping',          -20.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() - INTERVAL 1 DAY, 'Credit card payment', 'Payment/Credit', 'Shopping',         300.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'edge77'),      CURDATE() - INTERVAL 5 DAY, 'Chipotle',          NULL,             'Eating out',          9.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'custom77'),    CURDATE() - INTERVAL 1 DAY, 'Chipotle',          NULL,             'Eating out',          9.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'custom77'),    CURDATE() - INTERVAL 6 DAY, 'Target',            NULL,             'Shopping',            9.00, 'manual', 'USD');
+
+INSERT INTO spending_perspective_preferences (user_id, essential_categories) VALUES
+  ((SELECT id FROM users WHERE username = 'custom77'), '["Eating out"]');
+
+-- ===========================================================================
+-- #52 Peer Benchmark (task #325). Password for both: Slushie2026!
+--   benchCred  income range 50000-70000. This month: Eating out 5000.00,
+--              Groceries 1.00, Transport 870.00, plus a paycheck (Income).
+--              Last month: Best Buy Shopping 900.00 (must not count).
+--   EmptyCred  income range 50000-70000, no transactions.
+-- ===========================================================================
+
+DELETE FROM users WHERE username IN ('benchCred', 'EmptyCred');
+
+INSERT INTO users (username, password, currency, income_range) VALUES
+  ('benchCred', '$2y$12$a2Xo7Sruz.H8IVulqkytsedJRY..0rHRHa8UIanD1EMtklzoaXSy.', 'USD', '50000-70000'),
+  ('EmptyCred', '$2y$12$a2Xo7Sruz.H8IVulqkytsedJRY..0rHRHa8UIanD1EMtklzoaXSy.', 'USD', '50000-70000');
+
+INSERT INTO transactions (user_id, transaction_date, merchant, bank_category, category, amount, source, currency) VALUES
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Nobu',     NULL, 'Eating out', 5000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Wegmans',  NULL, 'Groceries',     1.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Shell',    NULL, 'Transport',   870.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', NULL, 'Income',     4000.00, 'manual', 'USD'),
+  ((SELECT id FROM users WHERE username = 'benchCred'), CURDATE() - INTERVAL 1 MONTH,      'Best Buy', NULL, 'Shopping',    900.00, 'manual', 'USD');

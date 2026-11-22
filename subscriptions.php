@@ -13,6 +13,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/subscriptions.php';
 require_once __DIR__ . '/partials/icons.php';
 
@@ -31,6 +33,7 @@ function e(?string $v): string
 
 $subscriptions = [];
 $username      = 'there';
+$loginUsername = '';
 $error         = $_SESSION['subscriptions_error'] ?? null;
 unset($_SESSION['subscriptions_error']);
 
@@ -39,9 +42,19 @@ try {
     subscriptions_ensure_table($pdo);
     $moneyContext = money_context($pdo, $userId);
 
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 
     $subscriptions = subscriptions_fetch_all($pdo, $userId);
 } catch (Throwable $err) {
@@ -117,11 +130,11 @@ try {
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.2;text-align:center}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.danger{color:var(--accent);border-color:var(--border)}
   .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
         padding:20px;width:100%;box-sizing:border-box;margin-bottom:20px}
@@ -149,7 +162,7 @@ try {
 
 
   /* ---------------- modal forms ---------------- */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -183,7 +196,7 @@ try {
     .side{display:none;position:fixed;top:0;left:0;bottom:0;width:250px;
           z-index:1000;background:var(--sidebar);box-shadow:4px 0 24px rgba(0,0,0,0.6)}
     .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:999}
+    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:var(--overlay);z-index:999}
   }
 
   @media (max-width:768px){
@@ -213,16 +226,20 @@ try {
   .details-content .months-val{color:var(--muted);font-size:12px;margin-top:4px}
   .details-actions{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/subscriptions-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main Navigation">
@@ -247,7 +264,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -269,8 +286,9 @@ try {
         </button>
         <span>Subscriptions</span>
       </div>
-      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
+      <?php appearance_controls(); ?>
     </div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">
@@ -441,6 +459,14 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
+
 <!-- Raw Initial Data Embed -->
 <script id="initial-subscriptions-data" type="application/json">
 <?= json_encode($subscriptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>
@@ -455,7 +481,7 @@ import * as Money from './frontend/money.js';
   // State
   var subscriptionsList = [];
   var currentSelectedSub = null;
-  var currentUsername = <?= json_encode($username) ?>;
+  var currentUsername = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
 
   try {
     var rawData = document.getElementById('initial-subscriptions-data');
@@ -529,6 +555,15 @@ import * as Money from './frontend/money.js';
       }
     });
     backdrop.addEventListener('click', closeNav);
+    // Phone bottom bar: "More pages" opens the same menu
+    var bottomMore = document.getElementById('bottom-more');
+    if (bottomMore) {
+      bottomMore.addEventListener('click', function () {
+        openNav();
+        bottomMore.setAttribute('aria-expanded', 'true');
+      });
+      backdrop.addEventListener('click', function () { bottomMore.setAttribute('aria-expanded', 'false'); });
+    }
   }
 
   function renderTable() {
@@ -937,5 +972,6 @@ import * as Money from './frontend/money.js';
 })();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
+<script type="module" src="frontend/subscriptions-visuals.js"></script>
 </body>
 </html>

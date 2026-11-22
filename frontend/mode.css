@@ -1,0 +1,242 @@
+/* Shared appearance tokens. Mode is independent of the accent in data-theme.
+ * Dark remains the default until the mode controller loads a saved preference.
+ */
+:root,
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --canvas: #101214;
+  --sidebar: #141719;
+  --surface: #191d20;
+  --raised: #22272b;
+  --border: #30363a;
+  --text: #f4f5f5;
+  --muted: #a1aaaf;
+  --subtle: #8a969f;
+  --success: #97cfb3;
+  --success-tint: #1e2b26;
+  --warn: #e8b17a;
+  --warn-tint: #352b1d;
+  --danger: #ff9d9d;
+  --danger-tint: #2a1717;
+  --danger-border: #7a3a3a;
+  --danger-hover: #3a1f1f;
+  --danger-solid: #b93636;
+  --on-danger: #ffffff;
+  --overlay: rgb(0 0 0 / 60%);
+  --dialog-overlay: rgb(0 0 0 / 55%);
+  --calendar-clear: #b0dec6;
+  --calendar-over: #ffb5b9;
+  --calendar-over-marker: #e77d85;
+  --bill-marker: #f6d365;
+  --bill-tint: #f6d365;
+  --bill-text: #322708;
+  --chart-1: var(--accent);
+  --chart-2: var(--success);
+  --chart-3: #8db9ef;
+  --chart-4: #d6a0df;
+  --chart-5: #e8c77a;
+  --chart-6: #80d3d6;
+  --chart-7: #e998b5;
+  --chart-8: #b4c986;
+  --chart-lightness: 65%;
+  --on-accent: #1a0f0a;
+  --focus-ring: var(--accent);
+}
+
+/* More specific than page-level :root defaults, regardless of load order. */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --canvas: #f6f7f9;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --raised: #eef1f5;
+  --border: #c9d1d9;
+  --text: #1f2933;
+  --muted: #495766;
+  --subtle: #596675;
+  --success: #236b4b;
+  --success-tint: #e7f3ec;
+  --warn: #805317;
+  --warn-tint: #fff3db;
+  --danger: #a82832;
+  --danger-tint: #fff0f0;
+  --danger-border: #b9575f;
+  --danger-hover: #fce0e2;
+  --danger-solid: var(--danger);
+  --overlay: rgb(20 30 40 / 35%);
+  --dialog-overlay: var(--overlay);
+  --calendar-clear: var(--success);
+  --calendar-over: var(--danger);
+  --calendar-over-marker: var(--danger);
+  --bill-marker: var(--warn);
+  --bill-tint: var(--warn-tint);
+  --bill-text: var(--warn);
+  --chart-3: #245fc0;
+  --chart-4: #793f88;
+  --chart-5: #805317;
+  --chart-6: #096b72;
+  --chart-7: #a33364;
+  --chart-8: #4c6428;
+  --chart-lightness: 32%;
+  --category-cart: #245fc0;
+  --category-coffee: #805326;
+  --category-car: #5148b1;
+  --category-home: #176a40;
+  --category-bag: #a52c66;
+  --category-music: #7140ad;
+  --category-food: #795616;
+  --category-fuel: #93450a;
+  --category-health: #b12a32;
+  --category-gift: #096c61;
+  --category-book: #476413;
+  --category-school: #075e87;
+  --category-receipt: #596675;
+  --on-accent: #ffffff;
+  --panel: var(--surface);
+  --good: var(--success);
+}
+
+/* Cover shared controls, including links and native dialog close buttons. */
+:where(button, input, select, textarea, a[href], [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Preserve the header's theme icon; mode selection lives inside its menu. */
+.appearance-controls {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.appearance-control,
+.mode-switch,
+.appearance-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.appearance-control {
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.theme-mode-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.theme-mode-label { color: var(--muted); font-size: 12px; }
+
+.mode-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 0 0 88px;
+  width: 88px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.mode-switch::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 8px);
+  border-radius: 999px;
+  background: var(--accent);
+  transition: transform .15s ease;
+}
+
+.mode-switch[data-mode="dark"]::before { transform: translateX(calc(100% + 8px)); }
+.mode-switch[data-mode="light"] [data-mode-icon="light"],
+.mode-switch[data-mode="dark"] [data-mode-icon="dark"] { color: var(--on-accent); }
+
+.mode-switch svg {
+  position: relative;
+  justify-self: center;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-mode-control[hidden],
+.mode-feedback[hidden],
+.appearance-retry[hidden] {
+  display: none;
+}
+
+.appearance-control:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.appearance-control:focus-visible,
+.mode-switch:focus-visible,
+.appearance-retry:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.mode-switch:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.mode-switch[aria-busy="true"] {
+  cursor: progress;
+}
+
+.mode-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 16px 26px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.mode-feedback p { margin: 0; }
+.appearance-retry { padding: 6px 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch::before { transition: none; }
+}

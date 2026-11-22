@@ -2,16 +2,39 @@
 /**
  * Slushie - Financial Health
  * Card #273: Emergency fund card (how many months savings will last).
+ * Card #336: Savings rate and Debt load cards; the score note names all three factors.
  *
  * Same sidebar, tokens and top bar as accounts.php, with Financial Health active.
  * Gated with auth_require_login().
  *
- * DATA: the card loads GET api/months_covered.php?username=<username>, which returns
- * {savings, essential_monthly, months_covered} (backend card #272). months_covered
- * is a number (shown to one decimal) or null when there is no essential spending.
+ * DATA: four requests go out together on load (the fourth is the streak, below), and each card handles its own
+ * response, so one failed or slow request never changes or hides another card.
+ *   GET api/months_covered.php?username=<username> returns {savings, essential_monthly,
+ *     months_covered, score} (backend cards #272/#337). months_covered is a number (shown to
+ *     one decimal) or null when there is no essential spending. score (0-100 or null) drives
+ *     the gauge and comes from the emergency fund, savings rate and debt load (card #337).
+ *   GET api/savings_rate.php returns {month, income, expenses, savings_rate, currency}.
+ *     savings_rate is a whole percent (can be negative) or null when there is no income.
+ *   GET api/credit_utilization.php returns {utilization, totalBalance, totalLimit, cards}.
+ *     utilization is a one-decimal string such as "30.0", or null (with a message) when
+ *     there is no credit card with a limit.
+ *
+ * Card #336 follow-up (reads fields added by backend card #337, no extra request):
+ *   Spending stability uses months_covered.php's spending_stability (0-100, shown as
+ *     "85 out of 100", or null with fewer than 3 months of spending).
+ *   What will move your score most lists months_covered.php's improvements
+ *     ([{factor, points, tip}]) in the order sent, as "<tip> (+N points)". A null score asks
+ *     for essential expenses; an empty list with a score of 100 reads "maxed out"; a missing
+ *     list, or an empty one below 100, shows the card's error. Both cards read the response on their own promise chain, so
+ *     they never change the gauge, Emergency fund or Score over time.
+ *   No-Spend Streak is Jayda's shared partial (partials/no_spend_streak.php, user story #77),
+ *     filled in by frontend/no-spend-streak.js from api/no_spend_streak.php (a fourth
+ *     request, independent of the others) and styled by frontend/no-spend-streak.css.
  */
 
 declare(strict_types=1);
+
+require_once __DIR__ . '/partials/appearance.php';
 
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
@@ -30,11 +53,22 @@ function e(?string $v): string
 }
 
 $username = 'there';
+$loginUsername = '';
 try {
     $pdo = db();
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 } catch (Throwable $ex) {
     // Keep the page available; the card reports loading failures inline.
 }
@@ -101,14 +135,14 @@ try {
 
          justify-content:center;padding:20px;z-index:50}
              padding:22px 24px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto}
-        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+        border:1px solid var(--border);border-radius:7px;font:inherit}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
 
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -146,25 +180,26 @@ try {
   .pillar-top h2{font-size:14px;font-weight:600;line-height:22px}
   .chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;line-height:14px;white-space:nowrap}
   .chip[hidden]{display:none}
-  .chip.good{background:#1d3028;color:#97cfb3}
-  .chip.building{background:#352b1d;color:#edc07b}
+  .chip.good{background:var(--accent-tint);color:var(--accent)}
+  .chip.building{background:var(--accent-tint);color:var(--accent)}
   .chip.low{background:var(--accent-tint);color:var(--accent)}
   .ef-value{font-size:28px;font-weight:800;line-height:34px;font-variant-numeric:tabular-nums}
+  .ef-value{overflow-wrap:anywhere;min-width:0}
   .ef-caption{color:var(--subtle);font-size:11px;font-weight:500;line-height:16px}
   .ef-track{height:8px;border-radius:999px;background:var(--canvas);overflow:hidden}
-  .ef-fill{height:100%;width:0;border-radius:999px;background:#edc07b}
-  .ef-fill.good{background:#97cfb3}
-  .ef-fill.low{background:var(--accent)}
+  .ef-fill{height:100%;width:0;border-radius:999px;background:var(--accent-fill, var(--accent))}
+  .ef-fill.good{background:var(--accent-fill, var(--accent))}
+  .ef-fill.low{background:var(--accent-fill, var(--accent))}
   .ef-message{color:var(--muted);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-  .ef-error{color:#ff9d9d;font-size:14px}
+  .ef-error{color:var(--danger);font-size:14px}
   .ef-state[hidden],.ef-error[hidden],#ef-retry[hidden]{display:none}
   #ef-retry{align-self:flex-start}
   .state[hidden]{display:none}
   .gauge{display:block;width:100%;max-width:320px;height:auto;margin:8px auto 0}
   .gauge-track,.gauge-fill{fill:none;stroke-width:14;stroke-linecap:round}
   .gauge-track{stroke:var(--raised)}
-  .gauge-fill{stroke:#97cfb3;transition:stroke-dasharray .4s ease}
-  .gauge.fair .gauge-fill{stroke:#edc07b}
+  .gauge-fill{stroke:var(--success);transition:stroke-dasharray .4s ease}
+  .gauge.fair .gauge-fill{stroke:var(--warn)}
   .gauge.weak .gauge-fill{stroke:var(--accent)}
   .gauge-number{font-size:46px;font-weight:700;fill:var(--text);font-variant-numeric:tabular-nums}
   .gauge-sub{font-size:12px;fill:var(--muted)}
@@ -173,18 +208,29 @@ try {
   .trend{display:block;width:100%;height:auto}
   .trend-months{display:flex}
   .trend-months span{flex:1;text-align:center;color:var(--muted);font-size:11px;font-weight:500;line-height:16px}
+  .moves-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .moves-list[hidden]{display:none}
+  .moves-list li{padding:12px 14px;border-radius:10px;background:var(--raised);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+  .move-points{color:var(--success);font-weight:700;white-space:nowrap}
+  /* No-Spend Streak partial (#77): match the side column's panels and drop .card's bottom margin (the stack uses gap) */
+  #no-spend-streak{padding:24px;border-radius:16px;margin-bottom:0;min-width:0}
   @media (max-width:1100px){.health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.score-row,.next-row{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:600px){.trend-months span{font-size:10px}.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.pillar,.panel{padding:20px}.panel.tall{min-height:240px}}
 </style>
+<link rel="stylesheet" href="frontend/no-spend-streak.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/financial-health-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
@@ -209,7 +255,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -220,7 +266,8 @@ try {
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Financial Health</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Financial Health</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">
@@ -231,7 +278,7 @@ try {
       <div class="health-page">
         <div class="score-row">
           <section class="card panel tall" id="score-card" aria-labelledby="score-title">
-            <h2 id="score-title">Financial health score</h2>
+            <h2 id="score-title">Financial Health Score</h2>
             <p class="ef-message state" id="score-loading">Loading…</p>
             <div class="state" id="score-body" hidden>
               <svg class="gauge" id="gauge" viewBox="0 0 200 124" role="img" aria-label="">
@@ -240,14 +287,14 @@ try {
                 <text class="gauge-number" id="gauge-number" x="100" y="92" text-anchor="middle"></text>
                 <text class="gauge-sub" id="gauge-sub" x="100" y="114" text-anchor="middle"></text>
               </svg>
-              <p class="score-note">Based on your emergency fund for now. More factors are coming.</p>
+              <p class="score-note">Based on your emergency fund, savings rate and debt load.</p>
               <p class="score-legend">Weak 0-39 · Fair 40-69 · Good 70-100</p>
             </div>
             <p class="ef-message state" id="score-empty" hidden>Add your essential expenses to see your score.</p>
             <p class="ef-error state" id="score-error" hidden>Could not load your score.</p>
           </section>
           <section class="card panel tall" id="trend-card" aria-labelledby="trend-title">
-            <h2 id="trend-title">Score over time</h2>
+            <h2 id="trend-title">Score Over Time</h2>
             <p class="ef-message state" id="trend-loading">Loading…</p>
             <div class="state" id="trend-body" hidden>
               <svg class="trend" id="trend" viewBox="0 0 600 210" role="img" aria-label="Financial health score over the last 9 months"></svg>
@@ -260,13 +307,19 @@ try {
         </div>
 
         <div class="health-grid">
-        <section class="card pillar todo" aria-label="Savings rate">
-          <div class="pillar-top"><h2>Savings rate</h2></div>
-          <span class="soon">Not implemented yet</span>
+        <section class="card pillar" id="savings-rate" aria-labelledby="sr-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="sr-title">Savings Rate</h2></div>
+          <p class="ef-message ef-state" id="sr-loading">Loading…</p>
+          <div class="ef-state" id="sr-body" hidden>
+            <p class="ef-value" id="sr-value"></p>
+            <p class="ef-caption">of this month's income saved</p>
+          </div>
+          <p class="ef-message ef-state" id="sr-empty" hidden>Add your income to see your savings rate.</p>
+          <p class="ef-error ef-state" id="sr-error" role="alert" hidden>Could not load your savings rate.</p>
         </section>
         <section class="card pillar" id="emergency-fund" aria-labelledby="ef-title" aria-busy="true">
           <div class="pillar-top">
-            <h2 id="ef-title">Emergency fund</h2>
+            <h2 id="ef-title">Emergency Fund</h2>
             <span class="chip" id="ef-chip" hidden></span>
           </div>
           <p class="ef-message ef-state" id="ef-loading">Loading…</p>
@@ -281,40 +334,52 @@ try {
           </div>
           <p class="ef-message ef-state" id="ef-empty" hidden>Add your essential expenses to see how long your savings will last.</p>
         </section>
-        <section class="card pillar todo" aria-label="Debt load">
-          <div class="pillar-top"><h2>Debt load</h2></div>
+        <section class="card pillar" id="debt-load" aria-labelledby="dl-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="dl-title">Debt Load</h2></div>
+          <p class="ef-message ef-state" id="dl-loading">Loading…</p>
+          <div class="ef-state" id="dl-body" hidden>
+            <p class="ef-value" id="dl-value"></p>
+            <p class="ef-caption">of your credit limit used</p>
+          </div>
+          <p class="ef-message ef-state" id="dl-empty" hidden>Add a credit card with a credit limit to see your utilization.</p>
+          <p class="ef-error ef-state" id="dl-error" role="alert" hidden>Could not load your debt load.</p>
+        </section>
+        <section class="card pillar todo" aria-label="Bills on Time">
+          <div class="pillar-top"><h2>Bills on Time</h2></div>
           <span class="soon">Not implemented yet</span>
         </section>
-        <section class="card pillar todo" aria-label="Bills on time">
-          <div class="pillar-top"><h2>Bills on time</h2></div>
-          <span class="soon">Not implemented yet</span>
+        <section class="card pillar" id="spending-stability" aria-labelledby="ss-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="ss-title">Spending Stability</h2></div>
+          <p class="ef-message ef-state" id="ss-loading">Loading…</p>
+          <div class="ef-state" id="ss-body" hidden>
+            <p class="ef-value" id="ss-value"></p>
+            <p class="ef-caption">out of 100</p>
+          </div>
+          <p class="ef-message ef-state" id="ss-empty" hidden>Add at least 3 months of spending to see your stability.</p>
+          <p class="ef-error ef-state" id="ss-error" role="alert" hidden>Could not load your spending stability.</p>
         </section>
-        <section class="card pillar todo" aria-label="Spending stability">
-          <div class="pillar-top"><h2>Spending stability</h2></div>
-          <span class="soon">Not implemented yet</span>
-        </section>
-        <section class="card pillar todo" aria-label="Credit score">
-          <div class="pillar-top"><h2>Credit score</h2></div>
+        <section class="card pillar todo" aria-label="Credit Score">
+          <div class="pillar-top"><h2>Credit Score</h2></div>
           <span class="soon">Not implemented yet</span>
         </section>
         </div>
 
         <div class="next-row">
-          <section class="card panel list" aria-label="What will move your score most">
-          <h2>What will move your score most</h2>
-          <span class="soon">Not implemented yet</span>
-        </section>
+          <section class="card panel" id="score-moves" aria-labelledby="sm-title" aria-busy="true">
+            <h2 id="sm-title">What Will Move Your Score Most</h2>
+            <p class="ef-message state" id="sm-loading">Loading…</p>
+            <ol class="moves-list state" id="sm-body" hidden></ol>
+            <p class="ef-message state" id="sm-empty" hidden></p>
+            <p class="ef-error state" id="sm-error" role="alert" hidden>Could not load your score tips.</p>
+          </section>
           <div class="side-stack">
-            <section class="card panel small" aria-label="Risk watch">
-          <h2>Risk watch</h2>
+            <section class="card panel small" aria-label="Risk Watch">
+          <h2>Risk Watch</h2>
           <span class="soon">Not implemented yet</span>
         </section>
-            <section class="card panel small" aria-label="No-spend streak">
-          <h2>No-spend streak</h2>
-          <span class="soon">Not implemented yet</span>
-        </section>
-            <section class="card panel small" aria-label="Slushie says">
-          <h2>Slushie says</h2>
+<?php require __DIR__ . '/partials/no_spend_streak.php'; ?>
+            <section class="card panel small" aria-label="Slushie Says">
+          <h2>Slushie Says</h2>
           <span class="soon">Not implemented yet</span>
         </section>
           </div>
@@ -324,6 +389,13 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 
 <script>
@@ -341,6 +413,8 @@ try {
     document.getElementById('menu-close').focus();
   });
   document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+  // The phone bar's "more" button opens the same menu as the top-left menu button.
+  document.getElementById('bottom-more').addEventListener('click', function () { menuToggle.click(); });
   menu.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
     var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
@@ -369,7 +443,7 @@ try {
   });
 
 
-  var USERNAME = <?= json_encode($username) ?>;
+  var USERNAME = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
   var API = 'api/months_covered.php?username=' + encodeURIComponent(USERNAME);
   function $(id) { return document.getElementById(id); }
 
@@ -437,15 +511,15 @@ try {
     var pts = [];
     keys.forEach(function (k, i) { if (byMonth[k] !== undefined) pts.push({i: i, v: byMonth[k]}); });
 
-    var svg = '<line x1="0" x2="' + W + '" y1="' + y(70) + '" y2="' + y(70) + '" stroke="#748087" stroke-dasharray="4 5" stroke-width="1"/>';
+    var svg = '<line x1="0" x2="' + W + '" y1="' + y(70) + '" y2="' + y(70) + '" stroke="var(--subtle)" stroke-dasharray="4 5" stroke-width="1"/>';
     if (pts.length > 1) {
       var line = pts.map(function (p) { return x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1); }).join(' ');
-      svg += '<polygon points="' + x(pts[0].i).toFixed(1) + ',200 ' + line + ' ' + x(pts[pts.length - 1].i).toFixed(1) + ',200" fill="#97cfb3" fill-opacity=".12"/>';
-      svg += '<polyline points="' + line + '" fill="none" stroke="#97cfb3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      svg += '<polygon points="' + x(pts[0].i).toFixed(1) + ',200 ' + line + ' ' + x(pts[pts.length - 1].i).toFixed(1) + ',200" fill="var(--success)" fill-opacity=".12"/>';
+      svg += '<polyline points="' + line + '" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
     }
     pts.forEach(function (p, n) {
       var last = n === pts.length - 1;
-      svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (last ? 6 : 4) + '" fill="' + (last ? '#ff8968' : '#97cfb3') + '"/>';
+      svg += '<circle cx="' + x(p.i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (last ? 6 : 4) + '" fill="' + (last ? 'var(--accent)' : 'var(--success)') + '"/>';
     });
     $('trend').innerHTML = svg;
     $('trend-months').innerHTML = labels.map(function (l) { return '<span>' + l + '</span>'; }).join('');
@@ -465,11 +539,16 @@ try {
   function load() {
     show('ef-loading');
     showScore('loading');
-    fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    showExtras('loading');
+    var request = fetch(API, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(function (r) {
         if (!r.ok) throw new Error(r.status === 401 ? 'Please log in again.' : 'Could not load your emergency fund.');
         return r.json();
-      })
+      });
+    // Spending stability and score tips read the same response on their own chain, so a value
+    // they cannot show never changes the gauge, the emergency fund or the score history.
+    request.then(renderExtras, function () { showExtras('error'); });
+    request
       .then(function (j) {
         var m = j && j.months_covered;
         m = (m === null || m === undefined) ? null : Number(m);
@@ -495,10 +574,134 @@ try {
       });
   }
 
+  // ---- Savings rate and Debt load (card #336) ----
+  // Each card fetches on its own and only touches its own elements, so a failure or a slow
+  // response here never changes the score, the emergency fund or the other card.
+  function showPillar(prefix, which) {
+    ['loading', 'body', 'empty', 'error'].forEach(function (name) { $(prefix + '-' + name).hidden = name !== which; });
+  }
+
+  // GET url, then hand the parsed JSON to render(j), which returns 'body' or 'empty' and
+  // throws on a value it cannot show. Any non-200 status, network failure or bad JSON shows the error.
+  function loadPillar(prefix, cardId, url, render) {
+    showPillar(prefix, 'loading');
+    $(cardId).setAttribute('aria-busy', 'true');
+    fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (j) { showPillar(prefix, render(j)); })
+      .catch(function () { showPillar(prefix, 'error'); })
+      .then(function () { $(cardId).setAttribute('aria-busy', 'false'); });
+  }
+
+  // A number, or a numeric string such as "30.0"; null/undefined mean "no data". Anything else throws.
+  function numberOrNull(v) {
+    if (v === null || v === undefined) return null;
+    if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) throw new Error('Bad value');
+    var n = Number(v);
+    if (!isFinite(n)) throw new Error('Bad value');
+    return n;
+  }
+
+  function loadSavingsRate() {
+    loadPillar('sr', 'savings-rate', 'api/savings_rate.php', function (j) {
+      if (!j || typeof j !== 'object') throw new Error('Bad response');
+      var rate = numberOrNull(j.savings_rate);
+      if (rate === null) return 'empty';
+      $('sr-value').textContent = Math.round(rate) + '%';
+      return 'body';
+    });
+  }
+
+  function loadDebtLoad() {
+    loadPillar('dl', 'debt-load', 'api/credit_utilization.php', function (j) {
+      if (!j || typeof j !== 'object') throw new Error('Bad response');
+      var used = numberOrNull(j.utilization);
+      if (used === null) return 'empty';
+      if (used < 0) throw new Error('Bad value');
+      $('dl-value').textContent = used.toFixed(1) + '%';
+      return 'body';
+    });
+  }
+
+  // ---- Spending stability and What will move your score most (card #336) ----
+  // Both come from the months_covered.php response load() already fetches (card #337 fields).
+  // A missing spending_stability shows its empty message (renderMoves has its own rules); a value
+  // that cannot be shown shows that card's own error, and never the other card's.
+  function showExtras(which) {
+    ['ss', 'sm'].forEach(function (prefix) { showPillar(prefix, which); });
+    $('spending-stability').setAttribute('aria-busy', which === 'loading' ? 'true' : 'false');
+    $('score-moves').setAttribute('aria-busy', which === 'loading' ? 'true' : 'false');
+  }
+
+  function renderExtra(prefix, cardId, render, j) {
+    var which;
+    try { which = render(j); } catch (e) { which = 'error'; }
+    showPillar(prefix, which);
+    $(cardId).setAttribute('aria-busy', 'false');
+  }
+
+  function renderExtras(j) {
+    renderExtra('ss', 'spending-stability', renderStability, j);
+    renderExtra('sm', 'score-moves', renderMoves, j);
+  }
+
+  // spending_stability: a whole number 0-100, or null with fewer than 3 months of spending.
+  function renderStability(j) {
+    if (!j || typeof j !== 'object') throw new Error('Bad response');
+    var v = numberOrNull(j.spending_stability);
+    if (v === null) return 'empty';
+    if (v < 0 || v > 100) throw new Error('Bad value');
+    $('ss-value').textContent = String(Math.round(v));
+    return 'body';
+  }
+
+  // improvements: [{factor, points, tip}] in the order the API sends (most points first).
+  // Checked in order: no score asks for essential expenses; a non-empty list is shown; an empty
+  // list with a score of 100 is "maxed out"; anything else (list missing, or empty below 100)
+  // throws so the card shows its error. A failed request is handled by load().
+  function renderMoves(j) {
+    if (!j || typeof j !== 'object') throw new Error('Bad response');
+    var score = numberOrNull(j.score);
+    if (score === null) {
+      $('sm-empty').textContent = 'Add your essential expenses to see what will move your score.';
+      return 'empty';
+    }
+    var list = j.improvements;
+    if (!Array.isArray(list)) throw new Error('Missing improvements');
+    if (list.length === 0) {
+      if (score !== 100) throw new Error('No tips below 100');
+      $('sm-empty').textContent = 'Your score is maxed out. Nice work.';
+      return 'empty';
+    }
+    var items = list.map(function (item) {
+      var points = item ? numberOrNull(item.points) : null;
+      if (!item || typeof item.tip !== 'string' || item.tip.trim() === '' || points === null || points < 0) {
+        throw new Error('Bad item');
+      }
+      points = Math.round(points);
+      var li = document.createElement('li');
+      var b = document.createElement('b');
+      b.className = 'move-points';
+      b.textContent = '(+' + points + (points === 1 ? ' point)' : ' points)');
+      li.append(item.tip.trim() + ' ', b);
+      return li;
+    });
+    $('sm-body').replaceChildren.apply($('sm-body'), items);
+    return 'body';
+  }
+
   $('ef-retry').addEventListener('click', load);
+  // All three requests go out together; each card fills in as its own response arrives.
   load();
+  loadSavingsRate();
+  loadDebtLoad();
 })();
 </script>
+<script type="module" src="frontend/financial-health-visuals.js"></script>
+<script type="module" src="frontend/no-spend-streak.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

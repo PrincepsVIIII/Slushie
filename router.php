@@ -41,6 +41,12 @@ if (preg_match('#^/api/([^/]+)/bills(?:/([^/]+))?/?$#', $uri, $matches)) {
     return true;
 }
 
+// Route /api/investment_suggestions[.php]
+if (preg_match('#^/api/investment_suggestions(?:\.php)?/?$#', $uri)) {
+    require __DIR__ . '/api/investment_suggestions.php';
+    return true;
+}
+
 // If exact file exists (and not a directory), let PHP's built-in server handle it
 if ($uri !== '/' && file_exists(__DIR__ . $uri) && !is_dir(__DIR__ . $uri)) {
     return false;

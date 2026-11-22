@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Task 315",
-    "description": "Roast my spending API checks (card #315, user story #95). Run the whole collection in order with the Collection Runner. Each test signs up a brand-new user, so no seeding is needed. \"today\" is the current date in America/New_York, set by the collection pre-request script. Set base_url to the server's cse-442q URL with no /api and no trailing slash.",
+    "description": "Roast my spending API checks (card #315, user story #95). Each roast moves through the user's 3 biggest categories with at least 50.00 of spending in the last 30 days, and falls back to the biggest category when none qualify. Run the whole collection in order with the Collection Runner. Each test signs up a brand-new user, so no seeding is needed. \"today\" is the current date in America/New_York, set by the collection pre-request script. Set base_url to the server's cse-442q URL with no /api and no trailing slash.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -322,6 +322,40 @@
       "response": []
     },
     {
+      "name": "Test 1 - Second roast is still Eating out 84.00 (Shopping is under 50.00)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Eating out', () => pm.expect(j.category).to.equal('Eating out'));",
+              "pm.test('amount is 84.00', () => pm.expect(j.amount).to.equal('84.00'));",
+              "pm.test('roast mentions Eating out and 84.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Eating out'); pm.expect(j.roast).to.include('84.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "Test 2 - Sign up a new user",
       "event": [
         {
@@ -592,7 +626,7 @@
       "response": []
     },
     {
-      "name": "Test 2 - Income and old spending are left out",
+      "name": "Test 2 - Nothing reaches 50.00, so the biggest (Groceries 25.00) is roasted; income and old spending are left out",
       "event": [
         {
           "listen": "test",
@@ -952,7 +986,75 @@
       "response": []
     },
     {
-      "name": "Test 3 - Roast picks Shopping 120.00",
+      "name": "Test 3 - Roast 1 is Shopping 120.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Shopping', () => pm.expect(j.category).to.equal('Shopping'));",
+              "pm.test('amount is 120.00', () => pm.expect(j.amount).to.equal('120.00'));",
+              "pm.test('roast mentions Shopping and 120.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Shopping'); pm.expect(j.roast).to.include('120.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Roast 2 is Eating out 84.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Eating out', () => pm.expect(j.category).to.equal('Eating out'));",
+              "pm.test('amount is 84.00', () => pm.expect(j.amount).to.equal('84.00'));",
+              "pm.test('roast mentions Eating out and 84.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Eating out'); pm.expect(j.roast).to.include('84.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Roast 3 is back to Shopping 120.00",
       "event": [
         {
           "listen": "test",
@@ -1269,6 +1371,471 @@
             "exec": [
               "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
               "pm.test('error body', () => pm.expect(pm.response.json()).to.eql({ error: 'Not logged in.' }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('roast_user', 'roast315_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{roast_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{roast_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{roast_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Log in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{roast_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{roast_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Add Target 120.00 Shopping",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Target"
+            },
+            {
+              "key": "amount",
+              "value": "120.00"
+            },
+            {
+              "key": "category",
+              "value": "Shopping"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Add Chipotle 84.00 Eating out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Chipotle"
+            },
+            {
+              "key": "amount",
+              "value": "84.00"
+            },
+            {
+              "key": "category",
+              "value": "Eating out"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Add Starbucks 60.00 Coffee",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Starbucks"
+            },
+            {
+              "key": "amount",
+              "value": "60.00"
+            },
+            {
+              "key": "category",
+              "value": "Coffee"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Add AMC 55.00 Entertainment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "AMC"
+            },
+            {
+              "key": "amount",
+              "value": "55.00"
+            },
+            {
+              "key": "category",
+              "value": "Entertainment"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Roast 1 is Shopping 120.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Shopping', () => pm.expect(j.category).to.equal('Shopping'));",
+              "pm.test('amount is 120.00', () => pm.expect(j.amount).to.equal('120.00'));",
+              "pm.test('roast mentions Shopping and 120.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Shopping'); pm.expect(j.roast).to.include('120.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));",
+              "pm.test('Entertainment is never roasted', () => { pm.expect(j.category).to.not.equal('Entertainment'); pm.expect(j.roast).to.not.include('Entertainment'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Roast 2 is Eating out 84.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Eating out', () => pm.expect(j.category).to.equal('Eating out'));",
+              "pm.test('amount is 84.00', () => pm.expect(j.amount).to.equal('84.00'));",
+              "pm.test('roast mentions Eating out and 84.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Eating out'); pm.expect(j.roast).to.include('84.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));",
+              "pm.test('Entertainment is never roasted', () => { pm.expect(j.category).to.not.equal('Entertainment'); pm.expect(j.roast).to.not.include('Entertainment'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Roast 3 is Coffee 60.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Coffee', () => pm.expect(j.category).to.equal('Coffee'));",
+              "pm.test('amount is 60.00', () => pm.expect(j.amount).to.equal('60.00'));",
+              "pm.test('roast mentions Coffee and 60.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Coffee'); pm.expect(j.roast).to.include('60.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));",
+              "pm.test('Entertainment is never roasted', () => { pm.expect(j.category).to.not.equal('Entertainment'); pm.expect(j.roast).to.not.include('Entertainment'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/roast.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "roast.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Roast 4 is back to Shopping 120.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('category is Shopping', () => pm.expect(j.category).to.equal('Shopping'));",
+              "pm.test('amount is 120.00', () => pm.expect(j.amount).to.equal('120.00'));",
+              "pm.test('roast mentions Shopping and 120.00', () => { pm.expect(j.roast).to.be.a('string'); pm.expect(j.roast).to.include('Shopping'); pm.expect(j.roast).to.include('120.00'); });",
+              "pm.test('currency is a code', () => pm.expect(j.currency).to.match(/^[A-Z]{3,8}$/));",
+              "pm.test('Entertainment is never roasted', () => { pm.expect(j.category).to.not.equal('Entertainment'); pm.expect(j.roast).to.not.include('Entertainment'); });"
             ]
           }
         }

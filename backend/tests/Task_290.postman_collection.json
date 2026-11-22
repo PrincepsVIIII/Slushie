@@ -1,0 +1,1259 @@
+{
+  "info": {
+    "name": "Task 290 Edit wish list item",
+    "description": "Edit wish list item API checks for #290 (user story #287). Seed first so wishedit289 and wish81 exist. Set base_url to the app URL with no /api and no trailing slash. Run all requests in order with cookies on. Both accounts use the password variable (Slushie2026!). Every test that edits an item puts it back.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Setup - Log in as wishedit289",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "wishedit289",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Setup - Get item ids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const airpods = d.items.find(i => i.name === 'AirPods');",
+              "const coat = d.items.find(i => i.name === 'Winter coat');",
+              "pm.test('Seeded items exist (reseed if not)', () => { pm.expect(airpods).to.be.an('object'); pm.expect(coat).to.be.an('object'); });",
+              "pm.collectionVariables.set('airpods_id', airpods.id);",
+              "pm.collectionVariables.set('coat_id', coat.id);",
+              "pm.test('Total is 378.50', () => pm.expect(d.total).to.eql('378.50'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Edit AirPods",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const id = Number(pm.collectionVariables.get('airpods_id'));",
+              "pm.test('Response', () => pm.expect(pm.response.json()).to.eql({message: 'Item updated.', item: {id, name: 'AirPods Pro', price: '199.99', added_at: '2026-11-01'}}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods Pro\", \"price\": \"199.99\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Check the list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('AirPods Pro saved', () => { const a = byId('airpods_id'); pm.expect(a.name).to.eql('AirPods Pro'); pm.expect(a.price).to.eql('199.99'); pm.expect(a.added_at).to.eql('2026-11-01'); });",
+              "pm.test('Total is 329.49', () => pm.expect(d.total).to.eql('329.49'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Put AirPods back",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods\", \"price\": \"249.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Edit Winter coat",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{coat_id}}, \"name\": \"Winter coat\", \"price\": \"99.50\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Check the list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('Winter coat changed', () => pm.expect(byId('coat_id').price).to.eql('99.50'));",
+              "pm.test('AirPods unchanged', () => { const a = byId('airpods_id'); pm.expect(a.name).to.eql('AirPods'); pm.expect(a.price).to.eql('249.00'); });",
+              "pm.test('Total is 348.50', () => pm.expect(d.total).to.eql('348.50'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Put Winter coat back",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{coat_id}}, \"name\": \"Winter coat\", \"price\": \"129.50\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Blank name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Please enter an item name.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"   \", \"price\": \"249.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Name too long",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Item name must be 100 characters or fewer.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"price\": \"249.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Check AirPods unchanged",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('AirPods unchanged', () => { const a = byId('airpods_id'); pm.expect(a.name).to.eql('AirPods'); pm.expect(a.price).to.eql('249.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Bad price abc",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Please enter a valid price.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods\", \"price\": \"abc\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Bad price -5.00",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Please enter a valid price.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods\", \"price\": \"-5.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Bad price 0",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Please enter a valid price.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods\", \"price\": \"0\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Check AirPods unchanged",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('AirPods price unchanged', () => pm.expect(byId('airpods_id').price).to.eql('249.00'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Missing id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Please choose a valid item.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"AirPods Pro\", \"price\": \"199.99\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Made-up id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Item not found.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": 999999999, \"name\": \"AirPods Pro\", \"price\": \"199.99\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Check nothing changed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('Total is 378.50', () => pm.expect(d.total).to.eql('378.50'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Log in as wish81",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "wish81",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Try to edit another user's item",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Item not found.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"Hacked\", \"price\": \"1.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - wish81 still only has Nike shoes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('Only Nike shoes', () => pm.expect(d.items.map(i => i.name)).to.eql(['Nike shoes']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Log in as wishedit289",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "wishedit289",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - AirPods unchanged",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('AirPods unchanged', () => { const a = byId('airpods_id'); pm.expect(a.name).to.eql('AirPods'); pm.expect(a.price).to.eql('249.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Extra spaces in the name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Spaces collapsed', () => pm.expect(pm.response.json().item.name).to.eql('AirPods Max'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"   AirPods    Max   \", \"price\": \"249.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Put AirPods back",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods\", \"price\": \"249.00\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8 - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 8 - Logged out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Not logged in.'}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods Pro\", \"price\": \"199.99\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8 - Log in as wishedit289",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "wishedit289",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 8 - Wrong method",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
+              "pm.test('Error message', () => pm.expect(pm.response.json()).to.eql({error: 'Method not allowed.'}));",
+              "pm.test('Allow header', () => pm.expect(pm.response.headers.get('Allow')).to.eql('GET, POST, PATCH, DELETE'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\": {{airpods_id}}, \"name\": \"AirPods Pro\", \"price\": \"199.99\"}"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8 - AirPods unchanged",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const byId = id => d.items.find(i => String(i.id) === String(pm.collectionVariables.get(id)));",
+              "pm.test('AirPods unchanged', () => { const a = byId('airpods_id'); pm.expect(a.name).to.eql('AirPods'); pm.expect(a.price).to.eql('249.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/wishlist.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "wishlist.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q"
+    },
+    {
+      "key": "password",
+      "value": "Slushie2026!"
+    },
+    {
+      "key": "airpods_id",
+      "value": ""
+    },
+    {
+      "key": "coat_id",
+      "value": ""
+    }
+  ]
+}

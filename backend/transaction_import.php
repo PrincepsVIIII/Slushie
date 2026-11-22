@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth/csrf.php';
 require_once __DIR__ . '/import/keybank.php';
+require_once __DIR__ . '/import/capital_one.php';
 
 const TRANSACTION_IMPORT_MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 
@@ -36,7 +37,7 @@ function transaction_import_uploaded_rows(): array
         throw new InvalidArgumentException('Invalid import request.', 400);
     }
     $bank = $_POST['bank'] ?? 'keybank';
-    if (!is_string($bank) || $bank !== 'keybank') {
+    if (!is_string($bank) || !in_array($bank, ['keybank', 'capital_one'], true)) {
         throw new InvalidArgumentException('Unsupported bank.', 400);
     }
 
@@ -67,7 +68,8 @@ function transaction_import_uploaded_rows(): array
         default:
             throw new InvalidArgumentException('Invalid file upload.', 400);
     }
-    if ($file['size'] > KEYBANK_CSV_MAX_BYTES) {
+    $maxBytes = $bank === 'capital_one' ? IMPORT_CSV_MAX_BYTES : KEYBANK_CSV_MAX_BYTES;
+    if ($file['size'] > $maxBytes) {
         throw new LengthException('Import limit exceeded.', 413);
     }
     if (str_contains($file['name'], "\0") || strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'csv') {
@@ -84,17 +86,41 @@ function transaction_import_uploaded_rows(): array
         throw new RuntimeException('Could not open upload.');
     }
     try {
-        return keybank_parse_csv($stream);
+        return $bank === 'capital_one' ? capital_one_parse_csv($stream) : keybank_parse_csv($stream);
     } finally {
         fclose($stream);
     }
 }
 
-/** Append an already validated batch atomically. Ownership is always session-derived. */
-function transaction_import_insert(PDO $connection, int $userId, array $rows): int
+/** Map Capital One purchases once per batch; preserve income and excluded payments. */
+function transaction_import_capital_one_categories(PDO $connection, array $rows): array
+{
+    $categoryMap = null;
+    foreach ($rows as $index => $row) {
+        $bankCategory = $row['bank_category'];
+        if ($row['category'] === 'Income' || $bankCategory === null || $bankCategory === 'Payment/Credit') {
+            continue;
+        }
+        if ($categoryMap === null) {
+            $categoryMap = [];
+            $statement = $connection->query('SELECT bank_category, category FROM category_map');
+            foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $mapping) {
+                $categoryMap[mb_strtolower($mapping['bank_category'], 'UTF-8')] = $mapping['category'];
+            }
+        }
+        $rows[$index]['category'] = $categoryMap[mb_strtolower($bankCategory, 'UTF-8')] ?? 'Other';
+    }
+    return $rows;
+}
+
+/** Append atomically with session-derived ownership. Existing callers default to KeyBank. */
+function transaction_import_insert(PDO $connection, int $userId, array $rows, string $bank = 'keybank'): int
 {
     $connection->beginTransaction();
     try {
+        if ($bank === 'capital_one') {
+            $rows = transaction_import_capital_one_categories($connection, $rows);
+        }
         $statement = $connection->prepare(
             'INSERT INTO transactions
                 (user_id, transaction_date, posted_date, card_no, merchant, description,
@@ -139,7 +165,8 @@ function transaction_import_handle_request(string $method): never
             throw new RuntimeException('Database configuration unavailable.');
         }
         require_once __DIR__ . '/db.php';
-        $imported = transaction_import_insert(db(), $userId, $rows);
+        // The upload validator has already checked the bank field and its type.
+        $imported = transaction_import_insert(db(), $userId, $rows, $_POST['bank'] ?? 'keybank');
         transaction_import_json(['imported' => $imported], 201);
     } catch (LengthException $error) {
         transaction_import_json(['error' => 'Import limit exceeded.'], 413);

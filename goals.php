@@ -21,9 +21,19 @@
  * removes the goal from the list without a page reload.
  *
  * Converted amounts use the shared currency helpers; unchanged edit values retain their original currency.
+ *
+ * Card #311: goals with isCompleted true are listed in a "Completed Goals"
+ * section below Your Goals (final total and completion date, no edit button),
+ * both in the PHP render and in renderGoals(). The Edit Goal pop-up has a
+ * "Mark as completed" button that swaps the same pop-up's footer for an
+ * in-place confirm; "Yes, mark completed" sends PATCH api/goals.php?id=<goal id>
+ * with {"completed":true}, and on success plays a short confetti burst and
+ * reloads the lists with loadGoals().
  */
 
 declare(strict_types=1);
+
+require_once __DIR__ . '/partials/appearance.php';
 
 require_once __DIR__ . '/backend/goals.php'; // also loads backend/db.php and backend/auth/session.php
 require_once __DIR__ . '/partials/icons.php';
@@ -51,9 +61,20 @@ $error          = null;
 try {
     $pdo = db();
 
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
 
     $moneyContext = money_context($pdo, $userId);
     $currency = $moneyContext['currency'];
@@ -71,6 +92,7 @@ try {
             'target_date' => $g['targetDate'],
             'monthly' => $g['displayMonthlyContribution'],
             'isEssential' => !empty($g['isEssential']),
+            'isCompleted' => !empty($g['isCompleted']),
         ];
     }
     $month = new DateTimeImmutable('first day of this month', new DateTimeZone('America/New_York'));
@@ -95,6 +117,10 @@ foreach ($goals as $g) {
         $lastDone = $g;
     }
 }
+
+// Card #311: completed goals are listed in their own section, never in Your Goals.
+$activeGoals    = array_values(array_filter($goals, fn($g) => !$g['isCompleted']));
+$completedGoals = array_values(array_filter($goals, fn($g) => $g['isCompleted']));
 
 function pct(int $saved, int $target): int
 {
@@ -192,7 +218,7 @@ function pct(int $saved, int $target): int
             border:1px solid var(--border);color:var(--muted);background:var(--raised)}
   .term-tag.short{color:var(--accent);border-color:var(--accent);background:var(--accent-tint)}
   .term-tag.long{color:var(--success);border-color:var(--success);background:var(--success-tint)}
-  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:rgba(232,177,122,0.15)}
+  .term-tag.essential{color:var(--warn);border-color:var(--warn);background:var(--warn-tint)}
   .checkbox-field{margin-top:4px;margin-bottom:4px}
   .checkbox-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;user-select:none}
   .checkbox-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}
@@ -208,7 +234,7 @@ function pct(int $saved, int $target): int
   .empty[hidden]{display:none}
 
   /* Edit Goal pop-up */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -223,16 +249,16 @@ function pct(int $saved, int $target): int
   .modal-error[hidden]{display:none}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .modal-actions .spacer{margin-right:auto}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .btn:disabled{opacity:.6;cursor:default}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .modal-box.wide .term-row{margin-bottom:0}
   .head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -246,7 +272,7 @@ function pct(int $saved, int $target): int
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field label small{color:var(--subtle);font-weight:400;margin-left:5px}
   .field input{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
-               border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+               border:1px solid var(--border);border-radius:7px;font:inherit}
   .field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .field input[aria-invalid="true"]{border-color:var(--accent)}
   .field .hint{color:var(--subtle);font-size:12px;margin-top:5px}
@@ -268,17 +294,37 @@ function pct(int $saved, int $target): int
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media (max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:720px){.create-grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
+
+  /* Card #311: Completed Goals and Mark as completed (tiles, bars and cups come from goals-visuals) */
+  .goal-final{font-size:13px;color:var(--text);margin-top:12px;overflow-wrap:anywhere}
+  .goal-final strong{font-weight:700;font-variant-numeric:tabular-nums}
+  .term-tag.completed-tag{color:var(--success);border-color:var(--success);background:var(--success-tint)}
+  :root[data-mode="light"] .term-tag.completed-tag{color:#15803D}
+  .goal-item-completed .goal-cup .cup-wave{fill:var(--success)}
+  .goal-item-completed .goal-cup .cup-straw{stroke:var(--success)}
+  #edit-goal-form .modal-actions{flex-wrap:wrap}
+  #edit-goal-form .modal-actions[hidden],.goal-complete-confirm[hidden]{display:none}
+  .goal-complete-confirm{margin-top:20px}
+  .goal-complete-msg{color:var(--text);font-size:14px;line-height:1.5;margin-bottom:12px;overflow-wrap:anywhere}
+  #edit-goal-error.complete-error{color:var(--danger)}
+  @media (max-width:700px){#edit-goal-form .modal-actions .btn{min-height:44px}}
+  .goal-confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1000;contain:strict}
+  .goal-confetti i{position:absolute;top:0;display:block;border-radius:1px;will-change:transform}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/goals-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -303,7 +349,7 @@ function pct(int $saved, int $target): int
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -315,7 +361,8 @@ function pct(int $saved, int $target): int
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Goals</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Goals</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
 
@@ -369,9 +416,9 @@ function pct(int $saved, int $target): int
       <!-- ---------------- GOALS LIST ---------------- -->
       <section class="card" id="goals-list" aria-labelledby="goals-list-title">
         <div class="ch"><h2 id="goals-list-title">Your Goals</h2></div>
-        <p class="empty" id="goals-empty"<?= (!$error && count($goals) === 0) ? '' : ' hidden' ?>>No goals yet.</p>
+        <p class="empty" id="goals-empty"<?= (!$error && count($activeGoals) === 0) ? '' : ' hidden' ?>>No goals yet.</p>
         <ul class="goal-list">
-          <?php foreach ($goals as $g):
+          <?php foreach ($activeGoals as $g):
                 $p           = $g['progressPercent'];
                 $term        = $g['term'] === 'long' ? 'long' : 'short';
                 $isEssential = !empty($g['isEssential']);
@@ -403,6 +450,36 @@ function pct(int $saved, int $target): int
                   <circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>
                 </svg>
               </button>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+
+      <!-- ---------------- COMPLETED GOALS (card #311) ---------------- -->
+      <section class="card" id="goals-completed" aria-labelledby="goals-completed-title">
+        <div class="ch"><h2 id="goals-completed-title">Completed Goals</h2></div>
+        <p class="empty" id="goals-completed-empty"<?= (!$error && count($completedGoals) === 0) ? '' : ' hidden' ?>>No completed goals yet.</p>
+        <ul class="goal-list goal-list-completed">
+          <?php foreach ($completedGoals as $g):
+                $p = $g['progressPercent'];
+          ?>
+            <li class="goal-item goal-item-completed" data-goal-id="<?= (int) $g['id'] ?>"
+                data-display-saved="<?= e($g['displaySavedAmount']) ?>" data-display-target="<?= e($g['displayTargetAmount']) ?>">
+              <div class="goal-main">
+                <div class="goal-line">
+                  <span class="goal-name"><?= e($g['name']) ?></span>
+                </div>
+                <div class="bar" role="progressbar" aria-label="<?= e($g['name']) ?> progress"
+                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= (int) $p ?>">
+                  <i class="done" style="width:<?= (int) $p ?>%"></i>
+                </div>
+                <p class="goal-final">Final total: <strong><?= e(money_format($g['displaySavedAmount'], $currency)) ?></strong> of <strong><?= e(money_format($g['displayTargetAmount'], $currency)) ?></strong></p>
+                <div class="goal-meta">
+                  <span class="term-tag completed-tag"><?= $g['completed_on'] !== null
+                      ? 'Completed ' . e(date('M j, Y', strtotime($g['completed_on'])))
+                      : 'Completed' ?></span>
+                </div>
+              </div>
             </li>
           <?php endforeach; ?>
         </ul>
@@ -517,8 +594,16 @@ function pct(int $saved, int $target): int
     <p class="modal-error" id="edit-goal-error" role="alert" hidden style="margin-top:16px"></p>
     <div class="modal-actions" style="margin-top:20px">
       <button type="button" class="btn danger spacer" id="edit-goal-delete">Delete</button>
+      <button type="button" class="btn" id="edit-goal-complete">Mark as completed</button>
       <button type="button" class="btn" id="edit-goal-cancel">Cancel</button>
       <button type="submit" class="btn primary" id="edit-goal-okay">Okay</button>
+    </div>
+    <div class="goal-complete-confirm" id="edit-goal-complete-confirm" hidden>
+      <p class="goal-complete-msg" id="edit-goal-complete-msg"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="edit-goal-complete-back">Go back</button>
+        <button type="button" class="btn primary" id="edit-goal-complete-yes">Yes, mark completed</button>
+      </div>
     </div>
   </form>
 </div>
@@ -537,12 +622,21 @@ function pct(int $saved, int $target): int
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a class="on" href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script>
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
 document.getElementById('menu-close').onclick = () => menu.close();
+// The phone bar's "more" button opens the same menu as the top-left menu button.
+document.getElementById('bottom-more').onclick = () => menuToggle.onclick();
 menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
@@ -562,7 +656,8 @@ function updateOverviewTotals() {
   var list = document.querySelector('#goals-list .goal-list');
   if (!list) return;
   var saved = [], target = [], savedUnits = 0n, targetUnits = 0n;
-  Array.prototype.forEach.call(list.querySelectorAll('.goal-item'), function (li) {
+  // Card #311: completed goals still count toward the totals, as before the split.
+  Array.prototype.forEach.call(document.querySelectorAll('#goals-list .goal-item, #goals-completed .goal-item'), function (li) {
     var s = li.getAttribute('data-display-saved') || '0';
     var t = li.getAttribute('data-display-target') || '0';
     saved.push(s);
@@ -641,20 +736,115 @@ function renderGoalItem(g) {
   return li;
 }
 
+// Card #311: "Oct 20, 2026" from "2026-10-20", same as PHP date('M j, Y').
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function formatDay(ymd) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  return m ? MONTHS[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1] : '';
+}
+
+function renderCompletedItem(g) {
+  var savedDisplay = g.displaySavedAmount || g.savedAmount || '0.00';
+  var targetDisplay = g.displayTargetAmount || g.targetAmount || '0.00';
+  var p = Number(g.progressPercent);
+  if (!isFinite(p)) {
+    try {
+      var tUnits = Money.units(targetDisplay);
+      p = tUnits <= 0n ? 0 : Math.min(100, Number(Money.units(savedDisplay) * 100n / tUnits));
+    } catch (e) { p = 0; }
+  }
+  p = Math.max(0, Math.min(100, Math.floor(p)));
+
+  var li = document.createElement('li');
+  li.className = 'goal-item goal-item-completed';
+  li.setAttribute('data-goal-id', g.id);
+  li.setAttribute('data-display-saved', savedDisplay);
+  li.setAttribute('data-display-target', targetDisplay);
+
+  var main = document.createElement('div');
+  main.className = 'goal-main';
+  var line = document.createElement('div');
+  line.className = 'goal-line';
+  var name = document.createElement('span');
+  name.className = 'goal-name';
+  name.textContent = g.name || '';
+  line.appendChild(name);
+
+  var bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', (g.name || '') + ' progress');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(p));
+  var fillEl = document.createElement('i');
+  fillEl.className = 'done';
+  fillEl.style.width = p + '%';
+  bar.appendChild(fillEl);
+
+  var final = document.createElement('p');
+  final.className = 'goal-final';
+  var savedStrong = document.createElement('strong');
+  savedStrong.textContent = Money.format(savedDisplay);
+  var targetStrong = document.createElement('strong');
+  targetStrong.textContent = Money.format(targetDisplay);
+  final.append('Final total: ', savedStrong, ' of ', targetStrong);
+
+  var meta = document.createElement('div');
+  meta.className = 'goal-meta';
+  var pill = document.createElement('span');
+  pill.className = 'term-tag completed-tag';
+  var day = formatDay(g.completedOn);
+  pill.textContent = day ? 'Completed ' + day : 'Completed';
+  meta.appendChild(pill);
+
+  main.append(line, bar, final, meta);
+  li.appendChild(main);
+  return li;
+}
+
+// Card #311: the Last Completed Goal tile, same rule as the PHP render.
+function updateLastCompleted(goals) {
+  var tile = document.getElementById('last-completed-goal');
+  if (!tile) return;
+  var last = null;
+  goals.forEach(function (g) {
+    if (g.completedOn && (last === null || String(g.completedOn) > String(last.completedOn))) { last = g; }
+  });
+  var big = tile.querySelector('.big');
+  var sub = tile.querySelector('.sub');
+  if (big) big.textContent = last ? (last.name || '') : 'None yet';
+  if (sub) sub.textContent = last ? 'Completed ' + formatDay(last.completedOn) : 'Reach a goal to see it here';
+}
+
 function renderGoals(goals) {
   var list = document.querySelector('#goals-list .goal-list');
   var emptyEl = document.getElementById('goals-empty');
+  var doneList = document.querySelector('#goals-completed .goal-list');
+  var doneEmptyEl = document.getElementById('goals-completed-empty');
   if (!list) return;
+  goals = goals || [];
+  var active = goals.filter(function (g) { return g.isCompleted !== true; });
+  var completed = goals.filter(function (g) { return g.isCompleted === true; });
+  if (doneList) {
+    doneList.innerHTML = '';
+    completed.forEach(function (g) { doneList.appendChild(renderCompletedItem(g)); });
+  }
+  if (doneEmptyEl) doneEmptyEl.hidden = completed.length > 0;
   list.innerHTML = '';
-  if (!goals || goals.length === 0) {
+  if (active.length === 0) {
     if (emptyEl) emptyEl.hidden = false;
   } else {
     if (emptyEl) emptyEl.hidden = true;
-    goals.forEach(function (g) {
+    active.forEach(function (g) {
       list.appendChild(renderGoalItem(g));
     });
   }
+  // goals-visuals.js repaints every tile's cup when Your Goals changes; this empty
+  // text node makes sure that happens even when Your Goals was and stays empty.
+  list.appendChild(document.createTextNode(''));
   updateOverviewTotals();
+  updateLastCompleted(goals);
 }
 
 function loadGoals() {
@@ -763,6 +953,7 @@ function openEdit(li) {
   inputs.forEach(function (i) { i.removeAttribute('aria-invalid'); i.setCustomValidity(''); });
   errEl.hidden = true;
   okay.disabled = false;
+  resetCompleteFooter();
   renderPlan();
   editPopup.hidden = false;
   nameIn.focus();
@@ -1091,9 +1282,132 @@ createForm.addEventListener('submit', function (e) {
     });
 });
 
+// Card #311: Mark as completed, with an in-place confirm in the Edit Goal footer
+var editFooter      = editForm.querySelector('.modal-actions');
+var completeBtn     = document.getElementById('edit-goal-complete');
+var completeConfirm = document.getElementById('edit-goal-complete-confirm');
+var completeMsg     = document.getElementById('edit-goal-complete-msg');
+var completeBack    = document.getElementById('edit-goal-complete-back');
+var completeYes     = document.getElementById('edit-goal-complete-yes');
+var completeBusy    = false;
+var COMPLETE_ERROR  = 'Could not mark this goal as completed. Please try again.';
+
+function clearCompleteError() {
+  errEl.classList.remove('complete-error');
+}
+
+function resetCompleteFooter() {
+  completeConfirm.hidden = true;
+  editFooter.hidden = false;
+  completeBack.disabled = false;
+  completeYes.disabled = false;
+  clearCompleteError();
+}
+
+completeBtn.addEventListener('click', function () {
+  var current = editPopup._goalItem;
+  if (!current || completeBusy) return;
+  errEl.hidden = true;
+  clearCompleteError();
+  completeMsg.textContent = "You've saved " + Money.format(current.getAttribute('data-display-saved') || '0') +
+    ' of ' + Money.format(current.getAttribute('data-display-target') || '0') +
+    '. Are you sure you want to mark it as completed?';
+  editFooter.hidden = true;
+  completeConfirm.hidden = false;
+  completeBack.focus();
+});
+
+completeBack.addEventListener('click', function () {
+  if (completeBusy) return;
+  resetCompleteFooter();
+  completeBtn.focus();
+});
+
+// Other messages in #edit-goal-error keep the page's usual color.
+editForm.addEventListener('submit', clearCompleteError);
+editForm.addEventListener('input', clearCompleteError);
+
+completeYes.addEventListener('click', function () {
+  var current = editPopup._goalItem;
+  if (!current || completeBusy) return;
+  completeBusy = true;
+  completeBack.disabled = true;
+  completeYes.disabled = true;
+  errEl.hidden = true;
+
+  fetch('api/goals.php?id=' + encodeURIComponent(current.getAttribute('data-goal-id')), {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ completed: true })
+  })
+    .then(function (res) {
+      if (!res.ok) { throw res.status; }
+      return res.json();
+    })
+    .then(function (data) {
+      if (!data || typeof data !== 'object' || data.error || data.isCompleted !== true) { throw 'not completed'; }
+      completeBusy = false;
+      playConfetti();
+      if (editPopup._goalItem === current) {
+        resetCompleteFooter();
+        if (!editPopup.hidden) closeEdit();
+      }
+      loadGoals();
+    })
+    .catch(function () {
+      completeBusy = false;
+      // Only report it while the pop-up is still showing this goal.
+      if (editPopup.hidden || editPopup._goalItem !== current) { resetCompleteFooter(); return; }
+      resetCompleteFooter();
+      errEl.textContent = COMPLETE_ERROR;
+      errEl.classList.add('complete-error');
+      errEl.hidden = false;
+      completeBtn.focus();
+    });
+});
+
+// A short confetti burst over the whole screen, removed after about 2 seconds.
+function playConfetti() {
+  var layer = document.createElement('div');
+  layer.className = 'goal-confetti';
+  layer.setAttribute('aria-hidden', 'true');
+  var colors = ['var(--accent-fill, var(--accent))', '#22C55E', '#9B8AFB', '#48BBF5', '#FACC15', '#FFFFFF'];
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var width = window.innerWidth, height = window.innerHeight;
+  var count = reduce ? 40 : 120;
+  for (var n = 0; n < count; n++) {
+    var piece = document.createElement('i');
+    var w = 6 + Math.floor(Math.random() * 5);
+    var h = Math.random() < 0.5 ? w : 6 + Math.floor(Math.random() * 5);
+    piece.style.width = w + 'px';
+    piece.style.height = h + 'px';
+    piece.style.background = colors[n % colors.length];
+    piece.style.left = (Math.random() * 100) + '%';
+    if (reduce) {
+      piece.style.transform = 'translateY(' + Math.round(Math.random() * (height - 12)) + 'px) rotate(' + Math.round(Math.random() * 90) + 'deg)';
+    } else if (piece.animate) {
+      var drift = (Math.random() - 0.5) * width * 0.25;
+      var spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540);
+      piece.animate([
+        { transform: 'translate(0, -20px) rotate(0deg)', opacity: 1 },
+        { transform: 'translate(' + drift + 'px, ' + (height + 20) + 'px) rotate(' + spin + 'deg)', opacity: 0.9 }
+      ], { duration: 1400 + Math.random() * 600, delay: Math.random() * 250, easing: 'cubic-bezier(.25,.6,.45,1)', fill: 'both' });
+    }
+    layer.appendChild(piece);
+  }
+  document.body.appendChild(layer);
+  if (reduce && layer.animate) {
+    layer.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+      { duration: 1600, easing: 'ease-in-out', fill: 'both' });
+  }
+  setTimeout(function () { layer.remove(); }, 2100);
+}
+
 // Load goals dynamically on page load to support network interception
 loadGoals();
 </script>
+<script type="module" src="frontend/goals-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

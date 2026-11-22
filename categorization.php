@@ -36,6 +36,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/partials/icons.php';
@@ -65,9 +67,20 @@ function e(?string $v): string
 $username = 'there';
 try {
     $pdo  = db();
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
     // #218: the user's currency, for the list and the Modify dialog
     $moneyContext = money_context($pdo, $userId);
 } catch (Throwable $ex) {
@@ -136,7 +149,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
@@ -210,7 +223,7 @@ try {
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
              padding:22px 24px;width:100%;max-width:440px;max-height:100%;overflow-y:auto}
@@ -238,7 +251,7 @@ try {
     .menu-btn{display:inline-flex}
     .side{position:fixed;top:0;left:0;bottom:0;width:250px;z-index:1000;box-shadow:4px 0 24px rgba(0,0,0,.6)}
     .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999}
+    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:var(--overlay);z-index:999}
   }
   /* Phones: each transaction becomes a stacked block so nothing is cut off */
   @media (max-width:640px){
@@ -267,11 +280,11 @@ try {
   .inc-tile .amt{color:var(--success);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
   .bars{display:flex;flex-direction:column;gap:16px}
   .bar .label{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-  .bar .dot,.cat-head .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:var(--c,#7f898f)}
+  .bar .dot,.cat-head .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:var(--c,var(--muted))}
   .bar .label .nm{flex:1;min-width:0;overflow-wrap:anywhere}
   .bar .label .val{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
   .bar .track{height:10px;border-radius:5px;background:var(--raised);overflow:hidden}
-  .bar .fill{height:100%;border-radius:5px;background:var(--c,#7f898f)}
+  .bar .fill{height:100%;border-radius:5px;background:var(--c,var(--muted))}
   .cat-cards{display:flex;flex-direction:column;gap:12px}
   .cat-card{border:1px solid var(--border);border-radius:11px;background:var(--surface)}
   .cat-head{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:inherit;
@@ -303,16 +316,20 @@ try {
   }
 </style>
 <link rel="stylesheet" href="frontend/category_icons.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/categorization-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -338,7 +355,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -360,8 +377,9 @@ try {
         </button>
         <span>Categorized</span>
       </div>
-      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
+      <?php appearance_controls(); ?>
     </div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="transactions.php">Transactions</a><span aria-hidden="true">/</span><span>Categorized</span></nav>
@@ -407,14 +425,22 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a class="on" href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
+
 <?php require __DIR__ . '/partials/money.php'; ?>
 <script type="module">
 import * as Money from './frontend/money.js';
-import { iconFor, iconTile, openCategoryDialog } from './frontend/category_icons.js';
+import { iconFor, iconTile, iconColor, openCategoryDialog } from './frontend/category_icons.js';
 
 const api = 'api/transactions.php';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const FALLBACK_COLORS = ['#e0866a', '#7fc8a9', '#9aa0f0', '#e0c15f', '#d985b3', '#8fb6e8', '#b69af0'];
+const FALLBACK_COLORS = Array.from({length: 8}, (_, index) => `var(--chart-${index + 1})`);
 const $ = id => document.getElementById(id);
 let rows = [];
 const openCards = new Set();
@@ -439,7 +465,7 @@ function showError(message) {
 
 function colorFor(category, index) {
   const icon = iconFor(category);
-  return icon.none ? FALLBACK_COLORS[index % FALLBACK_COLORS.length] : icon.color;
+  return icon.none ? FALLBACK_COLORS[index % FALLBACK_COLORS.length] : iconColor(icon);
 }
 
 // The month shown: this month, or the latest month that has spending
@@ -600,10 +626,18 @@ const setMenu = open => {
 };
 menuToggle.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
 backdrop.addEventListener('click', () => setMenu(false));
+// Phone bottom bar: "More pages" opens the same menu
+const bottomMore = $('bottom-more');
+bottomMore.addEventListener('click', () => {
+  setMenu(true);
+  bottomMore.setAttribute('aria-expanded', 'true');
+});
+backdrop.addEventListener('click', () => bottomMore.setAttribute('aria-expanded', 'false'));
 
 load();
 loadIncome();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
+<script type="module" src="frontend/categorization-visuals.js"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../partials/appearance.php';
+
 require_once __DIR__ . '/../backend/auth/session.php';
 
 // Logged-out visitors are sent to the login page and never see the form
@@ -58,7 +60,7 @@ $success = isset($_GET['added']) ? 'Your transaction was added.' : '';
     .actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
     .btn{border-radius:8px;font-size:14px;font-weight:600;padding:11px 18px;cursor:pointer;text-decoration:none}
     .btn-cancel{background:transparent;color:var(--text);border:1px solid var(--border)}
-    .btn-add{background:var(--accent);color:#fff;border:none}
+    .btn-add{background:var(--accent);color:var(--on-accent);border:none}
 
     .error{color:var(--accent);font-size:14px;margin-bottom:16px}
     .success{color:var(--good);font-size:14px;margin-bottom:16px}
@@ -69,12 +71,18 @@ $success = isset($_GET['added']) ? 'Your transaction was added.' : '';
       .btn{width:100%;text-align:center}
       .short{max-width:none}
     }
+    .transaction-form-heading{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+    .transaction-form-heading h1{margin-bottom:0}
+    .card>.mode-feedback{margin:16px 0}
   </style>
+<?php appearance_head(''); ?>
 </head>
 <body>
   <main class="card">
-    <h1>Add Transaction</h1>
+    <div class="transaction-form-heading"><h1>Add Transaction</h1><?php appearance_controls(); ?></div>
     <p class="subtitle">Log something you spent or received so it lands on your transaction history.</p>
+
+    <?php appearance_feedback(); ?>
 
     <?php if ($error !== ''): ?>
       <p class="error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>

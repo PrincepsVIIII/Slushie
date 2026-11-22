@@ -9,8 +9,10 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
 require_once __DIR__ . '/../backend/accounts.php';
+require_once __DIR__ . '/../backend/goals.php';
 require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
+require_once __DIR__ . '/../backend/profile.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
 {
@@ -32,8 +34,20 @@ function seed_database_pool(PDO $pdo): void
     // 2. Goals test fixtures (goalterm1, goalterm1u)
     run_sql_file($pdo, __DIR__ . '/seed-goals.sql');
 
+    // 2a. Mark goal completed fixtures (goals121)
+    run_sql_file($pdo, __DIR__ . '/seed-goals-complete.sql');
+
     // 2b. Transaction category fixtures (catdev, catdev2)
     run_sql_file($pdo, __DIR__ . '/seed-categories.sql');
+
+    // 2c. Help / FAQ list and test account (helpCred)
+    run_sql_file($pdo, __DIR__ . '/seed-faq.sql');
+
+    // 2d. Change username test accounts (rename111, taken111)
+    run_sql_file($pdo, __DIR__ . '/seed-change-username.sql');
+
+    // 2e. Date range filter test accounts and fixtures (range117, taken111)
+    run_sql_file($pdo, __DIR__ . '/seed-transactions-date-range.sql');
 
     // 3. Bills test fixtures (securedev)
     // Ensure securedev exists before running seed-bills.sql
@@ -75,10 +89,8 @@ function seed_database_pool(PDO $pdo): void
     $stmt->execute([$otherId]);
 
     // Insert User 2 (other5@slushie.com) subscription: Hulu (id: 1)
-    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = 1');
-    $stmt->execute();
     $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+        'INSERT IGNORE INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
         "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
     );
     $stmt->execute([1, $otherId, 'Hulu', 7.99, 'Monthly', '2026-05-12']);
@@ -99,11 +111,9 @@ function seed_database_pool(PDO $pdo): void
         $stmt->execute([$bobHash, $bobId]);
     }
 
-    // Clean existing subscriptions for bob and delete conflicting IDs 2, 3, 4, 5
+    // Clean only bob's own subscriptions (never rows by id, which could belong to someone else)
     $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
     $stmt->execute([$bobId]);
-    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id IN (2, 3, 4, 5)');
-    $stmt->execute();
 
     // Insert bob's subscriptions
     $bobSubs = [
@@ -113,7 +123,7 @@ function seed_database_pool(PDO $pdo): void
         [5, 'Netflix', 15.99, 'monthly', '2026-06-12'],
     ];
     $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+        'INSERT IGNORE INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
         "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
     );
     foreach ($bobSubs as [$id, $name, $cost, $freq, $start]) {
@@ -136,7 +146,7 @@ function seed_database_pool(PDO $pdo): void
         ];
         foreach ($test5Subs as [$id, $name, $cost, $freq, $start]) {
             $stmt = $pdo->prepare(
-                'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+                'INSERT IGNORE INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
                 "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
             );
             $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
@@ -180,8 +190,6 @@ function seed_database_pool(PDO $pdo): void
 
     $stmt = $pdo->prepare('DELETE FROM bills WHERE user_id = ?');
     $stmt->execute([$parentId]);
-    $stmt = $pdo->prepare('DELETE FROM bills WHERE id IN (101, 102, 103, 104)');
-    $stmt->execute();
 
     $parentBills = [
         [101, 'Daycare', '450.00', '2026-10-25', 3],
@@ -190,7 +198,7 @@ function seed_database_pool(PDO $pdo): void
         [104, 'Internet', '60.00', '2026-10-23', 0],
     ];
     $stmt = $pdo->prepare(
-        'INSERT INTO bills (id, user_id, name, amount, due_date, recurrence, custom_interval_days, currency, reminder_days) ' .
+        'INSERT IGNORE INTO bills (id, user_id, name, amount, due_date, recurrence, custom_interval_days, currency, reminder_days) ' .
         "VALUES (?, ?, ?, ?, ?, 'none', NULL, 'USD', ?)"
     );
     foreach ($parentBills as [$bId, $bName, $bAmt, $bDueDate, $bRemDays]) {
@@ -347,4 +355,18 @@ function seed_database_pool(PDO $pdo): void
 
     $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
     $stmt->execute([$other145Id]);
+
+    // 13. Investment suggestions fixtures (test100@slushie.com, other100@slushie.com, new100@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-investment-suggestions.sql');
+
+    // 14. Future projections fixtures (projections10, card #215)
+    run_sql_file($pdo, __DIR__ . '/seed-future-projections.sql');
+
+    // 15. Profile account information fixtures (test341@slushie.com, other341, first.last+341@slushie.com, @edge341.com, new341@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    profile_ensure_schema($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-profile.sql');
 }

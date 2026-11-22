@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/auth/csrf.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/money.php';
+require_once __DIR__ . '/benchmark.php';
 
 function settings_reply(array $data, int $status = 200): never
 {
@@ -28,7 +29,12 @@ try {
     money_user_currency($connection, $userId);
     if ($method === 'GET') {
         // Preserve the existing settings frontend contract with the shared token.
-        settings_reply(money_context($connection, $userId) + ['csrfToken' => auth_csrf_token()]);
+        settings_reply(money_context($connection, $userId) + [
+            // #325: income range for the Peer Benchmark (null until the user picks one)
+            'incomeRange' => benchmark_user_range($connection, $userId),
+            'incomeRanges' => benchmark_income_ranges(),
+            'csrfToken' => auth_csrf_token(),
+        ]);
     }
     if (!auth_csrf_valid_request()) {
         settings_reply(['error' => 'Invalid settings CSRF token.'], 403);
@@ -37,6 +43,14 @@ try {
         settings_reply(['error' => 'Content-Type must be application/json.'], 415);
     }
     $input = json_decode((string) file_get_contents('php://input'), false, 512, JSON_THROW_ON_ERROR);
+    // #325: {"incomeRange": "..."} saves the Peer Benchmark income range
+    if ($input instanceof stdClass && array_keys(get_object_vars($input)) === ['incomeRange']) {
+        if (!benchmark_valid_range($input->incomeRange)) {
+            settings_reply(['error' => 'Please choose a valid income range.'], 400);
+        }
+        benchmark_save_range($connection, $userId, $input->incomeRange);
+        settings_reply(['incomeRange' => $input->incomeRange]);
+    }
     if (!$input instanceof stdClass || array_keys(get_object_vars($input)) !== ['currency']
         || !is_string($input->currency)) {
         settings_reply(['error' => 'Request body must contain currency only.'], 400);

@@ -3,6 +3,11 @@
  * Slushie - Wish List
  * Card #261: lists the items a user is saving up for and adds new ones
  * (blocks user story #81). Gets and saves items through api/wishlist.php (#262).
+ * Card #291: each item has a Remove button that opens a Remove Wish List Item
+ * window; Remove Item sends DELETE api/wishlist.php (#292) and reloads the list.
+ * Card #289: each item has an Edit button that opens an Edit Wish List Item
+ * window filled in with the item's name and price; Save Changes sends PATCH
+ * api/wishlist.php (#290) and reloads the list (blocks user story #287).
  *
  * Follows the Figma "Wish List - Desktop" and "Add Wish List Item - Desktop"
  * frames: a total value card, an Item / Price / Date added table, and an
@@ -12,6 +17,8 @@
  */
 
 declare(strict_types=1);
+
+require_once __DIR__ . '/partials/appearance.php';
 
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
@@ -33,9 +40,21 @@ function e(?string $v): string
 
 $username = 'there';
 try {
-    $stmt = db()->prepare('SELECT username FROM users WHERE id = ?');
+    $pdo = db();
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
 } catch (Throwable $ex) {
     error_log('Slushie wish list page error: ' . $ex->getMessage());
 }
@@ -116,7 +135,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.sm{padding:5px 11px;font-size:12px}
   .btn.danger{color:var(--accent)}
 
@@ -154,22 +173,33 @@ try {
   .wl-date{color:var(--muted)}
   .wl-note{color:var(--muted);padding:28px 19px;text-align:center}
   .wl-note strong{display:block;color:var(--text);font-weight:600;margin-bottom:4px}
-  .wl-dialog{margin:auto;width:min(420px,calc(100% - 32px));padding:22px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text)}
-  .wl-dialog::backdrop{background:rgba(0,0,0,.55)}
+  .wl-dialog{margin:auto;width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:22px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text)}
+  .wl-dialog::backdrop{background:var(--dialog-overlay)}
   .wl-dialog .dh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
   .wl-dialog h2{font-size:17px;font-weight:600;margin-bottom:4px}
   .wl-dialog .dh p{color:var(--muted);font-size:13px}
-  .wl-dialog .x{width:32px;height:32px;flex:0 0 32px;border-radius:7px;border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:16px;cursor:pointer}
+  .wl-dialog .x{width:44px;height:44px;flex:0 0 44px;border-radius:7px;border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:16px;cursor:pointer}
   .wl-dialog label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px}
   .wl-dialog .field{margin-bottom:14px}
-  .wl-dialog input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--raised);color:var(--text);font:inherit;font-size:14px}
+  .wl-dialog input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--raised);color:var(--text);font:inherit;font-size:16px}
   .wl-dialog .money{position:relative}
   .wl-dialog .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
   .wl-dialog .money input{padding-left:var(--prefix-pad,52px)}
   .wl-dialog .hint{color:var(--subtle);font-size:12px}
   .wl-dialog .derr{margin-top:12px;padding:10px 12px;border:1px solid var(--accent);border-radius:7px;background:var(--accent-tint);color:var(--accent);font-size:13px}
-  .wl-dialog .actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+  .wl-dialog .actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:18px}
+  .wl-dialog .actions .btn{min-height:44px}
   #wl-save:disabled{opacity:.6;cursor:progress}
+  /* Remove item (card #291) */
+  .wl-row .wl-remove{margin-top:10px;min-height:36px;padding:6px 14px}
+  .wl-dialog .confirm{color:var(--text);font-size:14px;overflow-wrap:anywhere}
+  #wl-remove-confirm:disabled,#wl-remove-cancel:disabled{opacity:.6;cursor:progress}
+  @media (max-width:600px){.wl-row .wl-remove{min-height:44px}}
+  /* Edit item (card #289) */
+  .wl-row .wl-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .wl-row .wl-actions .wl-remove,.wl-row .wl-actions .wl-edit{margin-top:0;min-height:36px;padding:6px 14px}
+  #wl-edit-save:disabled{opacity:.6;cursor:progress}
+  @media (max-width:600px){.wl-row .wl-actions .wl-edit,.wl-row .wl-actions .wl-remove{min-height:44px}}
 
   @media (max-width:980px){
     .side{display:none}
@@ -188,16 +218,20 @@ try {
     .wl-date{grid-column:2;text-align:right;font-size:12px}
   }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/wish-list-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -222,7 +256,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -234,7 +268,8 @@ try {
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name crumb">Goals / <b>Wish List</b></span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name crumb">Goals / <b>Wish List</b></span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">
@@ -298,6 +333,53 @@ try {
   </form>
 </dialog>
 
+<!-- ---------------- EDIT WISH LIST ITEM (card #289) ---------------- -->
+<dialog class="wl-dialog" id="wl-edit-dialog" aria-labelledby="wl-edit-title">
+  <form id="wl-edit-form" novalidate>
+    <div class="dh">
+      <div>
+        <h2 id="wl-edit-title">Edit Wish List Item</h2>
+        <p>Change the item's name or price.</p>
+      </div>
+      <button type="button" class="x" id="wl-edit-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="field">
+      <label for="wl-edit-name">Item name</label>
+      <input id="wl-edit-name" name="name" type="text" maxlength="100" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="wl-edit-price">Price</label>
+      <div class="money"><span id="wl-edit-currency" aria-hidden="true"></span><input id="wl-edit-price" name="price" type="text" inputmode="decimal" autocomplete="off"></div>
+    </div>
+    <p class="hint">The date added stays the same.</p>
+    <div class="derr" id="wl-edit-error" role="alert" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn" id="wl-edit-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="wl-edit-save">Save Changes</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ---------------- REMOVE WISH LIST ITEM (card #291) ---------------- -->
+<dialog class="wl-dialog" id="wl-remove-dialog" aria-labelledby="wl-remove-title" aria-describedby="wl-remove-text">
+  <div class="dh">
+    <h2 id="wl-remove-title">Remove Wish List Item</h2>
+  </div>
+  <p class="confirm" id="wl-remove-text"></p>
+  <div class="derr" id="wl-remove-error" role="alert" hidden></div>
+  <div class="actions">
+    <button type="button" class="btn" id="wl-remove-cancel">Cancel</button>
+    <button type="button" class="btn primary" id="wl-remove-confirm">Remove Item</button>
+  </div>
+</dialog>
+
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a class="on" href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
@@ -306,6 +388,9 @@ if (menuToggle && menu && sidebar) {
   menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); const c = document.getElementById('menu-close'); if (c) c.focus(); };
   const menuClose = document.getElementById('menu-close');
   if (menuClose) menuClose.onclick = () => menu.close();
+  // The phone bar's "more" button opens the same menu as the top-left menu button.
+  const bottomMore = document.getElementById('bottom-more');
+  if (bottomMore) bottomMore.onclick = () => menuToggle.onclick();
   menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
   menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
@@ -349,10 +434,18 @@ function render(data) {
   rows.replaceChildren(...data.items.map(item => {
     const row = document.createElement('div');
     row.className = 'wl-row';
-    row.innerHTML = '<div class="wl-item"><span class="tag">' + TAG + '</span><span class="name"></span></div><div class="wl-price"></div><div class="wl-date"></div>';
+    row.innerHTML = '<div class="wl-item"><span class="tag">' + TAG + '</span><span class="name"></span></div><div class="wl-price"></div><div class="wl-date"></div>' +
+      '<div class="wl-actions"><button type="button" class="btn sm wl-edit" aria-haspopup="dialog">Edit</button>' +
+      '<button type="button" class="btn sm danger wl-remove" aria-haspopup="dialog">Remove</button></div>';
     row.querySelector('.name').textContent = item.name;
     row.querySelector('.wl-price').textContent = money(item.price);
     row.querySelector('.wl-date').textContent = added(item.added_at);
+    const removeButton = row.querySelector('.wl-remove');
+    removeButton.setAttribute('aria-label', 'Remove ' + item.name);
+    removeButton.addEventListener('click', () => openRemove(item));
+    const editButton = row.querySelector('.wl-edit');
+    editButton.setAttribute('aria-label', 'Edit ' + item.name);
+    editButton.addEventListener('click', () => openEdit(item));
     return row;
   }));
 }
@@ -424,8 +517,128 @@ form.addEventListener('submit', async event => {
   }
 });
 
+// ---------------- Remove Item dialog (card #291) ----------------
+// Opens a confirm window for one item. Remove Item sends DELETE api/wishlist.php
+// with {"id": ...} once, then reloads the list. If it fails, the window stays open
+// with an error and the item stays on the page.
+const removeDialog = $('wl-remove-dialog'), removeError = $('wl-remove-error');
+const removeConfirm = $('wl-remove-confirm'), removeCancel = $('wl-remove-cancel');
+let removeTarget = null;
+let removing = false;
+
+function showRemoveError(text) { removeError.textContent = text; removeError.hidden = !text; }
+
+/** Locks or unlocks the window's buttons while a remove is being sent. */
+function setRemoving(busy) {
+  removing = busy;
+  removeConfirm.disabled = busy;
+  removeCancel.disabled = busy;
+}
+
+function openRemove(item) {
+  removeTarget = item;
+  $('wl-remove-text').textContent = 'Remove ' + item.name + ' from your wish list?';
+  showRemoveError('');
+  setRemoving(false);
+  removeDialog.showModal();
+  removeCancel.focus();
+}
+
+removeCancel.addEventListener('click', () => { if (!removing) removeDialog.close(); });
+removeDialog.addEventListener('click', event => { if (event.target === removeDialog && !removing) removeDialog.close(); });
+// Esc closes the window, except while a remove is being sent.
+removeDialog.addEventListener('cancel', event => { if (removing) event.preventDefault(); });
+removeDialog.addEventListener('close', () => { removeTarget = null; $('wl-open').focus(); });
+
+removeConfirm.addEventListener('click', async () => {
+  if (removing || !removeTarget) return;
+  setRemoving(true);
+  showRemoveError('');
+  try {
+    const response = await fetch(API, {
+      method: 'DELETE', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: removeTarget.id}),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    setRemoving(false);
+    removeDialog.close();
+    await load();
+  } catch {
+    showRemoveError("Couldn't remove this item. Please try again.");
+    setRemoving(false);
+  }
+});
+
+// ---------------- Edit Item dialog (card #289) ----------------
+// Opens a window filled in with one item's name and price. Save Changes checks
+// the boxes the same way as Add Item, sends PATCH api/wishlist.php with
+// {"id", "name", "price"} once, then reloads the list. If it fails, the window
+// stays open with an error and keeps what was typed.
+const editDialog = $('wl-edit-dialog'), editForm = $('wl-edit-form'), editError = $('wl-edit-error'), editSave = $('wl-edit-save');
+let editTarget = null;
+let editing = false;
+
+function showEditError(text) { editError.textContent = text; editError.hidden = !text; }
+
+function openEdit(item) {
+  editTarget = item;
+  $('wl-edit-name').value = item.name;
+  $('wl-edit-price').value = item.price;
+  $('wl-edit-currency').textContent = label(currency);
+  showEditError('');
+  editSave.disabled = false;
+  editDialog.showModal();
+  $('wl-edit-price').style.paddingLeft = ($('wl-edit-currency').offsetWidth + 22) + 'px';
+  $('wl-edit-name').focus();
+}
+
+$('wl-edit-cancel').addEventListener('click', () => { if (!editing) editDialog.close(); });
+$('wl-edit-close').addEventListener('click', () => { if (!editing) editDialog.close(); });
+editDialog.addEventListener('click', event => { if (event.target === editDialog && !editing) editDialog.close(); });
+// Esc closes the window, except while a change is being saved.
+editDialog.addEventListener('cancel', event => { if (editing) event.preventDefault(); });
+editDialog.addEventListener('close', () => { editTarget = null; $('wl-open').focus(); });
+
+editForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (editing || !editTarget) return;
+  const name = $('wl-edit-name').value.replace(/\s+/g, ' ').trim();
+  const price = $('wl-edit-price').value.trim();
+  if (!name) { showEditError('Please enter an item name.'); $('wl-edit-name').focus(); return; }
+  if (name.length > NAME_MAX) { showEditError('Item name must be 100 characters or fewer.'); $('wl-edit-name').focus(); return; }
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
+    showEditError('Please enter a valid price.'); $('wl-edit-price').focus(); return;
+  }
+  showEditError('');
+  editing = true;
+  editSave.disabled = true;
+  try {
+    const response = await fetch(API, {
+      method: 'PATCH', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: editTarget.id, name, price}),
+    });
+    if (!response.ok) {
+      let message = "Couldn't save your changes. Please try again.";
+      try { const body = await response.json(); if (response.status === 400 && typeof body.error === 'string') message = body.error; } catch { /* not JSON */ }
+      showEditError(message);
+      return;
+    }
+    editing = false;
+    editDialog.close();
+    await load();
+  } catch {
+    showEditError("Couldn't save your changes. Please try again.");
+  } finally {
+    editing = false;
+    editSave.disabled = false;
+  }
+});
+
 load();
 </script>
+<script type="module" src="frontend/wish-list-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
