@@ -227,8 +227,6 @@ try {
     color:var(--text);padding:8px 12px;font:inherit;font-size:13px;min-height:38px;box-sizing:border-box}
   .tx-date-filter .filter-actions{display:flex;align-items:center;gap:8px}
   .tx-date-filter .btn{min-height:38px;box-sizing:border-box}
-  .tx-date-filter .btn.primary{background:#FB923C;border-color:#FB923C;color:#0B1220;font-weight:600}
-  .tx-date-filter .btn.primary:hover{background:#ea580c;border-color:#ea580c}
 
   @media (max-width:600px){
     .tx-date-filter{flex-direction:column;align-items:stretch;gap:10px}
