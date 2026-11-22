@@ -47,28 +47,26 @@ body,button,input,select{font-family:"Inter",system-ui,-apple-system,"Segoe UI",
 .sec-h h2{font-size:15px;font-weight:600;color:var(--text)}
 .sec-h p{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
 .sec-h .ic{width:28px;height:28px;flex:0 0 28px;padding:6px;border-radius:8px;opacity:1;background:var(--accent-tint);color:var(--blue-text)}
-.sec-green .sec-h .ic{background:var(--success-tint);color:var(--success)}
-.sec-grape .sec-h .ic{background:var(--grape-tint);color:var(--grape-text)}
+/* every section icon follows the user's flavor theme, the same as the Overview's other icons */
+.sec-green .sec-h .ic,.sec-grape .sec-h .ic{background:var(--accent-tint);color:var(--blue-text)}
 .sec-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:stretch}
 .sec .card{background:var(--raised);border:0;border-radius:11px;margin:0;padding:14px 16px;min-width:0}
 .sec .card .ch{margin-bottom:10px}
 .sec .card .ch h2{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 
-/* ---------- tablet: icon-only sidebar ---------- */
+/* ---------- phone and tablet: the ☰ Menu button opens the full menu ----------
+   At 980px and below the sidebar is hidden and the page's own ☰ Menu button
+   shows on every page, so every page name and sub-page can be reached. The
+   !important rules win over the per-page visuals files, which used to show an
+   icon-only sidebar on tablets and hide the Menu button. */
 .bottom-nav{display:none}
 @media (max-width:1240px){.secs{grid-template-columns:minmax(0,1fr)}}
-@media (min-width:701px) and (max-width:980px){
-  .side{display:flex;width:68px;flex:0 0 68px;padding:16px 0;align-items:center}
-  .side .brand{padding:0 0 18px;justify-content:center}
-  .side .brand .wordmark{display:none}
-  .side .brand .cup-mark{display:block}
-  .side h6,.side .nav a.sub,.side .who div{display:none}
-  .side .nav{padding:0 10px;align-items:center}
-  .side .nav a,.side .nav button{font-size:0;justify-content:center;width:44px;height:40px;padding:0;gap:0}
-  .side .nav .ic{width:20px;height:20px;flex:0 0 20px;opacity:1}
-  .side .who{justify-content:center;margin:12px 0 0}
-  .menu-toggle{display:none!important}
-  .shell{background:linear-gradient(90deg,var(--sidebar) 0 68px,transparent 68px)}
+@media (max-width:980px){
+  .shell>.side:not(.open){display:none!important}
+  .menu-toggle,#menu-toggle,.menu-btn{display:inline-flex!important}
+  .mobile-menu .menu-close,#mobile-menu #menu-close{display:inline-flex!important}
+  .side.open{position:fixed!important;top:0;left:0;bottom:0;height:100vh!important;width:250px!important;z-index:1000!important;box-shadow:4px 0 24px rgba(0,0,0,.6)!important}
+  .shell{background:none}
 }
 /* ---------- phone: bottom bar ---------- */
 @media (max-width:700px){
@@ -147,3 +145,19 @@ html:root[data-mode="light"][data-theme="pineapple"] :is(.btn.primary,.btn-add,#
    Their sidebar links only show while you're in Goals (on Goals, Financial Planning or Wish List). */
 .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
   a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+
+/* ---------- one page layout for every page ----------
+   Every page's top bar, content width, page title, subtitle and section boxes
+   are the same size and in the same place. These rules come last and use
+   !important where a page's own styles set something different. */
+.topbar{border-bottom:1px solid var(--border)!important;min-height:44px}
+.shell .main .wrap,.shell .main .wrap.projection-page,.shell .main>main{max-width:1680px!important;margin-inline:0!important;padding:26px!important;width:100%;box-sizing:border-box}
+.head{margin-bottom:22px!important}
+.head h1,.projection-header h1,.shell .main>main>h1{font-size:26px!important;font-weight:700!important;letter-spacing:-.4px!important;line-height:1.2!important;margin:0 0 3px!important}
+.head p,.projection-header p,.shell .main>main>h1+p{font-size:14px!important;line-height:1.5!important;color:var(--muted)!important;margin:0!important}
+.projection-header{margin-bottom:22px!important}
+.sec,section.card,.wrap .card:not(.sec .card):not(.sec-row .card):not(.cats .card),.projection-panel{border-radius:16px}
+.sec{padding:16px!important}
+.wrap>section.card,.wrap>.card,.shell .main>main>section.card,.projection-panel{padding:16px!important;border:0!important;background:var(--surface)}
+.sec-h h2,.wrap>section.card>.ch h2,.wrap>section.card>.sec-head h2,.wrap>.card>.ch h2,.shell .main>main>section.card>h2,.projection-panel>h3{font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--text)!important}
+@media (max-width:700px){.shell .main .wrap,.shell .main>main{padding:16px 16px 96px!important}}
