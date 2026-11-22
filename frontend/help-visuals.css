@@ -1,0 +1,57 @@
+/*
+ * Slushie - Help & support visuals (UI only, same look as the Overview).
+ *
+ * Loaded after the page's own styles and slushie-theme.css. It only restyles:
+ * the header gets a slushie cup drawing, and each question becomes a numbered
+ * tile that glows with the flavor accent when it is open. Element ids, text and
+ * behavior are unchanged.
+ */
+
+/* ---------- list box and question tiles ---------- */
+.wrap .card.faq-list{background:var(--surface);border:0;border-radius:16px;padding:12px!important;counter-reset:faq}
+.faq-item{counter-increment:faq;background:var(--raised);border:0!important;border-radius:11px;margin-bottom:8px;
+  overflow:hidden;position:relative;transition:box-shadow .2s,transform .2s cubic-bezier(.3,1.4,.5,1)}
+.faq-item:last-child{margin-bottom:0}
+.faq-item:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.faq-item:has(.faq-q[aria-expanded="true"]){box-shadow:inset 3px 0 0 var(--accent-fill,var(--accent))}
+.faq-q{justify-content:flex-start;gap:14px;font-size:15px;font-weight:600}
+.faq-q:hover{background:transparent}
+.faq-q>span{flex:1 1 auto;min-width:0}
+/* numbered badge in front of each question */
+.faq-q::before{content:counter(faq);display:flex;align-items:center;justify-content:center;
+  width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:var(--accent-tint);color:var(--blue-text,var(--accent));
+  font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;transition:background .2s,color .2s}
+.faq-q[aria-expanded="true"]::before{background:var(--accent-fill,var(--accent));color:var(--on-accent,#0B2440)}
+.faq-q .chev{margin-left:auto}
+.faq-q[aria-expanded="true"] .chev{stroke:var(--accent-fill,var(--accent))}
+/* the answer sits under the question text, lined up past the badge */
+.faq-a{padding:0 19px 18px 63px;font-size:14px;color:var(--muted);animation:faq-open .22s ease-out}
+@keyframes faq-open{from{opacity:0;transform:translateY(-6px)}}
+
+/* ---------- empty and error messages ---------- */
+.faq-note{border-radius:11px;background:var(--raised)}
+.faq-note.faq-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:36px 20px 32px;font-size:15px}
+.faq-empty-art{width:120px;height:auto;overflow:visible}
+
+/* ---------- header drawing: a slushie cup asking a question ---------- */
+.help-art{margin-left:auto;flex:0 0 auto}
+.help-cup{width:96px;height:96px;overflow:visible;animation:help-bob 3s ease-in-out infinite}
+.help-cup .cup-body{fill:none;stroke:var(--text);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.help-cup .cup-slush{fill:var(--accent-fill,var(--accent))}
+.help-cup .cup-straw{fill:none;stroke:var(--accent-fill,var(--accent));stroke-width:4;stroke-linecap:round}
+.help-cup .bubble{fill:var(--accent-fill,var(--accent))}
+.help-cup .mark{fill:none;stroke:var(--on-accent,#0B2440);stroke-width:3.4;stroke-linecap:round}
+.help-cup .mark-dot{fill:var(--on-accent,#0B2440)}
+.help-cup .bubble-group{transform-origin:78px 22px;animation:help-pop 3s ease-in-out infinite}
+@keyframes help-bob{50%{transform:translateY(-4px)}}
+@keyframes help-pop{0%,60%,100%{transform:scale(1)}70%{transform:scale(1.12) rotate(-6deg)}}
+
+/* ---------- phone ---------- */
+@media (max-width:700px){
+  .help-art{display:none}
+  .faq-a{padding:0 16px 16px 16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .help-cup,.help-cup .bubble-group,.faq-a{animation:none}
+  .faq-item:hover{transform:none}
+}

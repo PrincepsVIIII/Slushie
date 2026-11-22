@@ -170,6 +170,12 @@ try {
     .faq-a{padding:0 16px 16px}
   }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/help-visuals.css">
 <?php appearance_head(); ?>
 </head>
 <body>
@@ -177,10 +183,7 @@ try {
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -226,6 +229,7 @@ try {
           <h1>Frequently Asked Questions</h1>
           <p>Quick answers to common questions about Slushie</p>
         </div>
+        <div class="help-art" id="help-art" aria-hidden="true"></div>
       </div>
 
       <div class="card faq-list" id="faq-list" aria-live="polite">
@@ -235,6 +239,13 @@ try {
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
@@ -243,6 +254,9 @@ if (menuToggle && menu && sidebar) {
   menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); const c = document.getElementById('menu-close'); if (c) c.focus(); };
   const menuClose = document.getElementById('menu-close');
   if (menuClose) menuClose.onclick = () => menu.close();
+  // The phone bar's "more" button opens the same menu as the top-left menu button.
+  const bottomMore = document.getElementById('bottom-more');
+  if (bottomMore) bottomMore.onclick = () => menuToggle.onclick();
   menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
   menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
@@ -313,6 +327,7 @@ async function load() {
 
 load();
 </script>
+<script type="module" src="frontend/help-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
