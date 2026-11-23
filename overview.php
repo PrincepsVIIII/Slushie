@@ -242,9 +242,9 @@ $monthLbl = strtoupper(date('F Y'));
   .sec-transactions>.card .stub{margin:auto;text-align:center;max-width:300px;padding:18px 0;font-size:13px}
   .sec-transactions>.card .stub::before,.sec-bills .bill-reminders-empty::before{content:"";display:block;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;
     background:var(--surface) center/18px no-repeat}
-  .sec-transactions>.card .stub::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2322C55E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-3-3M17 17H4l3 3'/%3E%3C/svg%3E")}
+  .sec-transactions>.card .stub::before{background:var(--accent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-3-3M17 17H4l3 3'/%3E%3C/svg%3E") center/18px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h13l-3-3M17 17H4l3 3'/%3E%3C/svg%3E") center/18px no-repeat}
   .sec-bills .bill-reminders-empty{text-align:center;padding:18px 0;margin:auto}
-  .sec-bills .bill-reminders-empty::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239B8AFB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E")}
+  .sec-bills .bill-reminders-empty::before{background:var(--accent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center/18px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center/18px no-repeat}
   .sec-transactions>.paycheck-tile{flex:none}
   .sec-calendar{display:flex;flex-direction:column}
   .sec-calendar .calendar-days{flex:1 1 auto;grid-auto-rows:minmax(34px,1fr)}
@@ -405,8 +405,8 @@ $monthLbl = strtoupper(date('F Y'));
            background:var(--accent-tint);color:var(--accent)}
   .tile-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .tile-ic.green{background:rgba(34,197,94,.14);color:var(--success)}
-  .tile-ic.grape{background:rgba(155,138,251,.16);color:var(--grape)}
-  #paycheck-countdown{color:var(--success)}
+  .tile-ic.grape{background:var(--accent-tint);color:var(--accent)}
+  #paycheck-countdown{color:var(--accent)}
   .sec .paycheck-tile{display:flex;flex-direction:column;justify-content:center}
   .sec .paycheck-tile #paycheck-countdown{font-size:44px}
   /* spent: category share bar */
@@ -420,9 +420,9 @@ $monthLbl = strtoupper(date('F Y'));
   .catline{flex-wrap:wrap;row-gap:2px}
   .catline .amt{margin-left:auto}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
-  .dot.over{background:var(--grape)}
+  .dot.over{background:var(--accent)}
   .pill{font-style:normal;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--accent-tint);color:var(--accent)}
-  .pill.over{background:rgba(155,138,251,.18);color:var(--grape)}
+  .pill.over{background:rgba(155,138,251,.18);color:var(--accent)}
   .catrow{margin-bottom:13px}
   .bar{height:6px;border-radius:3px}
   /* recent transactions: initial badge, money in shows green */
@@ -430,35 +430,35 @@ $monthLbl = strtoupper(date('F Y'));
   .txname{flex:1;min-width:0}
   .txav{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
         font-size:13px;font-weight:700;background:var(--accent-tint);color:var(--accent)}
-  .txav.in{background:rgba(34,197,94,.14);color:var(--success)}
+  .txav.in{background:rgba(34,197,94,.14);color:var(--accent)}
   .txrow .amt{font-weight:600}
-  .txrow .amt.in{color:var(--success)}
+  .txrow .amt.in{color:var(--accent)}
   /* bills list: due date as a chip */
   .sec .bill-row{padding:11px 0}
-  .sec .bill-row small{display:block;width:fit-content;margin-top:5px;padding:2px 8px;border-radius:999px;background:rgba(155,138,251,.16);color:var(--grape);font-weight:600;font-size:10px}
+  .sec .bill-row small{display:block;width:fit-content;margin-top:5px;padding:2px 8px;border-radius:999px;background:rgba(155,138,251,.16);color:var(--accent);font-weight:600;font-size:10px}
   .sec .bill-row .amt{font-weight:600}
-  /* reminders: bell + grape tint */
-  .sec .bill-reminder-alert{background:rgba(155,138,251,.12);border:0;border-left:3px solid var(--grape);border-radius:8px;gap:10px;font-size:13px}
-  .sec .bill-reminder-alert::before{content:"";width:16px;height:16px;flex:none;background:var(--grape);
+  /* reminders: bell (should change based on the users chosen theme */
+  .sec .bill-reminder-alert{background:var(--accent-tint);border:0;border-left:3px solid var(--accent);border-radius:8px;gap:10px;font-size:13px}
+  .sec .bill-reminder-alert::before{content:"";width:16px;height:16px;flex:none;background:var(--accent);
     -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center/contain no-repeat;
             mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center/contain no-repeat}
   /* section icon colors */
-  .sec-green .sec-h .ic{background:rgba(34,197,94,.14);color:var(--success)}
-  .sec-grape .sec-h .ic{background:rgba(155,138,251,.16);color:var(--grape)}
+  .sec-green .sec-h .ic{background:var(--accent-tint);color:var(--accent)}
+  .sec-grape .sec-h .ic{background:var(--accent-tint);color:var(--accent)}
   .sec-h h2{font-size:15px;font-weight:600;color:var(--text)}
   /* roast: quote style */
-  #roast-card #roast-text{font-size:15px;font-weight:500;font-style:italic}
+  #roast-card #roast-text{font-size:15px;font-weight:600;font-style:italic}
   #roast-card .roast-ic{stroke:var(--accent)}
   /* calendar: today and amounts */
   .sec.spending-calendar-widget .calendar-day-number{font-weight:600}
 
-  /* tints and colored text use these, so light mode can strengthen them */
+   /* tints and colored text use these, so light mode can strengthen them */
   body{--grape-tint:rgba(155,138,251,.16);--grape-text:#9B8AFB;--blue-text:var(--accent)}
-  .tile-ic.grape,.sec-grape .sec-h .ic,.pill.over{background:var(--grape-tint)}
-  .tile-ic.grape,.sec-grape .sec-h .ic,.pill.over{color:var(--grape-text)}
-  .sec .bill-row small{background:var(--grape-tint);color:var(--grape-text)}
-  .sec .bill-reminder-alert{background:var(--grape-tint)}
-  .sec-h a,.card .ch a,.bills-widget .manage,.pill:not(.over),.tile-ic:not(.green):not(.grape),.sec-h .ic{color:var(--blue-text)}
+  .pill.over{background:var(--accent-tint);color:var(--blue-text)}
+  .sec .bill-row small{background:var(--accent-tint);color:var(--blue-text)}
+  .sec .bill-reminder-alert{background:var(--accent-tint)}
+  .sec-h a,.card .ch a,.bills-widget .manage,.pill,.tile-ic,.sec-h .ic{color:var(--blue-text)}
+  .tile-ic,.sec-h .ic{background:var(--accent-tint)}
 
   /* Slushie Roast banner: icon | title over roast | button, all centered on one line */
   #roast-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:16px;row-gap:2px;align-items:center;padding:18px 20px}
@@ -569,16 +569,16 @@ $monthLbl = strtoupper(date('F Y'));
 
   /* Paycheck countdown, visual pass: green tint, cash icon badge, big number. Still one slim row. */
   .sec .paycheck-tile{grid-template-columns:auto 1fr auto;column-gap:14px;padding:12px 16px;
-    background:color-mix(in srgb,var(--success) 10%,var(--raised));border:1px solid color-mix(in srgb,var(--success) 35%,transparent)}
+        background:color-mix(in srgb,var(--accent) 10%,var(--raised));border:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
   .sec .paycheck-tile .tile-ic{display:flex;position:static;grid-column:1;grid-row:1 / 3;width:42px;height:42px;border-radius:50%;
-    background:var(--success);color:#06210f}
+        background:var(--accent);color:var(--on-accent)}
   .sec .paycheck-tile .tile-ic svg{width:22px;height:22px}
-  .sec .paycheck-tile .lbl{grid-column:2;color:var(--success)}
+    .sec .paycheck-tile .lbl{grid-column:2;color:var(--accent)}
   .sec .paycheck-tile #paycheck-countdown-sub{grid-column:2}
   .sec .paycheck-tile #paycheck-countdown{grid-column:3;font-size:34px}
   .sec .paycheck-tile #paycheck-countdown.unconfigured{font-size:14px;font-weight:600;color:var(--text)}
-  .sec .paycheck-tile:hover{border-color:var(--success)}
-  :root[data-mode="light"] .sec .paycheck-tile .lbl,:root[data-mode="light"] .sec .paycheck-tile #paycheck-countdown.configured{color:#15803D}
+  .sec .paycheck-tile:hover{border-color:var(--accent)}
+  :root[data-mode="light"] .sec .paycheck-tile .lbl,:root[data-mode="light"] .sec .paycheck-tile #paycheck-countdown.configured{color:var(--accent)}
 
   /* Slushie Roast: a gray section box like the rest of the page, in both modes */
   #roast-card{background:var(--surface);color:var(--text)}
