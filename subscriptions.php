@@ -318,6 +318,7 @@ try {
                   <th scope="col">Subscription Name</th>
                   <th scope="col">Amount</th>
                   <th scope="col">Billing Period</th>
+                  <th scope="col"><span hidden>Actions</span></th>
                 </tr>
               </thead>
               <tbody id="subscriptions-tbody">
@@ -326,6 +327,9 @@ try {
                     <td class="sub-name"><a href="#sub-details" class="sub-link"><?= e($s['name']) ?></a></td>
                     <td class="sub-amount"><?= e($s['amount_formatted']) ?></td>
                     <td class="sub-period"><?= e($s['billing_period']) ?></td>
+                    <td class="sub-actions">
+                      <button type="button" class="btn sm" data-action="edit" aria-label="Edit <?= e($s['name']) ?>">Edit</button>
+                    </td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -365,7 +369,7 @@ try {
           </div>
         </div>
         <div class="details-actions">
-          <button type="button" class="btn primary sm" id="btn-modify-subscription">Modify</button>
+          <button type="button" class="btn primary sm" id="btn-modify-subscription">Edit</button>
           <button type="button" class="btn sm danger" id="btn-delete-subscription" aria-label="Remove subscription">Remove</button>
         </div>
       </section>
@@ -413,7 +417,7 @@ try {
 <!-- ==================== MODIFY SUBSCRIPTION MODAL ==================== -->
 <div class="modal" id="modify-modal" role="dialog" aria-modal="true" aria-labelledby="modify-modal-title" hidden>
   <div class="modal-box">
-    <h2 id="modify-modal-title">Modify Subscription</h2>
+    <h2 id="modify-modal-title">Edit Subscription</h2>
     <p class="modal-sub">Update cost, billing frequency, or next payment date.</p>
     <div class="modal-error" id="modify-error" role="alert" hidden></div>
     <form id="modify-form" novalidate>
@@ -614,9 +618,20 @@ import * as Money from './frontend/money.js';
       tdPeriod.className = 'sub-period';
       tdPeriod.textContent = s.billing_period || s.billingFrequency;
 
+      var tdActions = document.createElement('td');
+      tdActions.className = 'sub-actions';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn sm';
+      editBtn.textContent = 'Edit';
+      editBtn.setAttribute('data-action', 'edit');
+      editBtn.setAttribute('aria-label', 'Edit ' + (s.name || ''));
+      tdActions.appendChild(editBtn);
+
       tr.appendChild(tdName);
       tr.appendChild(tdAmount);
       tr.appendChild(tdPeriod);
+      tr.appendChild(tdActions);
 
       tbody.appendChild(tr);
     });
@@ -659,13 +674,19 @@ import * as Money from './frontend/money.js';
       var sub = subscriptionsList.find(function (item) {
         return String(item.id) === String(subId);
       });
-      if (sub) {
-        showDetails(sub);
+      if (!sub) return;
+      // The Edit button on a row acts on that subscription only
+      if (e.target.closest('button[data-action="edit"]')) {
+        currentSelectedSub = sub;
+        openModifyWindow(sub);
+        return;
       }
+      showDetails(sub);
     });
 
     tbody.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target.closest('button')) return; // let the row's Edit button use its own click
         var row = e.target.closest('.sub-row');
         if (!row) return;
         e.preventDefault();
@@ -795,18 +816,23 @@ import * as Money from './frontend/money.js';
     });
   }
 
-  // Modify Subscription Handlers
+  // Opens the Edit window for one subscription (from a row or the details card)
+  function openModifyWindow(sub) {
+    modifyError.hidden = true;
+    modifyId.value = sub.id;
+    modifyName.value = sub.name;
+    Money.prefill(modifyCost, sub.displayAmount);
+    modifyFreq.value = (sub.billingFrequency || sub.billing_period || 'monthly').toLowerCase();
+    modifyDate.value = sub.startDate || sub.start_date || '';
+    modifyModal.hidden = false;
+    modifyCost.focus();
+  }
+
+  // Edit Subscription Handlers
   if (btnModify) {
     btnModify.addEventListener('click', function () {
       if (!currentSelectedSub) return;
-      modifyError.hidden = true;
-      modifyId.value = currentSelectedSub.id;
-      modifyName.value = currentSelectedSub.name;
-      Money.prefill(modifyCost, currentSelectedSub.displayAmount);
-      modifyFreq.value = (currentSelectedSub.billingFrequency || currentSelectedSub.billing_period || 'monthly').toLowerCase();
-      modifyDate.value = currentSelectedSub.startDate || currentSelectedSub.start_date || '';
-      modifyModal.hidden = false;
-      modifyCost.focus();
+      openModifyWindow(currentSelectedSub);
     });
   }
 
