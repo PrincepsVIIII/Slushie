@@ -424,6 +424,11 @@ $monthLbl = strtoupper(date('F Y'));
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.sm{padding:5px 11px;font-size:12px}
+  /* Edit and Remove buttons look like the Wish List ones */
+  .act .btn{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px}
+  .act .btn.danger{color:var(--accent);background:var(--raised);border-color:var(--border)}
+  .act .btn.danger:hover{background:var(--raised);border-color:var(--accent);filter:brightness(1.12)}
+  @media (max-width:600px){.act .btn{min-height:44px}}
   .btn.danger{color:var(--accent)}
 
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);

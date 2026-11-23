@@ -135,6 +135,36 @@ Run the shared development seed with `php db/db-seed.php`, or load the projectio
 
 Import the collection and set `base_url` to the app root without a trailing slash. Set `projection_password` to `Slushie2026!` for a freshly seeded account. If the account already exists, use its current password. Run the collection in order with the cookie jar enabled and automatic redirects disabled for login. The collection discovers the base year and account IDs from the API. [Future projections Postman collection](backend/tests/Task_215.postman_collection.json)
 
+### Overview collection
+
+[Task 351 - Overview backend](backend/tests/Task_351.postman_collection.json) automates the six Overview backend cases with 39 requests. It assumes [the Overview SQL seed](db/seed-overview-tests.sql) has already been run against the target database. The three accounts are `overviewdev`, `edgesdev`, and `emptydev`, with password `Slushie2026!`. The collection does not create accounts or load/reset fixtures.
+
+Set `base_url` to the application root without `/api` or a trailing slash. Set `edges_user_id` to the ID returned by:
+
+~~~sql
+SELECT id FROM users WHERE username = 'edgesdev';
+~~~
+
+Run the entire collection in order with the cookie jar enabled. Redirect following is disabled in the requests so login/logout `303` responses can be checked. The final request disables cookies to check anonymous access. The assertions inspect the real `overview.php` HTML and the existing transactions API; there is no Overview JSON endpoint. SQL-only properties such as the missing bank category are supplied by the seed, while Postman checks their visible effect on category totals.
+
+Test 1 changes the seeded housing amount from `190.00` to `390.00` through the transactions API, checks persistence after a new login, and restores `190.00`. Let the collection finish after assertion failures so restoration runs; do not use `--bail`. If interrupted before restoration, rerun the seed or restore that fixture before another run:
+
+~~~sql
+UPDATE transactions
+SET amount = 190.00
+WHERE description = 'UB CAMPUS HOUSING'
+  AND user_id = (SELECT id FROM users WHERE username = 'overviewdev');
+~~~
+
+With Newman installed, the same collection can be run from the repository root:
+
+~~~sh
+newman run backend/tests/Task_351.postman_collection.json \
+  --env-var 'base_url=http://localhost/CSE442/2026-Fall/cse-442q' \
+  --env-var 'edges_user_id=REPLACE_WITH_SEEDED_ID' \
+  --ignore-redirects
+~~~
+
 ### Upcoming bills collection
 
 [`backend/tests/Task_209.postman_collection.json`](backend/tests/Task_209.postman_collection.json) creates and checks the bill fixtures through the API. Use an empty, dedicated `bob` test account in a database whose bills table has the recurrence columns. Create `bob` once through `/api/signup.php` if needed, then set `base_url` and `bob_password` in a private Postman environment. Run the collection in order with Postman's cookie jar enabled and without automatically following the login redirect. The collection calculates due dates from the current New York date, runs the six original bill cases and two recurrence cases, checks validation and cross-user ownership, and deletes its fixtures at the end. For the cross-user checks, also create an empty, dedicated second test account and set `other_username` and `other_password` in the environment.

@@ -1,0 +1,2495 @@
+{
+  "info": {
+    "name": "Task 351 - Overview backend",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Automates the six Overview backend card tests against the real server-rendered overview.php route. Assumes db/seed-overview-tests.sql was run beforehand against the existing team schema. Run the full collection in order with the cookie jar enabled. Set base_url to the application root without a trailing slash and edges_user_id to the seeded edgesdev user ID (SELECT id FROM users WHERE username = 'edgesdev';). The password for all three accounts is Slushie2026!. The collection never seeds or resets the database. Test 1 discovers the housing transaction, changes its amount through the existing transactions API, verifies persistence across a new login, and restores 190.00. Later requests continue after assertion failures so normal cleanup can run; do not use --bail. If interrupted before restoration, restore the housing amount or rerun the seed before the next run. SQL-only properties such as bank_category=NULL are seed preconditions; transaction API and rendered HTML assertions check their externally visible effect."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q",
+      "type": "string"
+    },
+    {
+      "key": "overview_password",
+      "value": "Slushie2026!",
+      "type": "string"
+    },
+    {
+      "key": "edges_user_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Test 1 - Database totals, update, persistence and restore",
+      "item": [
+        {
+          "name": "01 - Start with a clean session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "['overview_351_housing_id','overview_351_csrf','overview_351_edges_snapshot'].forEach(key => pm.collectionVariables.unset(key));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Log in as overviewdev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "overviewdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - Discover and verify the seeded housing transaction",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_housing_id');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON transaction data', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "const cents = value => {",
+                  "    pm.expect(value).to.match(/^-?\\d+\\.\\d{2}$/);",
+                  "    return Number(value.replace('.', ''));",
+                  "};",
+                  "",
+                  "const housingRows = rows.filter(row => row.description === 'UB CAMPUS HOUSING');",
+                  "pm.test('Exactly one current-month housing fixture exists', () => {",
+                  "    pm.expect(housingRows).to.have.lengthOf(1);",
+                  "    pm.expect(housingRows[0].date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "});",
+                  "const month = housingRows.length === 1 ? housingRows[0].date.slice(0, 7) : '';",
+                  "const spending = rows.filter(row => row.date.slice(0, 7) === month && row.isSpending === true);",
+                  "const totals = {};",
+                  "spending.forEach(row => { totals[row.category] = (totals[row.category] || 0) + cents(row.amount); });",
+                  "const net = spending.reduce((sum, row) => sum + cents(row.amount), 0);",
+                  "",
+                  "pm.test('overviewdev has exactly 20 USD fixtures and baseline net spending', () => {",
+                  "    pm.expect(rows).to.have.lengthOf(20);",
+                  "    rows.forEach(row => pm.expect(row.currency).to.eql('USD'));",
+                  "    pm.expect(net).to.eql(128400);",
+                  "    pm.expect(totals).to.eql({'Housing and bills':72000,'Groceries':31200,'Eating out':18600,'Transport':6600});",
+                  "    pm.expect(housingRows[0].amount).to.eql('190.00');",
+                  "});",
+                  "if (housingRows.length === 1 && housingRows[0].amount === '190.00' && rows.length === 20 && net === 128400) {",
+                  "    pm.collectionVariables.set('overview_351_housing_id', String(housingRows[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "04 - Overview reads the baseline database figures",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Housing and bills\": \"720.00 USD\", \"Groceries\": \"312.00 USD\", \"Eating out\": \"186.00 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 1,284.00 USD', () => pm.expect(fullTotal).to.eql(\"1,284.00 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "05 - Get the current session CSRF token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/csrf.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "csrf.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 with a session CSRF token', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().csrfToken).to.match(/^[a-f0-9]{64}$/);",
+                  "});",
+                  "const token = pm.response.json().csrfToken;",
+                  "if (typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)) pm.collectionVariables.set('overview_351_csrf', token);"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "06 - Change housing from 190.00 to 390.00",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{overview_351_csrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php?id={{overview_351_housing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{overview_351_housing_id}}"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"390.00\",\n  \"inputCurrency\": \"USD\",\n  \"applyTo\": \"one\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[1-9]\\d*$/.test(pm.collectionVariables.get('overview_351_housing_id') || '')) {",
+                  "    pm.test('A verified seeded housing ID is required', () => { throw new Error('Run the full collection against db/seed-overview-tests.sql fixtures.'); });",
+                  "    pm.execution.skipRequest();",
+                  "}",
+                  "",
+                  "if (!/^[a-f0-9]{64}$/.test(pm.collectionVariables.get('overview_351_csrf') || '')) {",
+                  "    pm.test('A CSRF token from the current session is required', () => { throw new Error('The preceding CSRF request must succeed.'); });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON housing transaction', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const row = pm.response.json();",
+                  "pm.test('Only the discovered housing fixture is addressed', () => {",
+                  "    pm.expect(String(row.id)).to.eql(pm.collectionVariables.get('overview_351_housing_id'));",
+                  "    pm.expect(row.description).to.eql('UB CAMPUS HOUSING');",
+                  "    pm.expect(row.category).to.eql('Housing and bills');",
+                  "    pm.expect(row.amount).to.eql('390.00');",
+                  "    pm.expect(row.currency).to.eql('USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "07 - Read back the persisted housing amount",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php?id={{overview_351_housing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{overview_351_housing_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[1-9]\\d*$/.test(pm.collectionVariables.get('overview_351_housing_id') || '')) {",
+                  "    pm.test('A verified seeded housing ID is required', () => { throw new Error('Run the full collection against db/seed-overview-tests.sql fixtures.'); });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON housing transaction', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const row = pm.response.json();",
+                  "pm.test('Only the discovered housing fixture is addressed', () => {",
+                  "    pm.expect(String(row.id)).to.eql(pm.collectionVariables.get('overview_351_housing_id'));",
+                  "    pm.expect(row.description).to.eql('UB CAMPUS HOUSING');",
+                  "    pm.expect(row.category).to.eql('Housing and bills');",
+                  "    pm.expect(row.amount).to.eql('390.00');",
+                  "    pm.expect(row.currency).to.eql('USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "08 - Overview reads the updated database figures",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Housing and bills\": \"920.00 USD\", \"Groceries\": \"312.00 USD\", \"Eating out\": \"186.00 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 1,484.00 USD', () => pm.expect(fullTotal).to.eql(\"1,484.00 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "09 - Log out before checking persistence",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "10 - Open a new authenticated session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "overviewdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "11 - The updated figures survive a new login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Housing and bills\": \"920.00 USD\", \"Groceries\": \"312.00 USD\", \"Eating out\": \"186.00 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 1,484.00 USD', () => pm.expect(fullTotal).to.eql(\"1,484.00 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "12 - Refresh the CSRF token after the new login",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/csrf.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "csrf.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 with a session CSRF token', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().csrfToken).to.match(/^[a-f0-9]{64}$/);",
+                  "});",
+                  "const token = pm.response.json().csrfToken;",
+                  "if (typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)) pm.collectionVariables.set('overview_351_csrf', token);"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "13 - Restore housing to 190.00",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{overview_351_csrf}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php?id={{overview_351_housing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{overview_351_housing_id}}"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"190.00\",\n  \"inputCurrency\": \"USD\",\n  \"applyTo\": \"one\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[1-9]\\d*$/.test(pm.collectionVariables.get('overview_351_housing_id') || '')) {",
+                  "    pm.test('A verified seeded housing ID is required', () => { throw new Error('Run the full collection against db/seed-overview-tests.sql fixtures.'); });",
+                  "    pm.execution.skipRequest();",
+                  "}",
+                  "",
+                  "if (!/^[a-f0-9]{64}$/.test(pm.collectionVariables.get('overview_351_csrf') || '')) {",
+                  "    pm.test('A CSRF token from the current session is required', () => { throw new Error('The preceding CSRF request must succeed.'); });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON housing transaction', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const row = pm.response.json();",
+                  "pm.test('Only the discovered housing fixture is addressed', () => {",
+                  "    pm.expect(String(row.id)).to.eql(pm.collectionVariables.get('overview_351_housing_id'));",
+                  "    pm.expect(row.description).to.eql('UB CAMPUS HOUSING');",
+                  "    pm.expect(row.category).to.eql('Housing and bills');",
+                  "    pm.expect(row.amount).to.eql('190.00');",
+                  "    pm.expect(row.currency).to.eql('USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "14 - Read back the restored housing amount",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php?id={{overview_351_housing_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{overview_351_housing_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^[1-9]\\d*$/.test(pm.collectionVariables.get('overview_351_housing_id') || '')) {",
+                  "    pm.test('A verified seeded housing ID is required', () => { throw new Error('Run the full collection against db/seed-overview-tests.sql fixtures.'); });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON housing transaction', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const row = pm.response.json();",
+                  "pm.test('Only the discovered housing fixture is addressed', () => {",
+                  "    pm.expect(String(row.id)).to.eql(pm.collectionVariables.get('overview_351_housing_id'));",
+                  "    pm.expect(row.description).to.eql('UB CAMPUS HOUSING');",
+                  "    pm.expect(row.category).to.eql('Housing and bills');",
+                  "    pm.expect(row.amount).to.eql('190.00');",
+                  "    pm.expect(row.currency).to.eql('USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "15 - Overview returns to its original figures",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Housing and bills\": \"720.00 USD\", \"Groceries\": \"312.00 USD\", \"Eating out\": \"186.00 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 1,284.00 USD', () => pm.expect(fullTotal).to.eql(\"1,284.00 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ],
+      "description": "Uses the existing PATCH transactions API for the manual SQL amount change and restores it in the same run. Run the whole folder so cleanup executes even if an assertion fails."
+    },
+    {
+      "name": "Test 2 - Category totals and Other",
+      "item": [
+        {
+          "name": "01 - Log out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Log in as edgesdev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "edgesdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - Read database-backed category fixtures",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON transaction data', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "const cents = value => {",
+                  "    pm.expect(value).to.match(/^-?\\d+\\.\\d{2}$/);",
+                  "    return Number(value.replace('.', ''));",
+                  "};",
+                  "",
+                  "const housingRows = rows.filter(row => row.description === 'UB CAMPUS HOUSING');",
+                  "pm.test('Exactly one current-month housing fixture exists', () => {",
+                  "    pm.expect(housingRows).to.have.lengthOf(1);",
+                  "    pm.expect(housingRows[0].date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "});",
+                  "const month = housingRows.length === 1 ? housingRows[0].date.slice(0, 7) : '';",
+                  "const spending = rows.filter(row => row.date.slice(0, 7) === month && row.isSpending === true);",
+                  "const totals = {};",
+                  "spending.forEach(row => { totals[row.category] = (totals[row.category] || 0) + cents(row.amount); });",
+                  "const net = spending.reduce((sum, row) => sum + cents(row.amount), 0);",
+                  "",
+                  "pm.test('edgesdev has exactly 34 USD fixtures', () => {",
+                  "    pm.expect(rows).to.have.lengthOf(34);",
+                  "    rows.forEach(row => pm.expect(row.currency).to.eql('USD'));",
+                  "});",
+                  "pm.test('Current-month net spending and category sums agree to the cent', () => {",
+                  "    pm.expect(net).to.eql(263271);",
+                  "    pm.expect(totals).to.eql({'Other':126927,'Housing and bills':72000,'Groceries':34955,'Eating out':22789,'Transport':6600});",
+                  "});",
+                  "",
+                  "const expectedOther = {'SQ *UNLABELED VENDOR':'17.25','REDDYBIKESHA*REBUFFALO':'5.46','BEST BUY 00412':'1234.56'};",
+                  "pm.test('All three Other fixtures remain included in spending', () => {",
+                  "    Object.entries(expectedOther).forEach(([description, amount]) => {",
+                  "        const matches = rows.filter(row => row.description === description);",
+                  "        pm.expect(matches, description).to.have.lengthOf(1);",
+                  "        pm.expect(matches[0].category).to.eql('Other');",
+                  "        pm.expect(matches[0].amount).to.eql(amount);",
+                  "        pm.expect(matches[0].isSpending).to.eql(true);",
+                  "    });",
+                  "});",
+                  "pm.collectionVariables.set('overview_351_edges_snapshot', JSON.stringify({net, totals}));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "04 - Overview displays all five matching category totals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Other\": \"1,269.27 USD\", \"Housing and bills\": \"720.00 USD\", \"Groceries\": \"349.55 USD\", \"Eating out\": \"227.89 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 2,632.71 USD', () => pm.expect(fullTotal).to.eql(\"2,632.71 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});",
+                  "pm.test('The transaction snapshot also totals 2632.71', () => pm.expect(JSON.parse(pm.collectionVariables.get('overview_351_edges_snapshot')).net).to.eql(263271));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ],
+      "description": "The seed supplies the NULL bank_category fixture. The public transactions API omits bank_category; this folder verifies that row is still returned as Other/isSpending and counted in the rendered category total."
+    },
+    {
+      "name": "Test 3 - Refunds, payments and out-of-month rows",
+      "item": [
+        {
+          "name": "01 - Log out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Log in as edgesdev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "edgesdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - Verify the four edge-case rows and signed net spending",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON transaction data', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "const cents = value => {",
+                  "    pm.expect(value).to.match(/^-?\\d+\\.\\d{2}$/);",
+                  "    return Number(value.replace('.', ''));",
+                  "};",
+                  "",
+                  "const housingRows = rows.filter(row => row.description === 'UB CAMPUS HOUSING');",
+                  "pm.test('Exactly one current-month housing fixture exists', () => {",
+                  "    pm.expect(housingRows).to.have.lengthOf(1);",
+                  "    pm.expect(housingRows[0].date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "});",
+                  "const month = housingRows.length === 1 ? housingRows[0].date.slice(0, 7) : '';",
+                  "const spending = rows.filter(row => row.date.slice(0, 7) === month && row.isSpending === true);",
+                  "const totals = {};",
+                  "spending.forEach(row => { totals[row.category] = (totals[row.category] || 0) + cents(row.amount); });",
+                  "const net = spending.reduce((sum, row) => sum + cents(row.amount), 0);",
+                  "",
+                  "pm.test('edgesdev has exactly 34 USD fixtures', () => {",
+                  "    pm.expect(rows).to.have.lengthOf(34);",
+                  "    rows.forEach(row => pm.expect(row.currency).to.eql('USD'));",
+                  "});",
+                  "pm.test('Current-month net spending and category sums agree to the cent', () => {",
+                  "    pm.expect(net).to.eql(263271);",
+                  "    pm.expect(totals).to.eql({'Other':126927,'Housing and bills':72000,'Groceries':34955,'Eating out':22789,'Transport':6600});",
+                  "});",
+                  "",
+                  "const special = rows.filter(row => cents(row.amount) < 0 || row.isSpending === false || row.date.slice(0, 7) !== month);",
+                  "pm.test('Exactly the four expected edge-case rows exist', () => {",
+                  "    pm.expect(special).to.have.lengthOf(4);",
+                  "    pm.expect(special.map(row => [row.description,row.amount]).sort()).to.eql([",
+                  "        ['CAPITAL ONE MOBILE PYMT','-500.00'], ['FUTURE DATED CHARGE','42.00'],",
+                  "        ['WEGMANS #0342','-22.45'], ['WEGMANS #0342','500.00']",
+                  "    ]);",
+                  "});",
+                  "pm.test('The refund subtracts 22.45 and the payment is excluded', () => {",
+                  "    const refund = rows.find(row => row.merchant === 'WEGMANS #0342' && row.amount === '-22.45');",
+                  "    const payment = rows.find(row => row.description === 'CAPITAL ONE MOBILE PYMT');",
+                  "    pm.expect(refund.date.slice(0,7)).to.eql(month);",
+                  "    pm.expect(refund.isSpending).to.eql(true);",
+                  "    pm.expect(payment.date.slice(0,7)).to.eql(month);",
+                  "    pm.expect(payment.amount).to.eql('-500.00');",
+                  "    pm.expect(payment.isSpending).to.eql(false);",
+                  "});",
+                  "pm.test('The older purchase and future charge fall outside the fixture month', () => {",
+                  "    const older = rows.find(row => row.merchant === 'WEGMANS #0342' && row.amount === '500.00');",
+                  "    const future = rows.find(row => row.description === 'FUTURE DATED CHARGE');",
+                  "    pm.expect(older.date < month + '-01').to.eql(true);",
+                  "    pm.expect(future.date.slice(0,7) > month).to.eql(true);",
+                  "    pm.expect(future.amount).to.eql('42.00');",
+                  "    pm.expect(spending).to.have.lengthOf(31);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "04 - Overview excludes the incorrect totals and preserves refund cents",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Other\": \"1,269.27 USD\", \"Housing and bills\": \"720.00 USD\", \"Groceries\": \"349.55 USD\", \"Eating out\": \"227.89 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 2,632.71 USD', () => pm.expect(fullTotal).to.eql(\"2,632.71 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});",
+                  "",
+                  "pm.test('The spending total is neither payment-inclusive nor an absolute-value refund sum', () => {",
+                  "    pm.expect(fullTotal).not.to.eql('2,132.71 USD');",
+                  "    pm.expect(fullTotal).not.to.eql('2,677.61 USD');",
+                  "    pm.expect(amounts.Groceries).not.to.eql('849.55 USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test 4 - Empty account",
+      "item": [
+        {
+          "name": "01 - Log out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Log in as emptydev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "emptydev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - The account has no transaction records",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/transactions.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "transactions.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 JSON transaction data', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "const cents = value => {",
+                  "    pm.expect(value).to.match(/^-?\\d+\\.\\d{2}$/);",
+                  "    return Number(value.replace('.', ''));",
+                  "};",
+                  "",
+                  "pm.test('No transactions exist', () => pm.expect(rows).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "04 - Overview returns zero and its empty state",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {};",
+                  "pm.test('Full spending total is 0.00 USD', () => pm.expect(fullTotal).to.eql(\"0.00 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});",
+                  "",
+                  "pm.test('The empty message and Import transactions link are present', () => {",
+                  "    pm.expect(card.text()).to.include('No spending to show yet. Import your transactions to get started.');",
+                  "    pm.expect(card.find('a[href=\"transactions.php?import=1\"]').text().trim()).to.eql('Import transactions');",
+                  "});",
+                  "pm.test('Other accounts spending does not leak into the response', () => {",
+                  "    pm.expect(raw).not.to.include('1,284.00 USD');",
+                  "    pm.expect(raw).not.to.include('2,632.71 USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test 5 - Session isolation",
+      "item": [
+        {
+          "name": "01 - Log out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Log in as overviewdev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "overviewdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - Foreign query parameters cannot select edgesdev",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php?user_id={{edges_user_id}}&username=edgesdev",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ],
+              "query": [
+                {
+                  "key": "user_id",
+                  "value": "{{edges_user_id}}"
+                },
+                {
+                  "key": "username",
+                  "value": "edgesdev"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = String(pm.variables.get('edges_user_id') || '');",
+                  "if (!/^[1-9]\\d*$/.test(id)) {",
+                  "    pm.test('Set edges_user_id to the seeded edgesdev database ID', () => { throw new Error(\"Run SELECT id FROM users WHERE username = 'edgesdev'; in phpMyAdmin and set edges_user_id.\"); });",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Housing and bills\": \"720.00 USD\", \"Groceries\": \"312.00 USD\", \"Eating out\": \"186.00 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 1,284.00 USD', () => pm.expect(fullTotal).to.eql(\"1,284.00 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});",
+                  "pm.test('edgesdev total is not returned for overviewdev', () => pm.expect(fullTotal).not.to.eql('2,632.71 USD'));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "04 - Log out of overviewdev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "05 - Log in as edgesdev",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "edgesdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "06 - Changing the session selects edgesdev spending",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const htmlParser = require('cheerio');",
+                  "const raw = pm.response.text();",
+                  "const $ = htmlParser.load(raw);",
+                  "const tile = $('.tile-spent[data-owner=\"163\"]');",
+                  "const fullTotal = tile.find('.big').first().text().trim();",
+                  "const card = $('.card[data-owner=\"163\"]').filter((i, el) => $(el).find('.ch h2').text().trim() === \"This month's spending\");",
+                  "const amounts = {};",
+                  "const order = [];",
+                  "card.find('.catrow').each((i, el) => {",
+                  "    const row = $(el);",
+                  "    const category = row.find('.cat-ic[data-category]').attr('data-category');",
+                  "    const amount = row.find('.amt').first().clone().children().remove().end().text().trim();",
+                  "    order.push(category);",
+                  "    amounts[category] = amount;",
+                  "});",
+                  "pm.test('HTTP 200 HTML from the real Overview route', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "});",
+                  "pm.test('Personal spending is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('Spending tile and category card each appear once', () => {",
+                  "    pm.expect(tile.length).to.eql(1);",
+                  "    pm.expect(card.length).to.eql(1);",
+                  "});",
+                  "pm.test('No PHP diagnostics or spending database error', () => {",
+                  "    pm.expect($.root().text()).not.to.match(/\\b(?:Warning|Notice|Fatal error):/);",
+                  "    pm.expect(raw).not.to.include('Could not load your spending right now.');",
+                  "});",
+                  "pm.test('Category rows are not duplicated', () => pm.expect(order.length).to.eql(Object.keys(amounts).length));",
+                  "",
+                  "const expected = {\"Other\": \"1,269.27 USD\", \"Housing and bills\": \"720.00 USD\", \"Groceries\": \"349.55 USD\", \"Eating out\": \"227.89 USD\", \"Transport\": \"66.00 USD\"};",
+                  "pm.test('Full spending total is 2,632.71 USD', () => pm.expect(fullTotal).to.eql(\"2,632.71 USD\"));",
+                  "",
+                  "pm.test('Category names, amounts, cents and descending order match the fixture', () => {",
+                  "    pm.expect(amounts).to.eql(expected);",
+                  "    pm.expect(order).to.eql(Object.keys(expected));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test 6 - Logged-out and cookieless access",
+      "item": [
+        {
+          "name": "01 - Log out of the previous account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "02 - Log in before the logout check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/login.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "login.php"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "overviewdev",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{overview_password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('overview_351_csrf');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/overview.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "03 - Log out and expire the session cookie",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/logout.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "logout.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 without following the redirect', () => pm.response.to.have.status(303));",
+                  "pm.test('Redirect target matches the application base path', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "04 - Overview redirects after logout",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 to the login page', () => {",
+                  "    pm.response.to.have.status(303);",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});",
+                  "pm.test('The redirect response contains no personal spending', () => {",
+                  "    pm.expect(pm.response.text()).not.to.include('tile-spent');",
+                  "    pm.expect(pm.response.text()).not.to.include('1,284.00 USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "05 - The session API returns 401 and authenticated false",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/session.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "session.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401 JSON', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});",
+                  "pm.test('The session is unauthenticated', () => pm.expect(pm.response.json()).to.eql({authenticated:false}));"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "06 - Overview also redirects with the cookie jar disabled",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/overview.php",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "overview.php"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 303 to the login page', () => {",
+                  "    pm.response.to.have.status(303);",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql(require('url').parse(pm.variables.get('base_url')).pathname.replace(/\\/$/, '') + '/frontend/login.php');",
+                  "});",
+                  "pm.test('The redirect response contains no personal spending', () => {",
+                  "    pm.expect(pm.response.text()).not.to.include('tile-spent');",
+                  "    pm.expect(pm.response.text()).not.to.include('1,284.00 USD');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [],
+          "protocolProfileBehavior": {
+            "followRedirects": false,
+            "disableCookies": true
+          }
+        }
+      ]
+    }
+  ]
+}

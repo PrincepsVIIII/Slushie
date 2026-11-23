@@ -67,9 +67,12 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .nav a:hover{background:var(--side-hover);color:var(--side-strong)}
   .nav a.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--side-strong);font-weight:600}
   .nav a.sub{padding-left:38px;font-size:13px}
-  /* Financial Planning and Wish List are part of Goals: their sidebar links only show while you're in Goals */
-  .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
-    a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+  /* Financial Planning and Wish List are part of Goals: in the desktop sidebar their links only show while you're in Goals.
+     The ☰ menu (980px and below) always lists every page and sub-page. */
+  @media (min-width:981px){
+    .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+      a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+  }
   .side .nav button{display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:8px 10px;
               border-radius:7px;color:var(--side-text);width:100%;background:none;
               border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer;
@@ -177,33 +180,15 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
     .secs{grid-template-columns:minmax(0,1fr)}
   }
 
-  @media (min-width:701px) and (max-width:980px){
-    /* tablet: icon-only sidebar matching Overview */
-    .shell>.side,.side{display:flex!important;width:68px;flex:0 0 68px;padding:16px 0;align-items:center}
-    .side .brand{padding:0 0 18px;justify-content:center}
-    .side .brand .wordmark{display:none}
-    .side .brand .cup-mark{display:block}
-    .side h6,.side .ws,.side .nav a.sub,.side .who div{display:none}
-    .side .nav{padding:0 10px;align-items:center}
-    .side .nav a,.side .nav button{font-size:0;justify-content:center;width:44px;height:40px;padding:0;gap:0}
-    .side .nav .ic{width:20px;height:20px;flex:0 0 20px;opacity:1}
-    .side .who{justify-content:center;margin:12px 0 0}
-    .menu-toggle{display:none!important}
-    .shell{background:linear-gradient(90deg,var(--sidebar) 0 68px,transparent 68px)}
+  /* phones and tablets (980px and below): slushie-theme.css hides the sidebar and shows
+     the ☰ menu button, which opens the full menu. There is no bottom bar. */
+  @media (max-width:980px){
+    .shell>.side,.side{display:none}
+    .menu-toggle{display:inline-flex}
   }
 
   @media (max-width:700px){
-    .shell>.side,.side{display:none}
-    .topbar #menu-toggle,#menu-toggle{display:none!important}
-    .bottom-nav{display:flex;justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:20;
-      background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
-    .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
-      color:#C9D3E3;background:none;border:0;cursor:pointer}
-    .bottom-nav a.on{color:#fff;background:color-mix(in srgb,var(--accent) 28%,transparent)}
-    .bottom-nav .ic{width:22px;height:22px;flex:0 0 22px;opacity:1;fill:none}
-    .bottom-nav svg{width:22px;height:22px;fill:currentColor}
-    .bottom-nav .ic{fill:none}
-    .wrap{padding:16px 12px 110px;max-width:100%}
+    .wrap{padding:16px 12px;max-width:100%}
     .sec{padding:14px;border-radius:14px}
     .sec .card{padding:14px;border-radius:10px}
     .info-row{flex-direction:column;align-items:flex-start;gap:4px;padding:10px 0}

@@ -265,9 +265,8 @@ try {
   }
 
   /* ---------------- #263: Categorization page ---------------- */
-  .crumbs{color:var(--subtle);font-size:12px;margin-bottom:14px;display:flex;gap:8px}
-  .crumbs a:hover{color:var(--text)}
-  .crumbs span:last-child{color:var(--muted)}
+  .topbar .crumb{color:var(--subtle)}
+  .topbar .crumb b{color:var(--text);font-weight:500}
   .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
   .sec-head h2{font-size:18px;font-weight:600}
   .sec-sub{color:var(--muted);font-size:13px;margin-bottom:16px}
@@ -375,15 +374,13 @@ try {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           <span>Menu</span>
         </button>
-        <span>Categorized</span>
+        <span class="page-name crumb">Transactions / <b>Categorized</b></span>
       </div>
       <?php appearance_controls(); ?>
     </div>
     <?php appearance_feedback(); ?>
 
     <div class="wrap">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="transactions.php">Transactions</a><span aria-hidden="true">/</span><span>Categorized</span></nav>
-
       <div class="head">
         <div>
           <h1>Categorization</h1>

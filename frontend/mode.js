@@ -3,13 +3,28 @@ const MODE_URL = new URL('../api/mode.php', import.meta.url);
 const CSRF_URL = new URL('../api/csrf.php', import.meta.url);
 const LOAD_ERROR = 'Couldn’t load your theme. Please try again.';
 const SAVE_ERROR = 'Couldn’t save your theme. Please try again.';
+// theme-bootstrap.js applies this cached mode before first paint so pages don't
+// flash; the server's mode still wins whenever it answers.
+const MODE_CACHE_KEY = 'slushie_mode';
 
 const toggle = document.querySelector('[data-mode-toggle]');
 const feedback = document.getElementById('mode-feedback');
 const errorText = document.getElementById('mode-error');
 const retry = document.getElementById('mode-retry');
 
-let activeMode = 'dark';
+// The mode already showing (set from the cache by theme-bootstrap.js), else dark.
+function shownMode() {
+  const mode = document.documentElement.getAttribute('data-mode');
+  return mode === 'light' || mode === 'dark' ? mode : 'dark';
+}
+
+function cacheMode(mode) {
+  try {
+    localStorage.setItem(MODE_CACHE_KEY, mode);
+  } catch { /* Mode still works when browser storage is unavailable. */ }
+}
+
+let activeMode = shownMode();
 let confirmedMode = null;
 let loading = false;
 let saving = false;
@@ -81,13 +96,15 @@ async function loadSavedMode(fromRetry = false) {
   const hadFocus = fromRetry && document.activeElement === retry;
   loading = true;
   confirmedMode = null;
-  applyMode('dark');
+  // Keep the cached mode showing until the server answers (dark if none).
+  applyMode(shownMode());
   showError();
   try {
     const mode = readMode(await requestJson(MODE_URL));
     if (operation !== generation) return;
     confirmedMode = mode;
     applyMode(confirmedMode);
+    cacheMode(confirmedMode);
   } catch {
     if (operation !== generation) return;
     showError(LOAD_ERROR, true);
@@ -125,6 +142,7 @@ async function saveMode() {
     if (operation !== generation) return;
     confirmedMode = mode;
     applyMode(mode);
+    cacheMode(mode);
   } catch {
     if (operation !== generation) return;
     applyMode(previous);
@@ -141,13 +159,14 @@ async function saveMode() {
 function resetMode() {
   // A restored document may now belong to another session. Drop both confirmed
   // and optimistic state, and prevent any response from the old visit applying.
+  // The shown mode stays (no dark flash on Back) until the server answers again.
   generation++;
   pendingRequests.forEach(controller => controller.abort());
   pendingRequests.clear();
   confirmedMode = null;
   loading = false;
   saving = false;
-  applyMode('dark');
+  applyMode(shownMode());
   showError();
 }
 

@@ -1,5 +1,6 @@
 -- Recreates only the three dedicated Overview test accounts.
--- Uses the existing team schema. Password: Slushie2026!
+-- Uses the existing team schema. Exact password for all three accounts: Slushie2026!
+-- Capital S, no spaces, with the final exclamation mark.
 
 -- Slushie dev seed: test accounts and transaction fixtures.
 -- Run AFTER schema.sql. Safe to re-run: it deletes these three accounts first.
