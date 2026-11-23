@@ -611,6 +611,7 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/roast.css">
 <link rel="stylesheet" href="frontend/no-spend-streak.css">
 <?php appearance_head(); ?>
+<link rel="stylesheet" href="frontend/overview-hover.css">
 </head>
 <body>
 <div class="shell">

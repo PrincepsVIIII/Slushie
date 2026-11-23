@@ -1,0 +1,93 @@
+/* Small mouse interactions, scoped to Overview by its stylesheet include. */
+@media (hover: hover) and (pointer: fine) {
+  .secs > .sec,
+  #roast-card {
+    transition: box-shadow 180ms ease;
+  }
+
+  .secs > .sec:hover,
+  #roast-card:hover {
+    box-shadow: 0 6px 18px -12px rgb(0 0 0 / 25%),
+      inset 0 0 0 1px var(--border);
+  }
+
+  .sec .tile {
+    transition: transform 180ms ease, box-shadow 180ms ease,
+      background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .sec .tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px -8px rgb(0 0 0 / 30%),
+      inset 0 0 0 1px var(--border);
+  }
+
+  .sec :is(.streak, .paycheck-tile):hover {
+    box-shadow: 0 5px 12px -8px rgb(0 0 0 / 30%),
+      inset 0 0 0 1px var(--accent);
+  }
+
+  :is(.btn, .calendar-widget-navigation button, .appearance-control):not(:disabled):not([aria-disabled="true"]) {
+    transition: transform 150ms ease, box-shadow 150ms ease,
+      background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  :is(.btn, .calendar-widget-navigation button, .appearance-control):not(:disabled):not([aria-disabled="true"]):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px -4px rgb(0 0 0 / 30%);
+  }
+
+  :is(.btn, .calendar-widget-navigation button, .appearance-control):not(:disabled):not([aria-disabled="true"]):active,
+  .sec :is(.streak, .paycheck-tile):active {
+    transform: translateY(0);
+  }
+
+  .nav a,
+  .nav button {
+    transition: background-color 150ms ease, color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .nav a:hover,
+  .nav button:hover {
+    transform: translateX(2px);
+  }
+
+  .catrow,
+  .txrow,
+  .bill-row,
+  .bills-widget > a,
+  .spending-calendar-widget .calendar-day {
+    transition: background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  :is(.catrow, .txrow, .bill-row):hover {
+    background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 5%, transparent);
+  }
+
+  .bills-widget > a:hover {
+    background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+}
+
+/* Keep the same hover colors without motion when the OS requests it. */
+@media (prefers-reduced-motion: reduce) {
+  .secs > .sec,
+  #roast-card,
+  .sec .tile,
+  .btn,
+  .calendar-widget-navigation button,
+  .appearance-control,
+  .nav a,
+  .nav button,
+  .catrow,
+  .txrow,
+  .bill-row,
+  .bills-widget > a,
+  .spending-calendar-widget .calendar-day {
+    transition: none !important;
+    transform: none !important;
+  }
+}
