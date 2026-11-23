@@ -195,6 +195,10 @@ try {
   .field-group .help{color:var(--subtle);font-size:11px;margin-top:3px}
   .btns{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
   .btn.sm{padding:6px 12px;font-size:12px}
+  /* The Remove button looks like the Wish List one: theme-colored text, same size as Edit */
+  .tx-table td.tx-actions .btn.danger{color:var(--accent);background:var(--raised);border-color:var(--border);min-height:36px;padding:6px 14px}
+  .tx-table td.tx-actions .btn.danger:hover{background:var(--raised);border-color:var(--accent);filter:brightness(1.12)}
+  @media (max-width:600px){.tx-table td.tx-actions .btn.danger{min-height:44px}}
   .total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .total .lbl{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle);font-weight:600}
   .total .big{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -335,6 +339,7 @@ try {
       <div class="head">
         <div>
           <h1>Transactions</h1>
+          <p>Review, add and manage everything you have spent and earned.</p>
         </div>
         <div class="btns">
           <button type="button" class="btn" id="btn-import">Import</button>
