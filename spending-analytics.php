@@ -281,6 +281,7 @@ try {
       <div class="head">
         <div>
           <h1>Spending Analytics</h1>
+          <p>See where your money goes and how it compares.</p>
         </div>
         <div class="btns">
           <?php statement_download_controls(); ?>
