@@ -662,7 +662,6 @@ $monthLbl = strtoupper(date('F Y'));
       <div class="head">
         <div>
           <h1><?= e($greeting) ?>, <?= e($username) ?></h1>
-          <p>Personal workspace · <?= e($username) ?></p>
         </div>
         <div class="btns">
           <a class="btn" href="export.php">Export Data</a>
