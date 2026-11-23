@@ -472,7 +472,7 @@ $monthLbl = strtoupper(date('F Y'));
   .sec-h h2{font-size:15px;font-weight:600;color:var(--text)}
   /* roast: quote style */
   #roast-card #roast-text{font-size:15px;font-weight:500;font-style:italic}
-  #roast-card .roast-ic{stroke:#9B8AFB}
+  #roast-card .roast-ic{stroke:var(--accent)}
   /* calendar: today and amounts */
   .sec.spending-calendar-widget .calendar-day-number{font-weight:600}
 
@@ -498,21 +498,21 @@ $monthLbl = strtoupper(date('F Y'));
   .sec .paycheck-tile{flex:none;display:block}
   .sec .paycheck-tile #paycheck-countdown{font-size:30px}
 
-  /* Roast flame: a soft flicker all the time, and a burst with rising embers every time a new roast lands */
-  #roast-card .roast-flame{grid-row:1 / 3;position:relative;width:44px;height:44px;border-radius:12px;background:rgba(155,138,251,.18);
+  /* Roast flame follows the flavor theme, including its glow and rising embers. */
+  #roast-card .roast-flame{grid-row:1 / 3;position:relative;width:44px;height:44px;border-radius:12px;background:var(--accent-tint);
     display:flex;align-items:center;justify-content:center}
   #roast-card .roast-flame .roast-ic{grid-row:auto;width:24px;height:24px;padding:0;background:none;border-radius:0;
-    fill:rgba(155,138,251,.35);transform-origin:50% 90%;animation:flame-flicker 1.6s ease-in-out infinite}
-  #roast-card .roast-flame i{position:absolute;bottom:10px;left:50%;width:7px;height:7px;border-radius:50%;background:#9B8AFB;opacity:0;box-shadow:0 0 6px rgba(155,138,251,.8)}
+    fill:color-mix(in srgb,var(--accent) 35%,transparent);transform-origin:50% 90%;animation:flame-flicker 1.6s ease-in-out infinite}
+  #roast-card .roast-flame i{position:absolute;bottom:10px;left:50%;width:7px;height:7px;border-radius:50%;background:var(--accent);opacity:0;box-shadow:0 0 6px color-mix(in srgb,var(--accent) 80%,transparent)}
   #roast-card .roast-flame.burst .roast-ic{animation:flame-burst .9s ease-out}
   #roast-card .roast-flame.burst{animation:flame-glow .9s ease-out}
   #roast-card .roast-flame.burst i{animation:ember-rise 1.1s ease-out forwards}
   #roast-card .roast-flame.burst i:nth-child(2){--dx:-12px;background:var(--accent);animation-delay:.08s}
   #roast-card .roast-flame.burst i:nth-child(3){--dx:10px;animation-delay:.16s}
-  #roast-card .roast-flame.burst i:nth-child(4){--dx:2px;background:#c9c0fd;animation-delay:.24s}
+  #roast-card .roast-flame.burst i:nth-child(4){--dx:2px;background:color-mix(in srgb,var(--accent) 55%,#fff);animation-delay:.24s}
   @keyframes flame-flicker{0%,100%{transform:scale(1) rotate(0)}25%{transform:scale(1.05,1.1) rotate(-3deg)}50%{transform:scale(.97,1.02) rotate(2deg)}75%{transform:scale(1.04,1.08) rotate(-1deg)}}
-  @keyframes flame-burst{0%{transform:scale(1)}30%{transform:scale(1.6) translateY(-4px);fill:rgba(155,138,251,.9)}100%{transform:scale(1)}}
-  @keyframes flame-glow{0%{box-shadow:0 0 0 0 rgba(155,138,251,.0)}35%{box-shadow:0 0 22px 6px rgba(155,138,251,.45)}100%{box-shadow:0 0 0 0 rgba(155,138,251,0)}}
+  @keyframes flame-burst{0%{transform:scale(1)}30%{transform:scale(1.6) translateY(-4px);fill:color-mix(in srgb,var(--accent) 90%,transparent)}100%{transform:scale(1)}}
+  @keyframes flame-glow{0%{box-shadow:0 0 0 0 transparent}35%{box-shadow:0 0 22px 6px color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
   @keyframes ember-rise{0%{opacity:0;transform:translate(-50%,0) scale(1)}20%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-50px) scale(.3)}}
   @media (prefers-reduced-motion:reduce){
     #roast-card .roast-flame .roast-ic,#roast-card .roast-flame.burst,#roast-card .roast-flame.burst .roast-ic,#roast-card .roast-flame.burst i{animation:none}
