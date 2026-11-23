@@ -59,6 +59,8 @@ try {
     --border:#30363a; --text:#f4f5f5; --muted:#a1aaaf; --subtle:#748087;
     --accent:#ff8968; --accent-tint:#35221d; --success:#97cfb3;
     --success-tint:#1e2b26; --warn:#e8b17a;
+    --danger:#ff9d9d; --danger-tint:#2a1717; --danger-border:#7a3a3a; --danger-hover:#3a1f1f;
+    --danger-solid:#b93636; --on-danger:#ffffff; --overlay:rgb(0 0 0 / 60%);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:var(--canvas);color:var(--text);
@@ -140,6 +142,7 @@ try {
   .sub-table td.sub-name a{display:block;color:inherit}
   .sub-table td.sub-amount{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
   .sub-table td.sub-period{color:var(--muted);white-space:nowrap}
+  .sub-table td.sub-actions{text-align:right;white-space:nowrap;width:1%}
 
   .empty{color:var(--muted);padding:24px 8px;text-align:center;font-size:14px}
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
@@ -211,6 +214,7 @@ try {
   .details-content .months-val{color:var(--muted);font-size:12px;margin-top:4px}
   .details-actions{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
 </style>
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 </head>
 <body>
 <div class="shell">
@@ -299,6 +303,7 @@ try {
                   <th scope="col">Subscription Name</th>
                   <th scope="col">Amount</th>
                   <th scope="col">Billing Period</th>
+                  <th scope="col"><span hidden>Actions</span></th>
                 </tr>
               </thead>
               <tbody id="subscriptions-tbody">
@@ -307,6 +312,9 @@ try {
                     <td class="sub-name"><a href="#sub-details" class="sub-link"><?= e($s['name']) ?></a></td>
                     <td class="sub-amount"><?= e($s['amount_formatted']) ?></td>
                     <td class="sub-period"><?= e($s['billing_period']) ?></td>
+                    <td class="sub-actions">
+                      <button type="button" class="btn sm danger" data-action="remove" aria-label="Remove <?= e($s['name']) ?>">Remove</button>
+                    </td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -430,13 +438,13 @@ try {
 
 <!-- ==================== REMOVE SUBSCRIPTION CONFIRMATION MODAL ==================== -->
 <div class="modal" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
-  <div class="modal-box">
-    <h2 id="delete-modal-title">Remove Subscription</h2>
-    <p class="modal-sub" id="delete-modal-message">Are you sure you want to remove this subscription?</p>
-    <div class="modal-error" id="delete-error" role="alert" hidden></div>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="delete-modal-title">Remove subscription?</h2>
+    <p class="remove-text" id="delete-modal-message">Remove this subscription? This cannot be undone.</p>
+    <div class="remove-error" id="delete-error" role="alert" hidden></div>
+    <div class="remove-actions">
       <button type="button" class="btn" id="btn-cancel-delete">Cancel</button>
-      <button type="button" class="btn danger" id="btn-confirm-delete">Confirm</button>
+      <button type="button" class="btn danger solid" id="btn-confirm-delete">Remove</button>
     </div>
   </div>
 </div>
@@ -583,9 +591,20 @@ try {
       tdPeriod.className = 'sub-period';
       tdPeriod.textContent = s.billing_period || s.billingFrequency;
 
+      var tdActions = document.createElement('td');
+      tdActions.className = 'sub-actions';
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn sm danger';
+      removeBtn.textContent = 'Remove';
+      removeBtn.setAttribute('data-action', 'remove');
+      removeBtn.setAttribute('aria-label', 'Remove ' + (s.name || ''));
+      tdActions.appendChild(removeBtn);
+
       tr.appendChild(tdName);
       tr.appendChild(tdAmount);
       tr.appendChild(tdPeriod);
+      tr.appendChild(tdActions);
 
       tbody.appendChild(tr);
     });
@@ -629,13 +648,19 @@ try {
       var sub = subscriptionsList.find(function (item) {
         return String(item.id) === String(subId);
       });
-      if (sub) {
-        showDetails(sub);
+      if (!sub) return;
+      // The Remove button on a row acts on that subscription only
+      if (e.target.closest('button[data-action="remove"]')) {
+        currentSelectedSub = sub;
+        openRemoveWindow(sub);
+        return;
       }
+      showDetails(sub);
     });
 
     tbody.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target.closest('button')) return; // let the row's Remove button use its own click
         var row = e.target.closest('.sub-row');
         if (!row) return;
         e.preventDefault();
@@ -843,18 +868,23 @@ try {
     });
   }
 
+  // Opens the Remove confirm window for one subscription (from a row or the details card)
+  function openRemoveWindow(sub) {
+    if (deleteError) deleteError.hidden = true;
+    if (deleteModalMessage) {
+      deleteModalMessage.textContent = 'Remove "' + (sub.name || 'this subscription') + '"? This cannot be undone.';
+    }
+    if (deleteModal) {
+      deleteModal.hidden = false;
+      if (btnConfirmDelete) btnConfirmDelete.focus();
+    }
+  }
+
   // Remove Subscription Handlers
   if (btnDelete) {
     btnDelete.addEventListener('click', function () {
       if (!currentSelectedSub) return;
-      if (deleteError) deleteError.hidden = true;
-      if (deleteModalMessage) {
-        deleteModalMessage.textContent = 'Are you sure you want to remove "' + (currentSelectedSub.name || 'this subscription') + '"?';
-      }
-      if (deleteModal) {
-        deleteModal.hidden = false;
-        if (btnConfirmDelete) btnConfirmDelete.focus();
-      }
+      openRemoveWindow(currentSelectedSub);
     });
   }
 

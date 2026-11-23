@@ -1,0 +1,26 @@
+/* One look for every Remove button and its "Are you sure?" window.
+   Used by Accounts, Goals, Subscriptions, Transactions, Wish List and Budgets,
+   so removing something feels the same on every page. Colors come from mode.css. */
+
+/* The Remove buttons themselves (small ones on rows, normal ones inside edit windows) */
+.btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+.btn.danger:hover{background:var(--danger-hover);border-color:var(--danger-border)}
+.btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger,#fff);font-weight:600}
+.btn.danger.solid:hover{background:var(--danger-solid);filter:brightness(1.12)}
+.btn.danger:focus-visible{outline:2px solid var(--danger);outline-offset:2px}
+.btn.danger:disabled{opacity:.6;cursor:progress}
+
+/* The dark backdrop (the Budgets page has no .modal of its own) */
+.remove-modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;padding:20px;z-index:1050}
+.remove-modal[hidden]{display:none}
+
+/* The window */
+.remove-dialog{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:22px 24px;width:100%;max-width:400px;max-height:100%;overflow-y:auto}
+dialog.remove-dialog{margin:auto;width:min(400px,calc(100% - 32px))}
+.remove-dialog h2{font-size:17px;font-weight:600;margin:0 0 8px}
+.remove-dialog .remove-text{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 18px;overflow-wrap:anywhere}
+.remove-dialog .remove-error{color:var(--danger);background:var(--danger-tint);border:1px solid var(--danger-border);border-radius:7px;padding:9px 12px;font-size:13px;margin:0 0 14px}
+.remove-dialog .remove-error[hidden]{display:none}
+.remove-dialog .remove-actions{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap;margin:0}
+.remove-dialog .remove-actions .btn{min-height:40px;padding:8px 18px}
+@media (max-width:600px){.remove-dialog .remove-actions .btn{min-height:44px}}
