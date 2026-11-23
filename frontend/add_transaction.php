@@ -1,24 +1,30 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../partials/appearance.php';
+
 require_once __DIR__ . '/../backend/auth/session.php';
 
 // Logged-out visitors are sent to the login page and never see the form
-auth_require_login();
+$userId = auth_require_login();
+require_once __DIR__ . '/../backend/db.php';
+require_once __DIR__ . '/../backend/money.php';
+try { $moneyContext = money_context(db(), $userId); }
+catch (Throwable $error) { $moneyContext = null; }
 
 // Message to show after the backend sends the user back here
 $messages = [
     'date'        => 'Please enter a valid date.',
     'merchant'    => 'Please enter where the money went.',
-    'amount'      => 'Please enter an amount greater than 0, like 12.50.',
+    'amount'      => 'Enter a positive amount within the selected currency precision and amount limit.',
     'description' => 'Description must be 255 characters or fewer.',
+    'category'    => 'Please choose a valid category.',
+    'currency'    => 'Currency changed. Reload the form and try again.',
     'server'      => 'Something went wrong saving your transaction. Please try again.',
 ];
 $error   = $messages[$_GET['error'] ?? ''] ?? '';
 $success = isset($_GET['added']) ? 'Your transaction was added.' : '';
 
-// The Figma says the date defaults to today
-$today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-m-d');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -42,23 +48,19 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
     .subtitle{color:var(--muted);font-size:13px;margin-bottom:24px}
     label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
     .optional{color:var(--muted);font-weight:400}
-    input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    input,select{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;
           color:var(--text);font-size:14px;padding:11px 12px}
-    input:focus{outline:2px solid var(--accent);border-color:transparent}
+    input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
     input::placeholder{color:var(--muted)}
     .field{margin-bottom:18px}
     .help{color:var(--muted);font-size:12px;margin-top:6px}
     .short{max-width:220px}
 
-    /* Amount box with a $ in front, like the Figma */
-    .money{position:relative}
-    .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px}
-    .money input{padding-left:24px}
 
     .actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
     .btn{border-radius:8px;font-size:14px;font-weight:600;padding:11px 18px;cursor:pointer;text-decoration:none}
     .btn-cancel{background:transparent;color:var(--text);border:1px solid var(--border)}
-    .btn-add{background:var(--accent);color:#fff;border:none}
+    .btn-add{background:var(--accent);color:var(--on-accent);border:none}
 
     .error{color:var(--accent);font-size:14px;margin-bottom:16px}
     .success{color:var(--good);font-size:14px;margin-bottom:16px}
@@ -69,12 +71,18 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
       .btn{width:100%;text-align:center}
       .short{max-width:none}
     }
+    .transaction-form-heading{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+    .transaction-form-heading h1{margin-bottom:0}
+    .card>.mode-feedback{margin:16px 0}
   </style>
+<?php appearance_head(''); ?>
 </head>
 <body>
   <main class="card">
-    <h1>Add Transaction</h1>
+    <div class="transaction-form-heading"><h1>Add Transaction</h1><?php appearance_controls(); ?></div>
     <p class="subtitle">Log something you spent or received so it lands on your transaction history.</p>
+
+    <?php appearance_feedback(); ?>
 
     <?php if ($error !== ''): ?>
       <p class="error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
@@ -83,30 +91,7 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
     <?php endif; ?>
 
     <form method="POST" action="../api/transactions.php">
-      <div class="field">
-        <label for="merchant">Merchant</label>
-        <input type="text" id="merchant" name="merchant" maxlength="255" placeholder="e.g. Netflix" required>
-        <p class="help">Where the money went, or who paid you.</p>
-      </div>
-
-      <div class="field">
-        <label for="amount">Amount</label>
-        <div class="money short">
-          <span>$</span>
-          <input type="number" id="amount" name="amount" min="0.01" step="0.01" placeholder="0.00" required>
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="transaction_date">Date</label>
-        <input class="short" type="date" id="transaction_date" name="transaction_date" value="<?= $today ?>" required>
-        <p class="help">Defaults to today.</p>
-      </div>
-
-      <div class="field">
-        <label for="description">Description <span class="optional">(optional)</span></label>
-        <input type="text" id="description" name="description" maxlength="255" placeholder="e.g. Cash purchase">
-      </div>
+<?php require __DIR__ . '/../partials/add_transaction_form.php'; ?>
 
       <div class="actions">
         <a class="btn btn-cancel" href="../overview.php">Cancel</a>
@@ -114,5 +99,6 @@ $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-
       </div>
     </form>
   </main>
+<?php require __DIR__ . '/../partials/money.php'; ?>
 </body>
 </html>

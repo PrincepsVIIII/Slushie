@@ -1,0 +1,20 @@
+/* Card #275: Earnings by Source on the Transactions page. Uses that page's
+   CSS tokens and card look; everything here is prefixed ibs- so it cannot
+   change the page's existing styles. */
+.ibs-msg{color:var(--muted);padding:20px 2px;line-height:1.5}
+.ibs-list{display:flex;flex-direction:column}
+.ibs-group{padding:14px 0;border-bottom:1px solid var(--border)}
+.ibs-group:first-child{border-top:1px solid var(--border)}
+.ibs-group:last-child{border-bottom:0}
+
+/* Name and total share a row and wrap onto two lines when there is no room.
+   min-width:0 and overflow-wrap keep a long, unspaced name from going wide. */
+.ibs-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.ibs-source{font-size:15px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.ibs-total{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.ibs-payouts{list-style:none;margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.ibs-payouts li{display:flex;justify-content:space-between;gap:2px 12px;flex-wrap:wrap;
+                color:var(--muted);padding-left:12px;border-left:2px solid var(--border)}
+.ibs-amount{color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ibs-date{font-variant-numeric:tabular-nums}

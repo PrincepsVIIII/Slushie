@@ -1,0 +1,220 @@
+@import url("./mode.css");
+
+/* Accent palettes compose with the shared light/dark tokens on the root.
+ * Keep bright accents in dark mode; light mode uses darker accents so text,
+ * selected navigation, and filled buttons remain readable.
+ */
+
+/* Accent palettes: Slushie blue is the default, then the flavors in rainbow order.
+ * Dark mode uses the bright accent with dark button text; light mode uses a
+ * deeper accent with white button text (Pineapple Punch keeps navy text).
+ */
+
+:root[data-theme="cherry"] {
+  --accent: #F43F3F;
+  --accent-tint: rgba(244,63,63,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="orange"] {
+  --accent: #FB923C;
+  --accent-tint: rgba(251,146,60,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="pineapple"] {
+  --accent: #FACC15;
+  --accent-tint: rgba(250,204,21,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="hawaiian"] {
+  --accent: #2DD4BF;
+  --accent-tint: rgba(45,212,191,.16);
+  --on-accent: #0B1220;
+}
+
+:root,
+:root[data-theme="slushie"] {
+  --accent: #48BBF5;
+  --accent-tint: rgba(72,187,245,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="berry"] {
+  --accent: #9B8AFB;
+  --accent-tint: rgba(155,138,251,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-theme="pink"] {
+  --accent: #F472B6;
+  --accent-tint: rgba(244,114,182,.16);
+  --on-accent: #0B1220;
+}
+
+:root[data-mode="light"][data-theme="cherry"] {
+  --accent: #D11F1F;
+  --accent-tint: rgba(209,31,31,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"][data-theme="orange"] {
+  --accent: #c2570c;
+  --accent-tint: rgba(194,87,12,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"][data-theme="pineapple"] {
+  /* Yellow text is unreadable on white, so text, links and selected items use a
+   * deeper gold. Filled buttons keep the bright yellow below. */
+  --accent: #8A6A00;
+  --accent-tint: rgba(234,179,8,.20);
+  --on-accent: #16284F;
+}
+
+:root[data-mode="light"][data-theme="pineapple"] :is(.btn.primary, .btn-add, #roast-card .btn) {
+  background: #EAB308;
+  border-color: #EAB308;
+  color: #16284F;
+}
+
+:root[data-mode="light"][data-theme="hawaiian"] {
+  --accent: #0f8f80;
+  --accent-tint: rgba(15,143,128,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"],
+:root[data-mode="light"][data-theme="slushie"] {
+  --accent: #2a9fe0;
+  --accent-tint: rgba(42,159,224,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"][data-theme="berry"] {
+  --accent: #7a66f0;
+  --accent-tint: rgba(122,102,240,.14);
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="light"][data-theme="pink"] {
+  --accent: #C02679;
+  --accent-tint: rgba(192,38,121,.14);
+  --on-accent: #ffffff;
+}
+
+/* Ensure focus rings and buttons adapt cleanly across themes */
+.theme-toggle,
+.topbar a[href*="not_found.php"],
+.topbar [aria-label*="Theme"] {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Theme Menu Popover Container */
+.theme-menu {
+  position: fixed;
+  z-index: 10000;
+  width: 200px;
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface, #191d20);
+  border: 1px solid var(--border, #30363a);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.theme-menu[hidden] {
+  display: none !important;
+}
+
+.theme-menu-header {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--subtle, #748087);
+  padding: 6px 10px 8px;
+}
+
+.theme-menu-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text, #f4f5f5);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.theme-option:hover {
+  background: var(--raised, #22272b);
+}
+
+.theme-option.active,
+.theme-option[aria-checked="true"] {
+  background: var(--accent-tint, #35221d);
+  color: var(--accent, #48BBF5);
+  font-weight: 600;
+}
+
+.theme-color-preview {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--theme-swatch);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.theme-option[data-theme="cherry"] { --theme-swatch: #F43F3F; }
+.theme-option[data-theme="orange"] { --theme-swatch: #FB923C; }
+.theme-option[data-theme="pineapple"] { --theme-swatch: #FACC15; }
+.theme-option[data-theme="hawaiian"] { --theme-swatch: #2DD4BF; }
+.theme-option[data-theme="slushie"] { --theme-swatch: #48BBF5; }
+.theme-option[data-theme="berry"] { --theme-swatch: #9B8AFB; }
+.theme-option[data-theme="pink"] { --theme-swatch: #F472B6; }
+
+.theme-option-name {
+  flex: 1;
+}
+
+.theme-check {
+  font-size: 14px;
+  color: var(--accent, #48BBF5);
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.theme-option:focus-visible {
+  outline: 2px solid var(--focus-ring, #48BBF5);
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .theme-menu {
+    right: 12px !important;
+    width: min(220px, calc(100vw - 24px));
+  }
+}

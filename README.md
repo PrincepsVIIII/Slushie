@@ -18,6 +18,7 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `POST` | `/api/signup.php` | `username`, `password`, `confirm_password` as form fields or JSON | With `Accept: application/json`, returns JSON (`200` on success, `400` for validation errors). A form client without that header gets a `303` redirect on success. |
 | `POST` | `/api/login.php` | `username`, `password` as `x-www-form-urlencoded` form fields | `303` to the app's `overview.php` on success or `frontend/login.php` on invalid credentials; `503` if the database is unavailable. |
 | `GET` | `/api/session.php` | Send the session cookie | `200 {"authenticated":true}` or `401 {"authenticated":false}`. |
+| `GET` | `/api/csrf.php` | Send the session cookie | `200 {"csrfToken":"…"}` with the shared session token for import and Settings writes; `401` without authentication. Send the token in `X-CSRF-Token` on those writes. |
 | `POST` | `/api/logout.php` | Send the session cookie | `303` to the app's `frontend/login.php`; the old session is no longer valid. |
 | `GET` | `/api/bills.php` | Send the session cookie | `200` JSON array of all owned bills, including past bills. |
 | `GET` | `/api/bills.php?view=upcoming&limit=3` | Send the session cookie; `limit` is optional | `200` JSON array with the next due date for each bill, ordered by that date then ID. Without `limit`, returns all upcoming bills. |
@@ -26,11 +27,19 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `DELETE` | `/api/bills.php?id=123` | Send the session cookie | `204` with no body. |
 | `GET` | `/api/goals.php` | Send the session cookie | `200` JSON array of the user's goals. Each has `id`, `name`, `term` (`short` or `long`), decimal-string `savedAmount` and `targetAmount`, and `completedOn` (a date or `null`). `savedAmount` is the sum of the goal's contributions. |
 | `POST` | `/api/goals.php` | JSON `{"name":"Travel fund","targetAmount":"2000.00"}`, plus optional `startingAmount` and `targetDate` (`YYYY-MM-DD`, future) | `201` with the new goal. A target date more than a year away makes it `long`, otherwise `short`. A starting amount is saved as the goal's first contribution. `401` without a session, `400` for invalid fields, `415` if the body is not JSON. |
-| `PATCH` | `/api/goals.php?id=123` | JSON `{"term":"short"}` or `{"term":"long"}`; `term` is the only editable field | `200` with the updated goal. `401` without a session, `404` for a missing or another user's goal, `400` for an invalid `id` or `term`, `415` if the body is not JSON. |
+| `PATCH` | `/api/goals.php?id=123` | JSON with at least one of `name`, `targetAmount`, `savedAmount`, `targetDate`, `monthlyContribution`, or `term`; dates and monthly contributions can be cleared with `null` | `200` with the updated goal. `401` without a session, `404` for a missing or another user's goal, `400` for invalid fields, `415` if the body is not JSON. Monetary input uses the selected currency; optional `inputCurrency` returns `409` if the preference changed. |
+| `DELETE` | `/api/goals.php?id=123` | Send the session cookie; the body is ignored | `200` with `deleted` and `id`. Deletes only an owned goal and its contributions; `401` without a session, `404` for a missing or another user's goal. |
+| `GET` | `/api/future_projections.php` | Session cookie and optional query parameters `monthlyContribution`, `targetYear`, `strategy`, `bankAccountIds[]`, `investmentAccountIds[]`, and `inputCurrency` | `200` with the projected balance, breakdown, yearly balances, and form options. |
 
 Bill JSON includes `id`, `name`, decimal-string `amount`, `dueDate`, `startDate`, `recurrence`, and `customIntervalDays`. `startDate` is the stored schedule anchor. In the full bill list, `dueDate` is also that anchor; in the upcoming view, it is the next occurrence on or after today's date in `America/New_York`. The upcoming view returns one next occurrence per bill. Editing or deleting a bill changes or removes its whole schedule.
 
 `recurrence` accepts `none` (the default for existing and newly created bills), `biweekly` (every 14 days), `monthly`, `annual`, or `custom`. Custom recurrence requires `customIntervalDays` from 1 to 3650. Monthly and annual dates are calculated from the original anchor, with a date such as January 31 or February 29 clamped to the last day of shorter months. Amounts are returned as decimal strings to preserve cents; writes accept a JSON number or decimal string. Names must be nonblank and at most 255 characters, amounts must be greater than zero with at most two decimal places, and dates must be real `YYYY-MM-DD` dates. `id` and `limit` must be positive integers. Bill requests return `401` without a session, `404` for a missing or another user's bill ID, `400` for invalid values, and `415` if a write body is not JSON.
+
+Future projections default to all owned Investments accounts, zero monthly contributions, a 20-year horizon, and the `balanced` strategy. Use `bankAccountIds[]=12&bankAccountIds[]=34` to include owned bank accounts. Omit `investmentAccountIds` to include all investments, submit `investmentAccountIds[]=56` for a subset, or send an empty `investmentAccountIds=` to exclude investments. The strategies are `conservative` (3%), `balanced` (5%), and `growth` (7%). Target years range from `baseYear + 1` to `baseYear + 50` in New York time.
+
+The response includes `currency`, `baseYear`, `minTargetYear`, `maxTargetYear`, `strategies` keyed by ID with a `label` and `annualReturnPercent`, `investmentAccounts` and `bankAccounts` with `id`, `name`, and `displayBalance`, `investmentAccountCount`, and an `inputs` object with the applied contribution, year, strategy, and selected investment and bank account IDs. The summary fields are `startingBalance`, `projectedBalance`, `totalContributions`, and `estimatedGrowth`. Each point in `yearlyBalances` has `year`, `balance`, and `contributedPrincipal` (starting balance plus contributions to that point). Monetary fields are decimal strings in the selected currency. The calculation applies monthly growth before adding each month's contribution.
+
+The endpoint returns `401` without a session, `400` with `error` and `field` for invalid inputs (including unavailable bank accounts), `409` if the supplied `inputCurrency` differs from the user's setting, and `405` with `Allow: GET` for unsupported methods.
 
 Redirects keep the app's URL prefix. Their destinations can be changed with `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH`. In Postman, turn off **Automatically follow redirects** for login and logout so you can inspect the `303`.
 
@@ -95,6 +104,10 @@ The `api/` endpoint files require PHP support but no URL rewrite configuration. 
 
 ## Test with Postman
 
+For native KeyBank CSV uploads, see [the import API guide](docs/keybank-import-api.md)
+for session/CSRF setup, multipart requests, error responses, classification rules,
+server limits, and isolated integration tests.
+
 [`backend/tests/Task_224.postman_collection.json`](backend/tests/Task_224.postman_collection.json) is an exported snapshot, not the live Postman tests. In your actual Postman collection or environment, set `base_url` to one of these values, without `/api` or a trailing slash:
 
 | Target | `base_url` |
@@ -115,6 +128,12 @@ For a clean end-to-end test, send these requests in this order:
 6. To test a wrong password, log out first, send login with the wrong password, and check that the session stays unauthenticated.
 
 Postman must keep the `PHPSESSID` cookie between related requests; check **Cookies** for the target host if the session result is unexpected. Run the anonymous session request after logout. Log out before each negative login case so an earlier successful session does not remain authenticated. To test replay after logout, save your own `PHPSESSID` value before logout, clear Postman's cookies for that host after logout, and send a session request with the saved cookie. A fixed cookie from an exported collection does not test replay of *your* session.
+
+### Future projections collection
+
+Run the shared development seed with `php db/db-seed.php`, or load the projection seed after `db/schema.sql`. The `projections10` fixture contains Retirement ($73,000), Brokerage ($7,800), and Savings ($2,000). [Projection seed](db/seed-future-projections.sql)
+
+Import the collection and set `base_url` to the app root without a trailing slash. Set `projection_password` to `Slushie2026!` for a freshly seeded account. If the account already exists, use its current password. Run the collection in order with the cookie jar enabled and automatic redirects disabled for login. The collection discovers the base year and account IDs from the API. [Future projections Postman collection](backend/tests/Task_215.postman_collection.json)
 
 ### Upcoming bills collection
 
@@ -151,3 +170,24 @@ db/schema.sql                   Database schema, including bills and goals
 db/seed-goals.sql               Test accounts goalterm1 and goalterm1u (password tester) with sample goals
 goals.php                       Goals page (overview, goals list, edit goal pop-up)
 ~~~
+
+
+Existing databases need `php db/migrate-currency.php` before currency-aware seeds or endpoints are used. Goals also add missing edit columns when accessed, including a separate currency for monthly contributions. Goal responses retain original amounts and include `currency`, `displayCurrency`, `displaySavedAmount`, `displayTargetAmount`, `monthlyContributionCurrency`, and `displayMonthlyContribution`. Unchanged edit prefills preserve the original amounts; saved-total edits add adjustments without rewriting previous contributions.
+
+Settings, shared frontend money helpers, and future Accounts/import integration are documented in [docs/frontend-currency-guide.md](docs/frontend-currency-guide.md).
+
+## Spending Calendar test data
+
+After applying the schema and currency migration, import [db/seed-spending-calendar.sql](db/seed-spending-calendar.sql) using phpMyAdmin's SQL tab or the MySQL client:
+
+~~~bash
+mysql -h HOST -u USER -p DATABASE < db/seed-spending-calendar.sql
+~~~
+
+Sign in as **cal1** with password **Slushie2026!**. Re-running this standalone seed preserves the account ID, resets its password and currency to the test defaults, and replaces only its transactions, bills, and budgets. Other accounts are unaffected. The shared `db/db-seed.php` command does not automatically run this file.
+
+Navigate to **November 2026** for the acceptance fixtures: November 25 has Wegmans ($13.20), Tim Hortons ($6.72), and NFTA Bus ($3.00), totaling $22.92. Phone bill is $45.00 on November 16; Water bill is $60.00 on November 27. Both bills repeat monthly, and none is due November 25. Additional rows cover refunds, a card payment, and income. Three sample purchases populate the database's current month when it differs from November 2026.
+
+The seed also supplies monthly Groceries ($20.00) and Shopping ($30.00) budgets. A date's dollar amount is red when it includes purchases in a category whose cumulative monthly purchases exceed its limit including carryover as of that day. Later purchases in that category also make the amount red. Dates without purchases in an over-budget category have green amounts, including empty dates and days with purchases only in categories within budget. Calendar backgrounds do not change with budget status. Day Details names each exceeded budget with purchases that day and shows the monthly purchase total and limit. Refunds, card payments, income, and bill schedules do not reduce or increase these purchase totals. Colors depend on the server's transactions and carryover for the displayed month. Amounts stay neutral while budgets or transactions are unavailable, when no budgets exist, or when a budget uses a different currency from the account. The existing budgets API does not convert limits or historical spending across currencies.
+
+Overview includes a miniature Spending Calendar at the bottom of its right column. It opens on the current New York month, supports previous/next month navigation, and shows the same daily purchase totals and budget colors as the full page. One yellow dot marks any date with one or more bills due, including recurring bills; bill names appear on the full calendar. Select a date to open its Day Details, or use Open to view the displayed month. Calendar data loads through authenticated, read-only API requests; loading and failed requests keep unavailable totals or colors neutral and offer Retry or Log in as appropriate.

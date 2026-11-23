@@ -1,0 +1,437 @@
+.projection-actions {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.projection-menu-toggle {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.projection-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  z-index: 2;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 20%);
+  white-space: nowrap;
+}
+
+.wrap.projection-page {
+  max-width: 1240px;
+  margin-inline: auto;
+  --projection-growth: color-mix(in srgb, var(--success) 62%, var(--text));
+}
+
+.projection-header {
+  margin-bottom: 18px;
+}
+
+.projection-header h1 {
+  margin-bottom: 6px;
+  font-size: clamp(21px, 4vw, 26px);
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+
+.projection-header p,
+.projection-help {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.projection-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.projection-page .btn,
+.projection-page .field input,
+.projection-page .field select {
+  min-height: 44px;
+}
+
+.projection-page .btn[aria-disabled="true"] {
+  opacity: .65;
+  cursor: wait;
+}
+
+.projection-content {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+.projection-content[hidden] {
+  display: none;
+}
+
+.projection-panel {
+  min-width: 0;
+  padding: clamp(14px, 2.5vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.projection-panel h3,
+.projection-account-group legend {
+  font-weight: 600;
+}
+
+.projection-panel h3 {
+  font-size: 16px;
+}
+
+@media (min-width: 800px) {
+  .projection-content {
+    grid-template-columns: minmax(238px, 31fr) minmax(0, 69fr);
+    gap: 20px;
+  }
+}
+
+.projection-start {
+  display: grid;
+  gap: 3px;
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--raised);
+}
+
+.projection-start strong,
+.projection-estimate,
+.projection-breakdown dd {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.projection-start strong {
+  font-size: 23px;
+}
+
+.projection-account-picker {
+  min-width: 0;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.projection-account-picker summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projection-account-picker summary::-webkit-details-marker {
+  display: none;
+}
+
+.projection-account-picker summary::after {
+  width: 6px;
+  height: 6px;
+  margin-inline: 3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  content: '';
+}
+
+.projection-account-picker[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+#projection-selection-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.projection-picker-groups {
+  padding: 6px 10px 10px;
+}
+
+.projection-account-group {
+  min-width: 0;
+  border: 0;
+}
+
+.projection-account-group:not([hidden]) + .projection-account-group {
+  margin-top: 12px;
+}
+
+.projection-account-group legend {
+  padding-block: 0 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.projection-account-option {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.projection-account-option + .projection-account-option {
+  margin-top: 5px;
+}
+
+.projection-account-option[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.projection-account-description {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.projection-account-description strong {
+  font-weight: 600;
+}
+
+.projection-account-description span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-account-state {
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.projection-account-option[aria-pressed="true"] .projection-account-state {
+  background: var(--accent-tint);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.projection-account-option:focus-visible,
+.projection-account-picker summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.projection-page .field p,
+.projection-field-error {
+  margin-top: 5px;
+}
+
+.projection-field-error,
+.projection-feedback {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.projection-page [aria-invalid="true"] {
+  border-color: var(--danger-border);
+}
+
+.projection-feedback {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: 9px;
+  background: var(--danger-tint);
+}
+
+.projection-feedback .btn {
+  margin-top: 8px;
+}
+
+.projection-estimate {
+  margin: 7px 0;
+  color: color-mix(in srgb, var(--accent) 65%, var(--text));
+  font-size: clamp(28px, 6vw, 38px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.projection-draft-note {
+  margin-top: 10px;
+  color: var(--warn);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.projection-growth {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.projection-growth h4 {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.projection-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+}
+
+.projection-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.projection-swatch {
+  width: 19px;
+  border-top: 2px solid var(--projection-growth);
+}
+
+.projection-swatch-principal {
+  border-top: 2px dashed var(--muted);
+}
+
+#projection-growth-chart {
+  display: block;
+  width: 100%;
+  height: clamp(190px, 24vw, 260px);
+  overflow: visible;
+}
+
+.projection-axis {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-grid {
+  stroke: var(--border);
+}
+
+.projection-balance-line,
+.projection-principal-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.projection-balance-line {
+  stroke: var(--projection-growth);
+  stroke-width: 2.5;
+}
+
+.projection-balance-end {
+  fill: var(--projection-growth);
+}
+
+.projection-principal-line {
+  stroke: var(--muted);
+  stroke-dasharray: 5 5;
+}
+
+.projection-breakdown {
+  margin-top: 13px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  background: var(--raised);
+}
+
+.projection-breakdown div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 12px;
+  padding: 8px 0;
+}
+
+.projection-breakdown div + div {
+  border-top: 1px solid var(--border);
+}
+
+.projection-breakdown dt {
+  color: var(--muted);
+}
+
+.projection-breakdown dd {
+  font-weight: 600;
+}
+
+.projection-years {
+  margin-top: 12px;
+}
+
+.projection-years summary {
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projection-years summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.projection-years table {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-years th,
+.projection-years td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.projection-years tr > :first-child {
+  text-align: left;
+}
+
+.projection-years thead {
+  color: var(--muted);
+}
+
+.projection-method {
+  margin-top: 7px;
+}

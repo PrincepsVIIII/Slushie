@@ -1,0 +1,73 @@
+/*
+ * Slushie - Financial Planning visuals (UI only, same look as the Overview).
+ *
+ * Loaded after the page's own styles and slushie-theme.css. It only restyles:
+ * the cards become section boxes, the funds pool number gets bigger, each goal
+ * gets a progress ring, the funds pool gets coin stacks, and each suggestion is a tile with a colored edge that
+ * matches its category tag. Element ids, text, colors that carry meaning and
+ * behavior are unchanged.
+ */
+
+/* ---------- section boxes ---------- */
+.wrap .card{background:var(--surface);border:0;border-radius:16px;padding:16px}
+.wrap .card .ch h2{font-size:15px;font-weight:600}
+.badge-subtle{background:var(--raised);border:0;color:var(--muted)}
+
+/* ---------- Available Funds Pool ---------- */
+.funds-pool-card{display:flex;flex-direction:column}
+.funds-pool-amount{font-size:48px;font-weight:800;letter-spacing:-1px;margin:8px 0 6px;text-align:center}
+.funds-pool-caption{text-align:center}
+.funds-pool-caption{color:var(--muted)}
+
+/* ---------- Savings Goals: tiles with a progress ring ---------- */
+.goal-mini-item{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;
+  border:0;border-radius:12px;padding:12px 14px;transition:transform .15s,box-shadow .15s}
+.goal-mini-item>:not(.fp-ring){grid-column:2}
+.goal-mini-item:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.goal-mini-name{font-size:15px}
+.goal-status-badge{border:0}
+.fp-ring{grid-column:1;grid-row:1 / span 2;width:46px;height:46px;transform:rotate(-90deg)}
+.fp-ring circle{fill:none;stroke-width:6}
+.fp-ring .ring-track{stroke:var(--surface)}
+.fp-ring .ring-fill{stroke:var(--accent-fill,var(--accent));stroke-linecap:round;transition:stroke-dasharray 1s cubic-bezier(.3,1.2,.5,1)}
+.fp-ring.done .ring-fill{stroke:var(--success)}
+
+/* ---------- coin stacks under the funds pool (decoration) ---------- */
+.fp-coins{display:block;width:200px;max-width:100%;height:auto;margin:14px auto 0}
+.fp-coins .coin-side{fill:color-mix(in srgb,var(--accent-fill,var(--accent)) 60%,#000)}
+.fp-coins .coin-top{fill:var(--accent-fill,var(--accent));stroke:color-mix(in srgb,var(--accent-fill,var(--accent)) 50%,#fff);stroke-width:1.5}
+.fp-coins .coin{animation:fp-drop .5s cubic-bezier(.3,1.4,.5,1) var(--d) both}
+@keyframes fp-drop{from{transform:translateY(-30px);opacity:0}}
+.funds-pool-card:hover .fp-coins .coin{animation:fp-hop .5s ease var(--d)}
+@keyframes fp-hop{50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.fp-coins .coin,.funds-pool-card:hover .fp-coins .coin{animation:none}}
+
+/* ---------- category pictures on the suggestions ---------- */
+.fp-cat-ic{width:34px;height:34px;flex:0 0 34px;padding:7px;border-radius:10px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fp-cat-growth{background:var(--success-tint);stroke:var(--success)}
+.fp-cat-retirement{background:var(--accent-tint);stroke:var(--accent)}
+.fp-cat-capital-preservation{background:var(--warn-tint);stroke:var(--warn)}
+.suggestion-card-top{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;row-gap:4px;align-items:center}
+.suggestion-card-top .fp-cat-ic{grid-row:1 / span 2}
+.suggestion-card-top .category-tag{justify-self:start}
+
+/* ---------- Investment Suggestions: tiles in a grid, colored by category ---------- */
+.suggestions-list:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.suggestion-card{border:0;border-left:4px solid var(--border);border-radius:12px;padding:16px 18px;transition:transform .15s,box-shadow .15s}
+.suggestion-card:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.2)}
+.suggestion-card:has(.category-growth){border-left-color:var(--success);background:color-mix(in srgb,var(--success) 9%,var(--raised))}
+.suggestion-card:has(.category-retirement){border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--raised))}
+.suggestion-card:has(.category-capital-preservation){border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--raised))}
+.category-tag,.category-badge{border:0}
+.state-empty{background:var(--raised);border-radius:12px}
+
+/* ---------- phone: room for the bottom bar ---------- */
+@media (max-width:700px){
+  .wrap{padding-bottom:96px}
+  .suggestions-list:not([hidden]){grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---------- sidebar spacing matches the other pages ----------
+   This page sets line-height 1.5 on the body, which made the sidebar links
+   taller than on Goals and Wish List. */
+.side,.mobile-menu .side{line-height:normal}

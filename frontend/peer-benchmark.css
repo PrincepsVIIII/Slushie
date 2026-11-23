@@ -1,0 +1,62 @@
+/*
+ * Slushie - Peer Benchmark (user story #52, task #324 frontend).
+ * Uses the shared theme tokens (frontend/slushie-theme.css), so it follows
+ * light/dark mode and the chosen flavor like the Overview.
+ * Colors keep the Overview's meaning: grape = over (Above), green = good (Below),
+ * accent = in line. The "Typical" bar is a lighter shade of the same color.
+ */
+.peer-benchmark .ch { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.peer-benchmark .bench-range { margin: 0 0 12px; font-weight: 500; color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+
+/* summary: three counters */
+.peer-benchmark .bench-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.peer-benchmark .bench-count { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface); min-width: 0; }
+.peer-benchmark .bench-count b { font-size: 30px; font-weight: 700; letter-spacing: -.6px; line-height: 1.15; }
+.peer-benchmark .bench-count span { font-size: 12px; color: var(--muted); }
+.peer-benchmark .bench-count.bench-above b { color: var(--grape-text, #9B8AFB); }
+.peer-benchmark .bench-count.bench-inline b { color: var(--blue-text, var(--accent)); }
+.peer-benchmark .bench-count.bench-below b { color: var(--success); }
+
+/* one row per category */
+.peer-benchmark .bench-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.peer-benchmark .bench-row { display: grid; gap: 10px; min-width: 0; --c: var(--accent); --c-text: var(--blue-text, var(--accent)); }
+.peer-benchmark .bench-row.bench-above { --c: var(--grape, #9B8AFB); --c-text: var(--grape-text, #9B8AFB); }
+.peer-benchmark .bench-row.bench-below { --c: var(--success); --c-text: var(--success); }
+.peer-benchmark .bench-row-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.peer-benchmark .bench-ic {
+  width: 34px; height: 34px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center;
+  color: var(--c-text); background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.peer-benchmark .bench-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.peer-benchmark .bench-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.peer-benchmark .bench-cat { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.peer-benchmark .bench-gap { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.peer-benchmark .bench-pill {
+  flex: none; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+  color: var(--c-text); background: color-mix(in srgb, var(--c) 18%, transparent);
+}
+
+/* the two bars */
+.peer-benchmark .bench-bars { display: grid; gap: 6px; }
+.peer-benchmark .bench-bar { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
+.peer-benchmark .bench-label { font-size: 12px; color: var(--muted); }
+.peer-benchmark .bench-track { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; }
+.peer-benchmark .bench-fill { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+.peer-benchmark .bench-bar-typical .bench-fill { background: color-mix(in srgb, var(--c) 40%, transparent); }
+.peer-benchmark .bench-value { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.peer-benchmark .bench-bar-typical .bench-value { color: var(--c-text); font-weight: 500; opacity: .8; }
+
+.peer-benchmark .bench-note { margin: 0; padding: 18px 0; text-align: center; color: var(--muted); font-size: 14px; }
+.peer-benchmark .bench-error { color: var(--text); }
+.peer-benchmark .bench-source { margin: 14px 0 0; font-size: 11px; color: var(--muted); }
+
+/* phones: amounts drop under the bar so long numbers never push the card wider */
+@media (max-width: 480px) {
+  .peer-benchmark .bench-bar { grid-template-columns: 52px minmax(0, 1fr); row-gap: 2px; }
+  .peer-benchmark .bench-value { grid-column: 2; text-align: left; }
+  .peer-benchmark .bench-count b { font-size: 20px; }
+}
+.peer-benchmark .bench-source a { color: var(--blue-text, var(--accent)); text-decoration: underline; }
+/* light mode: deeper green text so it stays readable on white */
+:root[data-mode="light"] .peer-benchmark .bench-row.bench-below { --c-text: #15803D; }
+:root[data-mode="light"] .peer-benchmark .bench-count.bench-below b { color: #15803D; }

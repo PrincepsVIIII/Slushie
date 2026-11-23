@@ -185,7 +185,7 @@
               "const goals = pm.response.json();",
               "pm.test('Returns at least the five seeded goals', () => pm.expect(goals).to.be.an('array').with.length.of.at.least(5));",
               "pm.test('Every goal has the documented fields', () => goals.forEach(g => {",
-              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
+              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn', 'targetDate', 'monthlyContribution', 'currency', 'displayCurrency', 'displaySavedAmount', 'displayTargetAmount', 'isCompleted', 'progressPercent', 'monthlyContributionCurrency', 'displayMonthlyContribution', 'isEssential');",
               "  pm.expect(g.term).to.be.oneOf(['short', 'long']);",
               "  pm.expect(g.savedAmount).to.match(/^\\d+\\.\\d{2}$/);",
               "  pm.expect(g.targetAmount).to.match(/^\\d+\\.\\d{2}$/);",
@@ -491,7 +491,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\"name\":\"Hacked\"}",
+          "raw": "{\"userId\":2}",
           "options": {
             "raw": {
               "language": "json"
@@ -659,7 +659,7 @@
               "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
               "const g = pm.response.json();",
               "pm.test('New goal is short term with the starting amount saved', () => {",
-              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
+              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn', 'targetDate', 'monthlyContribution', 'currency', 'displayCurrency', 'displaySavedAmount', 'displayTargetAmount', 'isCompleted', 'progressPercent', 'monthlyContributionCurrency', 'displayMonthlyContribution', 'isEssential');",
               "  pm.expect(g.name).to.equal('Postman Test Goal');",
               "  pm.expect(g.term).to.equal('short');",
               "  pm.expect(g.savedAmount).to.equal('100.00');",
@@ -979,7 +979,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
-              "pm.test('Allow header lists GET, POST and PATCH', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, POST, PATCH'));"
+              "pm.test('Allow header lists GET, POST, PATCH and DELETE', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET, POST, PATCH, DELETE'));"
             ]
           }
         }
@@ -1015,7 +1015,7 @@
       "response": []
     },
     {
-      "name": "14 - DELETE is not allowed",
+      "name": "14 - HEAD is not allowed",
       "event": [
         {
           "listen": "test",
@@ -1028,22 +1028,16 @@
         }
       ],
       "request": {
-        "method": "DELETE",
+        "method": "HEAD",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/api/goals.php?id={{japan_id}}",
+          "raw": "{{base_url}}/api/goals.php",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "api",
             "goals.php"
-          ],
-          "query": [
-            {
-              "key": "id",
-              "value": "{{japan_id}}"
-            }
           ]
         }
       },
@@ -1140,7 +1134,7 @@
               "const goals = pm.response.json();",
               "pm.test('Returns the five seeded goals', () => pm.expect(goals).to.be.an('array').with.lengthOf(5));",
               "pm.test('Every goal has the documented fields', () => goals.forEach(g => {",
-              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn');",
+              "  pm.expect(g).to.have.all.keys('id', 'name', 'term', 'savedAmount', 'targetAmount', 'completedOn', 'targetDate', 'monthlyContribution', 'currency', 'displayCurrency', 'displaySavedAmount', 'displayTargetAmount', 'isCompleted', 'progressPercent', 'monthlyContributionCurrency', 'displayMonthlyContribution', 'isEssential');",
               "  pm.expect(g.term).to.be.oneOf(['short', 'long']);",
               "  pm.expect(g.savedAmount).to.match(/^\\d+\\.\\d{2}$/);",
               "  pm.expect(g.targetAmount).to.match(/^\\d+\\.\\d{2}$/);",

@@ -1,0 +1,707 @@
+{
+  "info": {
+    "name": "Task 247",
+    "description": "KeyBank CSV import API checks. Run all 16 requests in order with the cookie jar enabled. The setup logs out any prior session; login uses the existing trnscur1 account with transactions_password (default: tester). Use USD display currency for this account. Set base_url to the app URL with no /api and no trailing slash. After login, request 02a fetches a fresh session-bound token from GET /api/csrf.php; every authenticated import sends it in X-CSRF-Token. The anonymous import deliberately has no token and must return 401. Place KB_TestValid3.csv, KB_TestInvalid.csv and TestEmpty.csv in Postman's working directory. The valid fixture contains amazon -42.13 on 09/20/2026, nike -50.00 on 09/21/2026 and apple -25.75 on 09/22/2026 in native Date,Amount,Description,Ref.# format. Each run appends three transactions and compares counts before/after; rejected imports must leave the count unchanged. Login/logout already disable redirect following.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup - Clear any existing login session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "['task247_csrf_token', 'tx_before', 'tx_before_ids', 'tx_after'].forEach(key => pm.collectionVariables.unset(key));",
+              "if (pm.response.code !== 303) pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "response": []
+    },
+    {
+      "name": "00 - Anonymous list is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "01 - Anonymous import is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "keybank",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "KB_TestValid3.csv"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - Login as trnscur1",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset('task247_csrf_token');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));",
+              "if (pm.response.code !== 303 || !(pm.response.headers.get('Location') || '').includes('overview.php')) pm.execution.setNextRequest(null);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "trnscur1"
+            },
+            {
+              "key": "password",
+              "value": "{{transactions_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "02a - Fetch the shared CSRF token after login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const token = pm.response.json().csrfToken;",
+              "const valid = pm.response.code === 200 && typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);",
+              "pm.test('Session-bound CSRF token returned', () => pm.expect(valid).to.be.true);",
+              "if (valid) {",
+              "  pm.collectionVariables.set('task247_csrf_token', token);",
+              "} else {",
+              "  pm.collectionVariables.unset('task247_csrf_token');",
+              "  pm.execution.setNextRequest(null);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/csrf.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "csrf.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - List transactions and note the count",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const txs = pm.response.json();",
+              "pm.test('Returns an array', () => pm.expect(txs).to.be.an('array'));",
+              "pm.test('Every transaction has id, merchant, date and amount', () => txs.forEach(t => {",
+              "  pm.expect(t).to.include.all.keys('id', 'merchant', 'date', 'amount');",
+              "  pm.expect(t.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "  pm.expect(t.amount).to.match(/^-?\\d+\\.\\d{2}$/);",
+              "}));",
+              "pm.collectionVariables.set('tx_before', String(txs.length));",
+              "pm.collectionVariables.set('tx_before_ids', JSON.stringify(txs.map(t => String(t.id))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Import a valid KeyBank CSV",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Three transactions imported', () => pm.expect(pm.response.json().imported).to.equal(3));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{task247_csrf_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "keybank",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "KB_TestValid3.csv"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Imported transactions are in the list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const txs = pm.response.json();",
+              "const before = Number(pm.collectionVariables.get('tx_before'));",
+              "const beforeIds = new Set(JSON.parse(pm.collectionVariables.get('tx_before_ids')));",
+              "const added = txs.filter(t => !beforeIds.has(String(t.id)));",
+              "pm.test('Three more transactions than before', () => {",
+              "  pm.expect(txs.length).to.equal(before + 3);",
+              "  pm.expect(added).to.have.lengthOf(3);",
+              "});",
+              "const has = (merchant, date, amount) => added.some(t => t.merchant === merchant && t.date === date && t.amount === amount);",
+              "pm.test('amazon on 9/20 for 42.13', () => pm.expect(has('amazon', '2026-09-20', '42.13')).to.be.true);",
+              "pm.test('nike on 9/21 for 50.00', () => pm.expect(has('nike', '2026-09-21', '50.00')).to.be.true);",
+              "pm.test('apple on 9/22 for 25.75', () => pm.expect(has('apple', '2026-09-22', '25.75')).to.be.true);",
+              "pm.test('Rows are imported purchases in Other', () => pm.expect(added.every(t => t.source === 'imported' && t.category === 'Other' && t.isSpending === true)).to.be.true);",
+              "pm.collectionVariables.set('tx_after', String(txs.length));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Invalid KeyBank CSV is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Expected validation error after passing CSRF', () => pm.expect(pm.response.json()).to.eql({\"error\": \"Invalid transaction data: amount\"}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{task247_csrf_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "keybank",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "KB_TestInvalid.csv"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Empty CSV is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Expected validation error after passing CSRF', () => pm.expect(pm.response.json()).to.eql({\"error\": \"Invalid CSV format.\"}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{task247_csrf_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "keybank",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "TestEmpty.csv"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - KeyBank CSV under a different bank is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Expected validation error after passing CSRF', () => pm.expect(pm.response.json()).to.eql({\"error\": \"Unsupported bank.\"}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{task247_csrf_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "Chase",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "KB_TestValid3.csv"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "09 - Missing file is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Expected validation error after passing CSRF', () => pm.expect(pm.response.json()).to.eql({\"error\": \"No file provided.\"}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{task247_csrf_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "keybank",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 - Unknown bank is rejected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Expected validation error after passing CSRF', () => pm.expect(pm.response.json()).to.eql({\"error\": \"Unsupported bank.\"}));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{task247_csrf_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transaction_import.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transaction_import.php"
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "bank",
+              "value": "NotABank",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "KB_TestValid3.csv"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 - Rejected imports changed nothing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transaction count is unchanged', () => pm.expect(pm.response.json().length).to.equal(Number(pm.collectionVariables.get('tx_after'))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "12 - Logout trnscur1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('login.php'));",
+              "pm.collectionVariables.unset('task247_csrf_token');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "13 - List is rejected after logout",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "transactions_password",
+      "value": "tester"
+    },
+    {
+      "key": "tx_before",
+      "value": ""
+    },
+    {
+      "key": "tx_after",
+      "value": ""
+    },
+    {
+      "key": "task247_csrf_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tx_before_ids",
+      "value": "[]",
+      "type": "string"
+    }
+  ]
+}
