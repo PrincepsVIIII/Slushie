@@ -208,7 +208,10 @@ try {
   .tx-table td.tx-amount{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
   .tx-table td.tx-date{color:var(--muted)}
   .tx-table td.tx-actions{white-space:nowrap;text-align:right}
-  .tx-table td.tx-actions .btn + .btn{margin-left:6px}
+  .tx-table td.tx-actions .btn + .btn{margin-left:8px}
+  /* The Edit button is sized like the Wish List one */
+  .tx-table td.tx-actions .btn[data-action="modify"]{min-height:36px;padding:6px 14px}
+  @media (max-width:600px){.tx-table td.tx-actions .btn[data-action="modify"]{min-height:44px}}
   .tx-empty{color:var(--muted);padding:20px 2px}
   .tx-table td.tx-iconcell{width:56px;padding-right:0}
   .err{background:var(--danger-tint, #2a1717);border:1px solid var(--danger-border, #7a3a3a);color:var(--danger, #dc2626);
