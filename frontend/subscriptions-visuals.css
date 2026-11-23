@@ -78,3 +78,7 @@
   .details-row{padding:12px 14px}
 }
 @media (prefers-reduced-motion:reduce){.sub-empty-art .loop{animation:none}}
+
+/* ---------- Edit and Remove on each tile ---------- */
+.sub-table tbody tr.sub-row{grid-template-areas:"badge name" "badge period" "amount amount" "actions actions"}
+.sub-table td.sub-actions{grid-area:actions;display:flex;gap:8px;margin-top:12px}
