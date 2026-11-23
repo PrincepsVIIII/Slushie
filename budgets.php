@@ -139,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
             // Stale form or forged request: change nothing, say so generically.
             $_SESSION['budgets_flash'] = ['error' => 'Your session has expired. Please try again.'];
-            redirect_to('budgets.php?edit=1');
+            redirect_to('budgets.php');
         }
 
         $action = (string) ($_POST['action'] ?? '');
@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     try {
                         $ins = $pdo->prepare('INSERT INTO budgets (user_id, category, amount, currency) VALUES (?, ?, ?, ?)');
                         $ins->execute([$userId, $category, cents_to_amount((int) $cents), $currency]);
-                        redirect_to('budgets.php?edit=1');
+                        redirect_to('budgets.php');
                     } catch (PDOException $dup) {
                         if ($dup->getCode() === '23000') {
                             $err = 'You already have a budget for that category.';
@@ -190,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'category' => $category,
                 'amount'   => (string) ($_POST['amount'] ?? ''),
             ];
-            redirect_to('budgets.php?edit=1&add=1');
+            redirect_to('budgets.php?add=1');
         }
 
         if ($action === 'modify') {
@@ -209,18 +209,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $upd->execute([$fields['amount'], $fields['currency'], $id, $userId]);
                 }
             }
-            redirect_to('budgets.php?edit=1');
+            redirect_to('budgets.php');
         }
 
         if ($action === 'remove') {
             $id  = (int) ($_POST['id'] ?? 0);
             $del = $pdo->prepare('DELETE FROM budgets WHERE id = ? AND user_id = ?');
             $del->execute([$id, $userId]);
-            redirect_to('budgets.php?edit=1');
+            redirect_to('budgets.php');
         }
 
         // Unknown action: change nothing.
-        redirect_to('budgets.php?edit=1');
+        redirect_to('budgets.php');
     } catch (InvalidArgumentException $ex) {
         $_SESSION['budgets_flash'] = ['error' => $ex->getMessage()];
         if (($_POST['action'] ?? '') === 'modify') {
@@ -229,14 +229,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'form' => 'modify', 'rowId' => $id,
                 'amount' => is_string($_POST['amount'] ?? null) ? $_POST['amount'] : '',
             ];
-            redirect_to('budgets.php?edit=1&modify=' . $id);
+            redirect_to('budgets.php?modify=' . $id);
         }
-        redirect_to('budgets.php?edit=1');
+        redirect_to('budgets.php');
     } catch (Throwable $ex) {
         // Never surface the driver message; it carries the database name/user.
         error_log('Slushie budgets error: ' . $ex->getMessage());
         $_SESSION['budgets_flash'] = ['error' => 'Something went wrong. Please try again.'];
-        redirect_to('budgets.php?edit=1');
+        redirect_to('budgets.php');
     }
 }
 
@@ -322,9 +322,11 @@ foreach ($budgets as $i => $b) {
 
 // View vs edit mode, and which inline form (if any) is open. The flash can
 // force a form back open after a validation error.
-$edit     = ($_GET['edit'] ?? '') === '1';
-$showAdd  = $edit && (($_GET['add'] ?? '') === '1');
-$modifyId = $edit ? (int) ($_GET['modify'] ?? 0) : 0;
+// Every row always has Edit and Remove; $edit is true only while the Add or an
+// Edit form is open.
+$showAdd  = (($_GET['add'] ?? '') === '1');
+$modifyId = (int) ($_GET['modify'] ?? 0);
+$edit     = $showAdd || $modifyId > 0;
 
 $flashError    = $flash['error'] ?? null;
 $flashForm     = $flash['form'] ?? null;
@@ -547,6 +549,7 @@ $monthLbl = strtoupper(date('F Y'));
 <link rel="stylesheet" href="frontend/category_icons.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 <link rel="stylesheet" href="frontend/budgets-visuals.css">
 <?php appearance_head(); ?>
 </head>
@@ -600,14 +603,10 @@ $monthLbl = strtoupper(date('F Y'));
       <div class="head">
         <div>
           <h1>My Budget</h1>
+          <p>Set monthly limits and see what you have spent against them.</p>
         </div>
         <div class="btns">
           <?php statement_download_controls(); ?>
-          <?php if ($edit): ?>
-            <a class="btn" href="budgets.php">Finish Editing</a>
-          <?php else: ?>
-            <a class="btn primary" href="budgets.php?edit=1">Modify Expenses</a>
-          <?php endif; ?>
         </div>
       </div>
 
@@ -662,12 +661,12 @@ $monthLbl = strtoupper(date('F Y'));
           <div class="sec-h"><?= slushie_icon('budgets') ?><h2 id="sec-expenses">Expenses</h2></div>
           <div class="card">
             <div class="ch">
-              <?php if ($edit && !$showAdd): ?>
-                <a class="btn sm primary" href="budgets.php?edit=1&amp;add=1">Add Expense</a>
+              <?php if (!$showAdd): ?>
+                <a class="btn sm primary" href="budgets.php?add=1">Add Expense</a>
               <?php endif; ?>
             </div>
 
-            <?php if ($edit && $showAdd): ?>
+            <?php if ($showAdd): ?>
               <form class="addform" method="post" action="budgets.php">
                 <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                 <input type="hidden" name="action" value="add">
@@ -697,7 +696,7 @@ $monthLbl = strtoupper(date('F Y'));
                     <button class="btn primary" type="submit">Save</button>
                   </div>
                   <div class="field">
-                    <a class="btn" href="budgets.php?edit=1">Cancel</a>
+                    <a class="btn" href="budgets.php">Cancel</a>
                   </div>
                 </div>
               </form>
@@ -706,12 +705,12 @@ $monthLbl = strtoupper(date('F Y'));
             <?php if (!$error && count($budgets) === 0): ?>
               <div class="empty">You have not set any budgets yet.</div>
             <?php elseif (!$error): ?>
-              <div class="exp-head<?= $edit ? ' editing' : '' ?>">
+              <div class="exp-head editing">
                 <div>Category</div>
                 <div>Spent</div>
                 <div>Progress</div>
                 <div>Status</div>
-                <?php if ($edit): ?><div></div><?php endif; ?>
+                <div></div>
               </div>
 
               <?php foreach ($budgets as $b):
@@ -721,14 +720,14 @@ $monthLbl = strtoupper(date('F Y'));
                     $low  = (bool) $b['isLow'];
                     $cls  = $p >= 100 ? '' : ($low ? 'near' : 'ok');
               ?>
-                <div class="exp<?= $edit ? ' editing' : '' ?>" data-category="<?= e($b['category']) ?>">
+                <div class="exp editing" data-category="<?= e($b['category']) ?>">
                   <div class="cat"><?= e($b['category']) ?></div>
                   <div class="amt">
                     <span class="spent-val"><?= e(budgets_format_amount($b['displaySpent'], $currency)) ?></span>
                     <span class="of">of <span class="budget-amt"><?= e(budgets_format_amount($b['displayAmount'], $currency)) ?></span><?php if (!empty($b['note'])): ?> <span class="carryover-note"><?= e($b['note']) ?></span><?php endif; ?></span>
                   </div>
                   <div class="prog">
-                    <?php if ($edit && $modifyId === (int) $b['id']): ?>
+                    <?php if ($modifyId === (int) $b['id']): ?>
                       <form class="inline" method="post" action="budgets.php">
                         <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
                         <input type="hidden" name="action" value="modify">
@@ -738,18 +737,29 @@ $monthLbl = strtoupper(date('F Y'));
                                data-money-original="<?= e(money_round($b['amount'], money_currency($currency)['precision'])) ?>"
                                value="<?= e($flashForm === 'modify' ? $flashAmount : money_round($b['amount'], money_currency($currency)['precision'])) ?>">
                         <button class="btn sm primary" type="submit">Save</button>
-                        <a class="btn sm" href="budgets.php?edit=1">Cancel</a>
+                        <a class="btn sm" href="budgets.php">Cancel</a>
                       </form>
                     <?php else: ?>
                       <div class="pct"><?= $p ?>%</div>
                       <div class="bar"><i class="<?= $cls ?>" style="width:<?= min(100, max(0, $p)) ?>%"></i></div>
                     <?php endif; ?>
-                    <?php if ($edit && $modifyId === (int) $b['id'] && $flashForm === 'modify' && $flashError): ?>
+                    <?php if ($modifyId === (int) $b['id'] && $flashForm === 'modify' && $flashError): ?>
                       <div class="formerr inline-err"><?= e($flashError) ?></div>
                     <?php endif; ?>
                   </div>
                   <div>
                     <span class="status <?= $low ? 'low' : 'ok' ?>"><?= $low ? 'Low On Funds' : 'Funds Available' ?></span>
+                  </div>
+                  <div class="act">
+                    <?php if ($modifyId !== (int) $b['id']): ?>
+                      <a class="btn sm" href="budgets.php?modify=<?= (int) $b['id'] ?>">Edit</a>
+                    <?php endif; ?>
+                    <form method="post" action="budgets.php" style="display:inline">
+                      <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+                      <input type="hidden" name="action" value="remove">
+                      <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                      <button class="btn sm danger" type="submit">Remove</button>
+                    </form>
                   </div>
                   <?php if (!$edit):
                         $alert = $b['budget'] > 0 && $b['spent'] >= 0
@@ -761,19 +771,6 @@ $monthLbl = strtoupper(date('F Y'));
                   ?>
                     <div class="budget-alert budget-alert--<?= $alertMod ?>" role="status" data-level="<?= e($alert['level']) ?>"><?= e($alert['message']) ?></div>
                   <?php endif; endif; ?>
-                  <?php if ($edit): ?>
-                    <div class="act">
-                      <?php if ($modifyId !== (int) $b['id']): ?>
-                        <a class="btn sm" href="budgets.php?edit=1&amp;modify=<?= (int) $b['id'] ?>">Modify</a>
-                      <?php endif; ?>
-                      <form method="post" action="budgets.php" style="display:inline">
-                        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
-                        <input type="hidden" name="action" value="remove">
-                        <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                        <button class="btn sm danger" type="submit">Remove</button>
-                      </form>
-                    </div>
-                  <?php endif; ?>
                 </div>
               <?php endforeach; ?>
             <?php endif; ?>
@@ -793,6 +790,17 @@ $monthLbl = strtoupper(date('F Y'));
 </nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/partials/money.php'; ?>
+<!-- Remove Budget confirmation: same window as every other Remove -->
+<div class="remove-modal" id="remove-budget-modal" role="alertdialog" aria-modal="true" aria-labelledby="remove-budget-title" aria-describedby="remove-budget-text" hidden>
+  <div class="remove-dialog">
+    <h2 id="remove-budget-title">Remove budget?</h2>
+    <p class="remove-text" id="remove-budget-text"></p>
+    <div class="remove-actions">
+      <button type="button" class="btn" id="remove-budget-cancel">Cancel</button>
+      <button type="button" class="btn danger solid" id="remove-budget-confirm">Remove</button>
+    </div>
+  </div>
+</div>
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module" src="frontend/budget_adjustment.js"></script>
 <script type="module">
@@ -809,6 +817,33 @@ if (menuToggle && menu && sidebar) {
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 }
+// Remove asks first. Each Remove button is a form that posts to this page, so
+// the window shows the category name and, on Remove, sends that same form.
+const removeModal = document.getElementById('remove-budget-modal');
+const removeText = document.getElementById('remove-budget-text');
+const removeCancel = document.getElementById('remove-budget-cancel');
+const removeConfirm = document.getElementById('remove-budget-confirm');
+let removeForm = null;
+function closeRemove() { removeModal.hidden = true; removeForm = null; }
+document.querySelectorAll('form input[name="action"][value="remove"]').forEach(input => {
+  input.form.addEventListener('submit', event => {
+    event.preventDefault();
+    const row = input.form.closest('.exp');
+    removeForm = input.form;
+    removeText.textContent = 'Remove "' + (row ? row.dataset.category : 'this budget') + '"? This cannot be undone.';
+    removeModal.hidden = false;
+    removeCancel.focus();
+  });
+});
+removeCancel.addEventListener('click', closeRemove);
+removeModal.addEventListener('click', event => { if (event.target === removeModal) closeRemove(); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !removeModal.hidden) closeRemove(); });
+removeConfirm.addEventListener('click', () => {
+  if (!removeForm) return;
+  removeConfirm.disabled = true;
+  removeForm.submit(); // submit() skips the listener above, so it posts normally
+});
+
 async function loadSavingsRate() {
   const income = document.getElementById('income-val');
   const expenses = document.getElementById('expenses-val');

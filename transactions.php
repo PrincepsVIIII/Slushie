@@ -20,8 +20,8 @@
  * sent to this folder's frontend/login.php by hand before any output.
  *
  * Card #218 (story #96) adds, below the search: a Total spent card, the
- * My Transactions list, and a Modify mode (Edit Transactions) where each row
- * has Modify and Remove. The list and edits use api/transactions.php
+ * My Transactions list where each row has Edit and Remove. The list and
+ * edits use api/transactions.php
  * (GET and PATCH, card #219). The search code above is unchanged.
  */
 
@@ -194,8 +194,6 @@ try {
   .tx-table td.tx-desc.none{color:var(--subtle)}
   .field-group .help{color:var(--subtle);font-size:11px;margin-top:3px}
   .btns{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
-  .btn.danger{color:var(--accent)}
-  .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
   .total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .total .lbl{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle);font-weight:600}
@@ -251,7 +249,6 @@ try {
   .field-group input:focus,.field-group select:focus{outline:none;border-color:var(--accent)}
   .field-error{color:var(--accent);font-size:12px;margin-top:3px}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
-  .remove-box{max-width:400px}
 
   .topbar{gap:12px}.topbar .page-name{margin-right:auto}
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
@@ -280,6 +277,7 @@ try {
 <link rel="stylesheet" href="frontend/category_icons.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 <link rel="stylesheet" href="frontend/transactions-visuals.css">
 <?php appearance_head(); ?>
 </head>
@@ -376,10 +374,6 @@ try {
                        autocomplete="off">
                 <button class="btn primary" type="submit">Search</button>
               </form>
-              <div class="btns">
-                <a class="btn" id="btn-add" href="frontend/add_transaction.php" hidden>Add Transaction</a>
-                <button type="button" class="btn" id="btn-mode">Modify</button>
-              </div>
             </div>
 
             <div class="results" id="results" aria-live="polite">
@@ -406,7 +400,7 @@ try {
             <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
             <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
               <thead>
-                <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
+                <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head"><span hidden>Actions</span></th></tr>
               </thead>
               <tbody id="tx-body"></tbody>
             </table>
@@ -438,7 +432,7 @@ try {
 <!-- ==================== #218: Modify Transaction dialog ==================== -->
 <div class="modal" id="modify-modal" role="dialog" aria-modal="true" aria-labelledby="modify-title" hidden>
   <form class="modal-box" id="modify-form" novalidate>
-    <h2 id="modify-title">Modify Transaction</h2>
+    <h2 id="modify-title">Edit Transaction</h2>
     <p class="modal-sub">Update the details of this transaction.</p>
     <div class="modal-error" id="modify-error" role="alert" hidden></div>
 
@@ -673,13 +667,13 @@ try {
 </script>
 <!-- ==================== #97: Remove Transaction confirmation ==================== -->
 <div class="modal" id="remove-modal" role="alertdialog" aria-modal="true" aria-labelledby="remove-title" aria-describedby="remove-text" hidden>
-  <div class="modal-box remove-box">
-    <h2 id="remove-title">Remove this transaction?</h2>
-    <p class="modal-sub" id="remove-text">Are you sure you want to delete this transaction? This will remove it from your records, and you can't undo this action.</p>
-    <div class="modal-error" id="remove-error" role="alert" hidden></div>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="remove-title">Remove transaction?</h2>
+    <p class="remove-text" id="remove-text">Remove this transaction? This cannot be undone.</p>
+    <div class="remove-error" id="remove-error" role="alert" hidden></div>
+    <div class="remove-actions">
       <button type="button" class="btn" id="remove-cancel">Cancel</button>
-      <button type="button" class="btn primary" id="remove-confirm">Remove</button>
+      <button type="button" class="btn danger solid" id="remove-confirm">Remove</button>
     </div>
   </div>
 </div>
@@ -710,15 +704,15 @@ $('remove-confirm').addEventListener('click', async () => {
     if (!response.ok) {
       $('remove-error').textContent =
         response.status === 404 ? 'Transaction not found.'
-        : response.status === 401 || response.status === 403 ? 'You are not authorized to delete this transaction.'
-        : 'Unable to delete transaction. Please try again.';
+        : response.status === 401 || response.status === 403 ? 'You are not authorized to remove this transaction.'
+        : 'Could not remove the transaction. Please try again.';
       $('remove-error').hidden = false;
       return;
     }
     close();
     if (reload) await reload();
   } catch {
-    $('remove-error').textContent = 'Unable to delete transaction. Please try again.';
+    $('remove-error').textContent = 'Could not remove the transaction. Please try again.';
     $('remove-error').hidden = false;
   }
 });
@@ -735,7 +729,6 @@ const CATEGORIES = ['Shopping', 'Groceries', 'Eating out', 'Transport', 'Housing
 const api = 'api/transactions.php';
 const $ = id => document.getElementById(id);
 let rows = [];
-let editing = false;
 let current = null;
 let isFiltered = false;
 
@@ -793,17 +786,16 @@ function render() {
     code.textContent = Money.label(row.currency);
     amount.appendChild(code);
     cell(tr, row.description ?? 'No Description', row.description === null ? 'tx-desc none' : 'tx-desc');
-    if (editing) {
-      const actions = cell(tr, '', 'tx-actions');
-      for (const [label, action] of [['Modify', 'modify'], ['Remove', 'remove']]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn sm' + (action === 'remove' ? ' danger' : '');
-        button.textContent = label;
-        button.dataset.action = action;
-        button.setAttribute('aria-label', label + ' ' + row.merchant + ' on ' + niceDate(row.date));
-        actions.appendChild(button);
-      }
+    // Every row always has Edit and Remove
+    const actions = cell(tr, '', 'tx-actions');
+    for (const [label, action] of [['Edit', 'modify'], ['Remove', 'remove']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn sm' + (action === 'remove' ? ' danger' : '');
+      button.textContent = label;
+      button.dataset.action = action;
+      button.setAttribute('aria-label', label + ' ' + row.merchant + ' on ' + niceDate(row.date));
+      actions.appendChild(button);
     }
     body.appendChild(tr);
   }
@@ -815,7 +807,6 @@ function render() {
   }
   $('tx-empty').hidden = rows.length > 0;
   $('tx-table').hidden = rows.length === 0;
-  $('tx-actions-head').hidden = !editing;
   // The API excludes income, card payments and transfers; signed refunds adjust spending.
   $('total-spent').textContent = Money.format(Money.add(rows.filter(row => row.isSpending === true).map(row => row.amount)));
   $('tx-count').textContent = 'Showing ' + rows.length + ' of ' + rows.length + ' transactions';
@@ -876,16 +867,6 @@ $('btn-filter-clear').addEventListener('click', clearFilter);
 $('tx-date-filter').addEventListener('submit', event => {
   event.preventDefault();
   applyFilter();
-});
-
-// Modify switches the list to Edit Transactions; Finish Modifying switches back
-$('btn-mode').addEventListener('click', () => {
-  editing = !editing;
-  $('list-title').textContent = editing ? 'Edit Transactions' : 'My Transactions';
-  $('list-sub').textContent = editing ? 'Modify your transaction history to fix mistakes' : 'See your full transaction history provided to Slushie';
-  $('btn-mode').textContent = editing ? 'Finish Modifying' : 'Modify';
-  $('btn-add').hidden = !editing;
-  render();
 });
 
 $('tx-body').addEventListener('click', event => {
