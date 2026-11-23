@@ -134,6 +134,9 @@ try {
   .btn.danger{color:var(--accent);border-color:var(--border)}
   .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
+  /* Edit and Remove buttons sized like the Wish List ones */
+  .sub-actions .btn,.details-actions .btn{min-height:36px;padding:6px 14px}
+  @media (max-width:600px){.sub-actions .btn,.details-actions .btn{min-height:44px}}
   .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
@@ -369,7 +372,7 @@ try {
           </div>
         </div>
         <div class="details-actions">
-          <button type="button" class="btn primary sm" id="btn-modify-subscription">Edit</button>
+          <button type="button" class="btn sm" id="btn-modify-subscription">Edit</button>
           <button type="button" class="btn sm danger" id="btn-delete-subscription" aria-label="Remove subscription">Remove</button>
         </div>
       </section>
