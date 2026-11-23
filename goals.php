@@ -16,7 +16,7 @@
  * The Create Goal pop-up saves a new goal with POST api/goals.php, then reloads
  * the page so the overview totals and list stay correct.
  *
- * The Edit Goal pop-up also has a Delete button. It opens a confirmation prompt;
+ * Each goal has Edit and Remove buttons. Remove opens a confirmation prompt;
  * Confirm sends DELETE api/goals.php?id=<goal id> and, once that succeeds,
  * removes the goal from the list without a page reload.
  *
@@ -222,11 +222,13 @@ function pct(int $saved, int $target): int
   .checkbox-field{margin-top:4px;margin-bottom:4px}
   .checkbox-label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;user-select:none}
   .checkbox-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0}
-  .dots{background:none;border:1px solid transparent;border-radius:7px;color:var(--muted);
-        width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 34px}
-  .dots:hover{background:var(--raised);border-color:var(--border);color:var(--text)}
-  .dots:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .dots svg{width:18px;height:18px}
+  .goal-item{flex-wrap:wrap}
+  .goal-actions{display:flex;gap:8px;flex:1 0 100%;margin-top:6px}
+  .goal-actions .btn{min-height:36px;padding:6px 14px;background-color:var(--surface)}
+  .goal-actions .btn.danger{color:var(--accent);background:var(--surface);border-color:var(--border)}
+  .goal-actions .btn.danger:hover{background:var(--surface);border-color:var(--accent);filter:brightness(1.12)}
+  .btn.sm{padding:6px 14px;font-size:12px}
+  @media (max-width:600px){.goal-actions .btn{min-height:44px}}
 
   .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
@@ -316,6 +318,7 @@ function pct(int $saved, int $target): int
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- Same look as the redesigned Overview (sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 <link rel="stylesheet" href="frontend/goals-visuals.css">
 <?php appearance_head(); ?>
 </head>
@@ -445,11 +448,10 @@ function pct(int $saved, int $target): int
                   <span><?= $p ?>% complete</span>
                 </div>
               </div>
-              <button type="button" class="dots" aria-label="Edit <?= e($g['name']) ?>">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>
-                </svg>
-              </button>
+              <div class="goal-actions">
+                <button type="button" class="btn sm" data-goal-action="edit" aria-label="Edit <?= e($g['name']) ?>">Edit</button>
+                <button type="button" class="btn sm danger" data-goal-action="remove" aria-label="Remove <?= e($g['name']) ?>">Remove</button>
+              </div>
             </li>
           <?php endforeach; ?>
         </ul>
@@ -593,7 +595,6 @@ function pct(int $saved, int $target): int
     </div>
     <p class="modal-error" id="edit-goal-error" role="alert" hidden style="margin-top:16px"></p>
     <div class="modal-actions" style="margin-top:20px">
-      <button type="button" class="btn danger spacer" id="edit-goal-delete">Delete</button>
       <button type="button" class="btn" id="edit-goal-complete">Mark as completed</button>
       <button type="button" class="btn" id="edit-goal-cancel">Cancel</button>
       <button type="submit" class="btn primary" id="edit-goal-okay">Okay</button>
@@ -611,13 +612,13 @@ function pct(int $saved, int $target): int
 <!-- ==================== DELETE GOAL CONFIRMATION ==================== -->
 <div class="modal" id="delete-goal-popup" role="alertdialog" aria-modal="true"
      aria-labelledby="delete-goal-heading" aria-describedby="delete-goal-text" hidden>
-  <div class="modal-box">
-    <h2 id="delete-goal-heading">Delete goal?</h2>
-    <p class="confirm-text" id="delete-goal-text"></p>
-    <p class="modal-error" id="delete-goal-error" role="alert" hidden></p>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="delete-goal-heading">Remove goal?</h2>
+    <p class="remove-text" id="delete-goal-text"></p>
+    <p class="remove-error" id="delete-goal-error" role="alert" hidden></p>
+    <div class="remove-actions">
       <button type="button" class="btn" id="delete-goal-cancel">Cancel</button>
-      <button type="button" class="btn danger solid" id="delete-goal-confirm">Confirm</button>
+      <button type="button" class="btn danger solid" id="delete-goal-confirm">Remove</button>
     </div>
   </div>
 </div>
@@ -727,11 +728,10 @@ function renderGoalItem(g) {
         '<span>' + p + '% complete</span>' +
       '</div>' +
     '</div>' +
-    '<button type="button" class="dots" aria-label="Edit ' + escapeHtml(g.name) + '">' +
-      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
-        '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>' +
-      '</svg>' +
-    '</button>';
+    '<div class="goal-actions">' +
+      '<button type="button" class="btn sm" data-goal-action="edit" aria-label="Edit ' + escapeHtml(g.name) + '">Edit</button>' +
+      '<button type="button" class="btn sm danger" data-goal-action="remove" aria-label="Remove ' + escapeHtml(g.name) + '">Remove</button>' +
+    '</div>';
 
   return li;
 }
@@ -971,15 +971,16 @@ function fail(input, message) {
   input.focus();
 }
 
-// Event delegation for opening Edit modal from any goal row dots button
+// Event delegation for the Edit and Remove buttons on any goal card
 var goalsListCard = document.getElementById('goals-list');
 if (goalsListCard) {
   goalsListCard.addEventListener('click', function (e) {
-    var btn = e.target.closest('.dots');
-    if (btn) {
-      var li = btn.closest('.goal-item');
-      if (li) openEdit(li);
-    }
+    var btn = e.target.closest('[data-goal-action]');
+    if (!btn) { return; }
+    var li = btn.closest('.goal-item');
+    if (!li) { return; }
+    if (btn.getAttribute('data-goal-action') === 'edit') { openEdit(li); }
+    else { openDeleteConfirm(li); }
   });
 }
 
@@ -1076,14 +1077,12 @@ var deleteTextEl = document.getElementById('delete-goal-text');
 var deleteErrEl = document.getElementById('delete-goal-error');
 var deleteCancel = document.getElementById('delete-goal-cancel');
 var deleteConfirmBtn = document.getElementById('delete-goal-confirm');
-var deleteOpenBtn = document.getElementById('edit-goal-delete');
 var deleteItem = null;
 
-function openDeleteConfirm() {
-  var current = editPopup._goalItem;
+function openDeleteConfirm(current) {
   if (!current) { return; }
   deleteItem = current;
-  deleteTextEl.textContent = 'Are you sure you want to delete "' +
+  deleteTextEl.textContent = 'Remove "' +
     deleteItem.querySelector('.goal-name').textContent + '"? This cannot be undone.';
   deleteErrEl.hidden = true;
   deleteConfirmBtn.disabled = false;
@@ -1098,7 +1097,6 @@ function closeDelete() {
   deleteItem = null;
 }
 
-deleteOpenBtn.addEventListener('click', openDeleteConfirm);
 deleteCancel.addEventListener('click', closeDelete);
 deletePopup.addEventListener('click', function (e) { if (e.target === deletePopup && !deleteConfirmBtn.disabled) { closeDelete(); } });
 document.addEventListener('keydown', function (e) {
@@ -1130,7 +1128,7 @@ deleteConfirmBtn.addEventListener('click', function () {
     .catch(function (status) {
       deleteErrEl.textContent = status === 401
         ? 'Your session expired. Please log in again.'
-        : 'Could not delete the goal. Please try again.';
+        : 'Could not remove the goal. Please try again.';
       deleteErrEl.hidden = false;
       deleteConfirmBtn.disabled = false;
       deleteCancel.disabled = false;
