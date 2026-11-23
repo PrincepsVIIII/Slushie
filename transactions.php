@@ -194,8 +194,6 @@ try {
   .tx-table td.tx-desc.none{color:var(--subtle)}
   .field-group .help{color:var(--subtle);font-size:11px;margin-top:3px}
   .btns{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
-  .btn.danger{color:var(--accent)}
-  .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
   .total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .total .lbl{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle);font-weight:600}
@@ -251,7 +249,6 @@ try {
   .field-group input:focus,.field-group select:focus{outline:none;border-color:var(--accent)}
   .field-error{color:var(--accent);font-size:12px;margin-top:3px}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
-  .remove-box{max-width:400px}
 
   .topbar{gap:12px}.topbar .page-name{margin-right:auto}
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
@@ -280,6 +277,7 @@ try {
 <link rel="stylesheet" href="frontend/category_icons.css">
 <!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 <link rel="stylesheet" href="frontend/transactions-visuals.css">
 <?php appearance_head(); ?>
 </head>
@@ -669,13 +667,13 @@ try {
 </script>
 <!-- ==================== #97: Remove Transaction confirmation ==================== -->
 <div class="modal" id="remove-modal" role="alertdialog" aria-modal="true" aria-labelledby="remove-title" aria-describedby="remove-text" hidden>
-  <div class="modal-box remove-box">
-    <h2 id="remove-title">Remove this transaction?</h2>
-    <p class="modal-sub" id="remove-text">Are you sure you want to delete this transaction? This will remove it from your records, and you can't undo this action.</p>
-    <div class="modal-error" id="remove-error" role="alert" hidden></div>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="remove-title">Remove transaction?</h2>
+    <p class="remove-text" id="remove-text">Remove this transaction? This cannot be undone.</p>
+    <div class="remove-error" id="remove-error" role="alert" hidden></div>
+    <div class="remove-actions">
       <button type="button" class="btn" id="remove-cancel">Cancel</button>
-      <button type="button" class="btn primary" id="remove-confirm">Remove</button>
+      <button type="button" class="btn danger solid" id="remove-confirm">Remove</button>
     </div>
   </div>
 </div>
@@ -706,15 +704,15 @@ $('remove-confirm').addEventListener('click', async () => {
     if (!response.ok) {
       $('remove-error').textContent =
         response.status === 404 ? 'Transaction not found.'
-        : response.status === 401 || response.status === 403 ? 'You are not authorized to delete this transaction.'
-        : 'Unable to delete transaction. Please try again.';
+        : response.status === 401 || response.status === 403 ? 'You are not authorized to remove this transaction.'
+        : 'Could not remove the transaction. Please try again.';
       $('remove-error').hidden = false;
       return;
     }
     close();
     if (reload) await reload();
   } catch {
-    $('remove-error').textContent = 'Unable to delete transaction. Please try again.';
+    $('remove-error').textContent = 'Could not remove the transaction. Please try again.';
     $('remove-error').hidden = false;
   }
 });
