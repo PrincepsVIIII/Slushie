@@ -135,8 +135,10 @@ try {
   .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
   /* Edit and Remove buttons sized like the Wish List ones */
-  .sub-actions .btn,.details-actions .btn{min-height:36px;padding:6px 14px}
-  @media (max-width:600px){.sub-actions .btn,.details-actions .btn{min-height:44px}}
+  .sub-actions .btn{min-height:36px;padding:6px 14px}
+  .sub-actions .btn.danger{color:var(--accent);background:var(--raised);border-color:var(--border)}
+  .sub-actions .btn.danger:hover{background:var(--raised);border-color:var(--accent);filter:brightness(1.12)}
+  @media (max-width:600px){.sub-actions .btn{min-height:44px}}
   .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
@@ -234,6 +236,7 @@ try {
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- Same look as the redesigned Overview (sidebar, sections, type) -->
 <link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
 <link rel="stylesheet" href="frontend/subscriptions-visuals.css">
 <?php appearance_head(); ?>
 </head>
@@ -332,6 +335,7 @@ try {
                     <td class="sub-period"><?= e($s['billing_period']) ?></td>
                     <td class="sub-actions">
                       <button type="button" class="btn sm" data-action="edit" aria-label="Edit <?= e($s['name']) ?>">Edit</button>
+                      <button type="button" class="btn sm danger" data-action="remove" aria-label="Remove <?= e($s['name']) ?>">Remove</button>
                     </td>
                   </tr>
                 <?php endforeach; ?>
@@ -370,10 +374,6 @@ try {
             <div class="details-label">Next Payment</div>
             <div class="details-content" id="details-date-value">-</div>
           </div>
-        </div>
-        <div class="details-actions">
-          <button type="button" class="btn sm" id="btn-modify-subscription">Edit</button>
-          <button type="button" class="btn sm danger" id="btn-delete-subscription" aria-label="Remove subscription">Remove</button>
         </div>
       </section>
     </div>
@@ -455,13 +455,13 @@ try {
 
 <!-- ==================== REMOVE SUBSCRIPTION CONFIRMATION MODAL ==================== -->
 <div class="modal" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
-  <div class="modal-box">
-    <h2 id="delete-modal-title">Remove Subscription</h2>
-    <p class="modal-sub" id="delete-modal-message">Are you sure you want to remove this subscription?</p>
-    <div class="modal-error" id="delete-error" role="alert" hidden></div>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="delete-modal-title">Remove subscription?</h2>
+    <p class="remove-text" id="delete-modal-message">Remove this subscription? This cannot be undone.</p>
+    <div class="remove-error" id="delete-error" role="alert" hidden></div>
+    <div class="remove-actions">
       <button type="button" class="btn" id="btn-cancel-delete">Cancel</button>
-      <button type="button" class="btn danger" id="btn-confirm-delete">Confirm</button>
+      <button type="button" class="btn danger solid" id="btn-confirm-delete">Remove</button>
     </div>
   </div>
 </div>
@@ -631,6 +631,14 @@ import * as Money from './frontend/money.js';
       editBtn.setAttribute('aria-label', 'Edit ' + (s.name || ''));
       tdActions.appendChild(editBtn);
 
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn sm danger';
+      removeBtn.textContent = 'Remove';
+      removeBtn.setAttribute('data-action', 'remove');
+      removeBtn.setAttribute('aria-label', 'Remove ' + (s.name || ''));
+      tdActions.appendChild(removeBtn);
+
       tr.appendChild(tdName);
       tr.appendChild(tdAmount);
       tr.appendChild(tdPeriod);
@@ -684,12 +692,18 @@ import * as Money from './frontend/money.js';
         openModifyWindow(sub);
         return;
       }
+      // The Remove button on a row acts on that subscription only
+      if (e.target.closest('button[data-action="remove"]')) {
+        currentSelectedSub = sub;
+        openRemoveWindow(sub);
+        return;
+      }
       showDetails(sub);
     });
 
     tbody.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
-        if (e.target.closest('button')) return; // let the row's Edit button use its own click
+        if (e.target.closest('button')) return; // let the row's Edit and Remove buttons use their own click
         var row = e.target.closest('.sub-row');
         if (!row) return;
         e.preventDefault();
@@ -914,18 +928,17 @@ import * as Money from './frontend/money.js';
   }
 
   // Remove Subscription Handlers
-  if (btnDelete) {
-    btnDelete.addEventListener('click', function () {
-      if (!currentSelectedSub) return;
-      if (deleteError) deleteError.hidden = true;
-      if (deleteModalMessage) {
-        deleteModalMessage.textContent = 'Are you sure you want to remove "' + (currentSelectedSub.name || 'this subscription') + '"?';
-      }
-      if (deleteModal) {
-        deleteModal.hidden = false;
-        if (btnConfirmDelete) btnConfirmDelete.focus();
-      }
-    });
+  // Opens the confirm window for one subscription
+  function openRemoveWindow(sub) {
+    if (!sub) return;
+    if (deleteError) deleteError.hidden = true;
+    if (deleteModalMessage) {
+      deleteModalMessage.textContent = 'Remove "' + (sub.name || 'this subscription') + '"? This cannot be undone.';
+    }
+    if (deleteModal) {
+      deleteModal.hidden = false;
+      if (btnCancelDelete) btnCancelDelete.focus();
+    }
   }
 
   if (btnCancelDelete) {
