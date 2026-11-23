@@ -20,8 +20,8 @@ main>h1,main>p{grid-column:1/-1}
 .set-ic{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border-radius:9px;
   background:var(--accent-tint);color:var(--accent)}
 .set-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.set-ic.green{background:var(--success-tint);color:var(--success)}
-.set-ic.grape{background:var(--grape-tint);color:var(--grape-text)}
+.set-ic.green{background:var(--accent-tint);color:var(--accent)}
+.set-ic.grape{background:var(--accent-tint);color:var(--accent)}
 .card>p{font-size:12px;line-height:1.5;margin:10px 0 0}
 
 /* ---------- fields ---------- */
