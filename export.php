@@ -190,41 +190,16 @@ try {
   :root[data-mode="light"] .brand .wordmark{content:url(frontend/assets/logo/wordmark-light.png)}
   :root[data-mode="light"] .brand .cup-mark{content:url(frontend/assets/logo/cup-light.png)}
 
-  /* Financial Planning and Wish List are part of Goals: their sidebar links only show while you're in Goals */
-  .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
-    a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+  /* Financial Planning and Wish List are part of Goals: in the desktop sidebar their links only show while you're in Goals.
+     The ☰ menu (980px and below) always lists every page and sub-page. */
+  @media (min-width:981px){
+    .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+      a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+  }
 
-  /* phone bottom bar (hidden above 700px) */
+  /* phones and tablets (980px and below): the rule above hides the sidebar and shows the ☰ menu button,
+     which opens the full menu. There is no bottom bar at any width. */
   .bottom-nav{display:none}
-
-  @media (min-width:701px) and (max-width:980px){
-    /* tablet: icon-only sidebar */
-    .shell>.side,.side{display:flex!important;width:68px;flex:0 0 68px;padding:16px 0;align-items:center}
-    .side .brand{padding:0 0 18px;justify-content:center}
-    .side .brand .wordmark{display:none}
-    .side .brand .cup-mark{display:block}
-    .side h6,.side .ws,.side .nav a.sub,.side .who div{display:none}
-    .side .nav{padding:0 10px;align-items:center}
-    .side .nav a,.side .nav button{font-size:0;justify-content:center;width:44px;height:40px;padding:0;gap:0}
-    .side .nav .ic{width:20px;height:20px;flex:0 0 20px;opacity:1}
-    .side .who{justify-content:center;margin:12px 0 0}
-    .menu-toggle{display:none!important}
-    .shell{background:linear-gradient(90deg,var(--sidebar) 0 68px,transparent 68px)}
-  }
-
-  @media (max-width:700px){
-    .shell>.side,.side{display:none}
-    .topbar #menu-toggle,#menu-toggle{display:none!important}
-    .bottom-nav{display:flex;justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:20;
-      background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
-    .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
-      color:#C9D3E3;background:none;border:0;cursor:pointer}
-    .bottom-nav a.on{color:#fff;background:color-mix(in srgb,var(--accent) 28%,transparent)}
-    .bottom-nav .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}
-    .bottom-nav svg{width:22px;height:22px;fill:currentColor}
-    .bottom-nav .ic{fill:none}
-    .wrap{padding-bottom:96px}
-  }
 
   /* One font and one type scale */
   body,button,input{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -346,7 +321,7 @@ const bottomMore = document.getElementById('bottom-more');
 if (bottomMore) {
   bottomMore.onclick = () => menuToggle.click();
 }
-menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? (bottomMore || menuToggle) : sidebar.querySelector('a')).focus(); };
+menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });

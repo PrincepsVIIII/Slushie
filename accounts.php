@@ -198,12 +198,9 @@ try {
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
-  @media (min-width:701px) and (max-width:980px){
-    .shell>.side .nav a.projection-link{display:flex}
-    .shell>.side .nav a.projection-link .ic{display:block}
-    .shell>.side .nav,.shell>.side .foot{padding-inline:0}
-  }
-  @media (max-width:700px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
+  /* phones and tablets (980px and below): hide the sidebar and show the ☰ menu button, which opens the full menu
+     (Future Projections included). */
+  @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.head-row .btn{min-height:44px}.cats{grid-template-columns:minmax(0,1fr)}}
   /* Overview-style layout: allocation on the left, Net Worth and Income stacked on the right */
   .sec-stack{display:flex;flex-direction:column;gap:16px;min-width:0}
@@ -508,7 +505,7 @@ try {
   var menuClose = document.getElementById('menu-close');
   var sidebar = document.getElementById('sidebar');
   var shell = sidebar.parentElement;
-  var mobile = window.matchMedia('(max-width:700px)');
+  var mobile = window.matchMedia('(max-width:980px)');
   var menuOpener;
 
   function openMenu(event) {
