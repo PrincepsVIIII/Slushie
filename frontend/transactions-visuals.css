@@ -12,7 +12,7 @@
 .tx-stat .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
 .tx-stat .big{font-size:26px;font-weight:700;letter-spacing:-.5px;color:var(--text);line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .tx-stat .count,.tx-stat .sub{font-size:12px;color:var(--muted)}
-.tx-stat-count{--c:var(--grape,#9B8AFB);--c-text:var(--grape-text,#9B8AFB)}
+.tx-stat-count{--c:var(--accent);--c-text:var(--blue-text,var(--accent))}
 
 /* ---------- list toolbar: search and Modify ---------- */
 .sec-h #list-sub{margin-left:auto;font-size:12px;color:var(--muted)}
