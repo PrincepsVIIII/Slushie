@@ -177,6 +177,8 @@ try {
   .menu-close{margin-left:auto}
   .menu-toggle:focus-visible,.menu-close:focus-visible,#bottom-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .topbar .page-name{margin-right:auto}
+  .topbar .crumb{color:var(--subtle)}
+  .topbar .crumb b{color:var(--text);font-weight:500}
   .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}
   html:has(.mobile-menu[open]){overflow:hidden}
@@ -255,8 +257,8 @@ try {
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Accounts</span><?php appearance_controls(); ?></div>
-    <?php appearance_feedback(); ?>
+  <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name<?= $projectionPage ? ' crumb' : '' ?>"><?= $projectionPage ? 'Accounts / <b>Future Projections</b>' : 'Accounts' ?></span><?php appearance_controls(); ?></div>
+  <?php appearance_feedback(); ?>
 
     <main class="wrap<?= $projectionPage ? ' projection-page' : '' ?>">
     <?php if ($projectionPage): ?>
