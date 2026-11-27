@@ -201,6 +201,13 @@ try {
   #wl-edit-save:disabled{opacity:.6;cursor:progress}
   @media (max-width:600px){.wl-row .wl-actions .wl-edit,.wl-row .wl-actions .wl-remove{min-height:44px}}
 
+
+  /* ---------------- cost in hours ---------------- */
+  .wlh-result{margin:4px 0 0;font-size:15px;overflow-wrap:anywhere}
+  .wlh-result:empty{display:none}
+  .wlh-result.bad{color:var(--accent)}
+  .wlh-result small{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+
   @media (max-width:980px){
     .side{display:none}
     .menu-toggle,.mobile-menu .menu-close{display:inline-flex}
@@ -278,6 +285,7 @@ try {
           <p>Things you're saving up for, all in one place</p>
         </div>
         <div class="btns">
+          <button type="button" class="btn add" id="wlh-open" aria-haspopup="dialog">Cost in hours</button>
           <button type="button" class="btn primary add" id="wl-open" aria-haspopup="dialog"><span aria-hidden="true">+</span>Add Item</button>
         </div>
       </div>
@@ -305,6 +313,32 @@ try {
     </div>
   </div>
 </div>
+
+<!-- ---------------- COST IN HOURS ---------------- -->
+<dialog class="wl-dialog" id="wlh-dialog" aria-labelledby="wlh-title">
+  <form id="wlh-form" novalidate>
+    <div class="dh">
+      <div>
+        <h2 id="wlh-title">Cost in hours</h2>
+        <p>See how many hours of work an item costs.</p>
+      </div>
+      <button type="button" class="x" id="wlh-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="field">
+      <label for="wlh-wage">Your hourly wage</label>
+      <div class="money"><span aria-hidden="true">$</span><input id="wlh-wage" type="text" inputmode="decimal" autocomplete="off" style="--prefix-pad:28px"></div>
+    </div>
+    <div class="field">
+      <label for="wlh-price">Item price</label>
+      <div class="money"><span aria-hidden="true">$</span><input id="wlh-price" type="text" inputmode="decimal" autocomplete="off" style="--prefix-pad:28px"></div>
+    </div>
+    <div class="wlh-result" id="wlh-result" role="status" aria-live="polite"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="wlh-cancel">Close</button>
+      <button type="submit" class="btn primary" id="wlh-calc">Calculate</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- ---------------- ADD WISH LIST ITEM ---------------- -->
 <dialog class="wl-dialog" id="wl-dialog" aria-labelledby="wl-title">
@@ -636,7 +670,86 @@ editForm.addEventListener('submit', async event => {
   }
 });
 
+// ---------------- Cost in hours ----------------
+// Calculate turns an item price into hours of work at the user's hourly wage, then
+// saves the wage (POST api/hourly_wage.php). A failed save never hides the result.
+const WAGE_API = 'api/hourly_wage.php';
+const wageBox = $('wlh-wage'), priceBox = $('wlh-price'), hoursResult = $('wlh-result');
+const hoursDialog = $('wlh-dialog');
+
+// The Cost in hours button opens the window with a fresh price and result; the saved wage stays.
+$('wlh-open').addEventListener('click', () => {
+  priceBox.value = '';
+  showHours('');
+  hoursDialog.showModal();
+  if (!wageBox.value) loadWage();
+  wageBox.focus();
+});
+$('wlh-cancel').addEventListener('click', () => hoursDialog.close());
+$('wlh-close').addEventListener('click', () => hoursDialog.close());
+hoursDialog.addEventListener('click', event => { if (event.target === hoursDialog) hoursDialog.close(); });
+hoursDialog.addEventListener('close', () => $('wlh-open').focus());
+
+/** Shows one message in the result area, red when it is an error. */
+function showHours(text, bad = false, note = '') {
+  hoursResult.className = 'wlh-result' + (bad ? ' bad' : '');
+  hoursResult.textContent = text;
+  if (note) {
+    const small = document.createElement('small');
+    small.textContent = note;
+    hoursResult.append(small);
+  }
+}
+
+/** A typed amount as a number, or null when it is blank or not a plain number. */
+function parseAmount(text) {
+  const trimmed = text.trim();
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/** "That's about 30 minutes of work." under an hour, otherwise hours to 1 decimal place. */
+function hoursMessage(hours) {
+  const minutes = Math.round(hours * 60);
+  if (minutes < 60) return 'That\u2019s about ' + Math.max(minutes, 1) + (minutes <= 1 ? ' minute' : ' minutes') + ' of work.';
+  return 'That\u2019s about ' + hours.toFixed(1) + ' hours of work.';
+}
+
+async function loadWage() {
+  try {
+    const response = await fetch(WAGE_API, {credentials: 'same-origin', cache: 'no-store'});
+    if (!response.ok) return;
+    const data = await response.json();
+    if (data && typeof data.hourlyWage === 'string' && !wageBox.value) wageBox.value = data.hourlyWage;
+  } catch { /* a missing or broken wage just leaves the box empty */ }
+}
+
+$('wlh-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const wage = parseAmount(wageBox.value);
+  const price = parseAmount(priceBox.value);
+  if (wage === null || wage <= 0) { showHours('Enter your hourly wage.', true); return; }
+  if (!/^\d{1,8}(\.\d{1,2})?$/.test(wageBox.value.trim())) {
+    showHours('Enter an hourly wage with up to 2 decimal places.', true); return;
+  }
+  if (price === null || price <= 0) { showHours('Enter a price greater than $0.00.', true); return; }
+
+  const message = hoursMessage(price / wage);
+  showHours(message);
+  const saved = Number(wageBox.value.trim()).toFixed(2);
+  try {
+    const response = await fetch(WAGE_API, {
+      method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({hourlyWage: saved}),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+  } catch {
+    showHours(message, false, 'Your wage couldn\u2019t be saved right now.');
+  }
+});
+
 load();
+loadWage();
 </script>
 <script type="module" src="frontend/wish-list-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
