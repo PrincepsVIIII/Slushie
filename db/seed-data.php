@@ -13,6 +13,7 @@ require_once __DIR__ . '/../backend/goals.php';
 require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
 require_once __DIR__ . '/../backend/profile.php';
+require_once __DIR__ . '/../backend/hourly_wage.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
 {
@@ -369,4 +370,13 @@ function seed_database_pool(PDO $pdo): void
     goals_ensure_columns($pdo);
     profile_ensure_schema($pdo);
     run_sql_file($pdo, __DIR__ . '/seed-profile.sql');
+
+    // 16. Cost in hours fixtures (hours78): wage column exists, and the wage is reset to empty
+    // (password for hours78 is Hours78Pass!)
+    hourly_wage_ensure_column($pdo);
+    $pdo->prepare(
+        "INSERT INTO users (username, password, currency) VALUES ('hours78', ?, 'USD')
+         ON DUPLICATE KEY UPDATE password = VALUES(password), currency = 'USD'"
+    )->execute(['$2y$12$5THFa2YorfRGN0.7UvL.I.XW75WjRxgfydn4K4CUSIibhjuSqlQTS']);
+    $pdo->exec("UPDATE users SET hourly_wage = NULL WHERE username = 'hours78'");
 }
