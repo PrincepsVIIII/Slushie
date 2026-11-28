@@ -379,4 +379,7 @@ function seed_database_pool(PDO $pdo): void
          ON DUPLICATE KEY UPDATE password = VALUES(password), currency = 'USD'"
     )->execute(['$2y$12$5THFa2YorfRGN0.7UvL.I.XW75WjRxgfydn4K4CUSIibhjuSqlQTS']);
     $pdo->exec("UPDATE users SET hourly_wage = NULL WHERE username = 'hours78'");
+
+    // 17. Rent budget fixtures (#74): rent74, ess74, goal74, debt74, lowdebt74, over74, noinc74
+    run_sql_file($pdo, __DIR__ . '/seed-rent-budget.sql');
 }
