@@ -7,7 +7,7 @@
  * Same sidebar, tokens and top bar as accounts.php, with Financial Health active.
  * Gated with auth_require_login().
  *
- * DATA: four requests go out together on load (the fourth is the streak, below), and each card handles its own
+ * DATA: five requests go out together on load (the fourth is the streak and the fifth the rent budget, below), and each card handles its own
  * response, so one failed or slow request never changes or hides another card.
  *   GET api/months_covered.php?username=<username> returns {savings, essential_monthly,
  *     months_covered, score} (backend cards #272/#337). months_covered is a number (shown to
@@ -30,6 +30,11 @@
  *   No-Spend Streak is Jayda's shared partial (partials/no_spend_streak.php, user story #77),
  *     filled in by frontend/no-spend-streak.js from api/no_spend_streak.php (a fourth
  *     request, independent of the others) and styled by frontend/no-spend-streak.css.
+ *
+ * Card #317: Rent Budget (user story #74) is filled in by frontend/rent-budget.js from its own
+ *   GET api/rent_budget.php (backend card #318), independent of every other request. It shows the
+ *   recommended monthly rent with its explanation and any high-interest debt note, the income
+ *   prompt when there is no income, or "unavailable" on any failure, always above the Chase disclaimer.
  */
 
 declare(strict_types=1);
@@ -214,6 +219,12 @@ try {
   .move-points{color:var(--success);font-weight:700;white-space:nowrap}
   /* No-Spend Streak partial (#77): match the side column's panels and drop .card's bottom margin (the stack uses gap) */
   #no-spend-streak{padding:24px;border-radius:16px;margin-bottom:0;min-width:0}
+  /* Rent Budget (#317): the disclaimer sits at the card's bottom; the page's a{} reset hides links, so underline the source */
+  #rent-budget .rb-source{margin-top:auto;padding-top:4px;overflow-wrap:anywhere}
+  #rb-explanation{margin-top:4px;overflow-wrap:anywhere}
+  #rb-debt{margin-top:8px;overflow-wrap:anywhere}
+  #rent-budget .rb-source a{text-decoration:underline;text-underline-offset:2px}
+  #rent-budget .rb-source a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
   @media (max-width:1100px){.health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.score-row,.next-row{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:600px){.trend-months span{font-size:10px}.wrap{padding:20px 16px}.topbar{padding:8px 16px}.health-grid{grid-template-columns:minmax(0,1fr)}.pillar,.panel{padding:20px}.panel.tall{min-height:240px}}
 </style>
@@ -361,6 +372,18 @@ try {
         <section class="card pillar todo" aria-label="Credit Score">
           <div class="pillar-top"><h2>Credit Score</h2></div>
           <span class="soon">Not implemented yet</span>
+        </section>
+        <section class="card pillar" id="rent-budget" aria-labelledby="rb-title" aria-busy="true">
+          <div class="pillar-top"><h2 id="rb-title">Rent Budget</h2></div>
+          <p class="ef-message ef-state" id="rb-loading">Loading…</p>
+          <div class="ef-state" id="rb-body" hidden>
+            <p class="ef-value" id="rb-amount"></p>
+            <p class="ef-message" id="rb-explanation"></p>
+            <p class="ef-message" id="rb-debt" hidden></p>
+          </div>
+          <p class="ef-message ef-state" id="rb-empty" hidden></p>
+          <p class="ef-error ef-state" id="rb-error" role="alert" hidden>Your rent budget is unavailable right now.</p>
+          <p class="ef-caption rb-source">This is general guidance, not personal financial advice. Based on guidance from <a href="https://www.chase.com/personal/banking/education/budgeting-saving/how-much-income-should-go-to-rent" target="_blank" rel="noopener noreferrer">Chase</a>.</p>
         </section>
         </div>
 
@@ -702,6 +725,7 @@ try {
 </script>
 <script type="module" src="frontend/financial-health-visuals.js"></script>
 <script type="module" src="frontend/no-spend-streak.js"></script>
+<script type="module" src="frontend/rent-budget.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
