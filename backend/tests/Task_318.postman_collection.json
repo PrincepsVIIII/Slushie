@@ -1,0 +1,776 @@
+{
+  "info": {
+    "name": "Task 318",
+    "description": "Rent budget recommendation API checks (card #318, user story #74). Run the whole collection in order with the Collection Runner, with cookies on. The first request seeds the database (SUDO-dbseed), which resets the rent74, ess74, goal74, debt74, lowdebt74, over74 and noinc74 test users; each test then logs in as one of them through api/login.php and checks the exact JSON from GET api/rent_budget.php. Set base_url to the server's cse-442q URL with no /api and no trailing slash.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Seed the database",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal('{\"success\":true,\"message\":\"Database seeded successfully.\",\"action\":\"db-seed\"}'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "SUDO-dbseed"
+            },
+            {
+              "key": "password",
+              "value": "{{seed_password}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Log in as rent74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "rent74"
+            },
+            {
+              "key": "password",
+              "value": "{{rent74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 2 - GET rent budget (thirty_percent 900.00)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"ok\\\",\\\"rule\\\":\\\"thirty_percent\\\",\\\"amount\\\":\\\"900.00\\\",\\\"explanation\\\":\\\"This is 30% of your $3,000.00 monthly income, the most experts recommend spending on housing.\\\",\\\"debtNote\\\":null}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Log in as ess74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "ess74"
+            },
+            {
+              "key": "password",
+              "value": "{{ess74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 3 - GET rent budget (fifty_percent 200.00)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"ok\\\",\\\"rule\\\":\\\"fifty_percent\\\",\\\"amount\\\":\\\"200.00\\\",\\\"explanation\\\":\\\"This keeps your rent plus your other essentials ($800.00) at half of your $2,000.00 monthly income.\\\",\\\"debtNote\\\":null}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Log in as goal74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "goal74"
+            },
+            {
+              "key": "password",
+              "value": "{{goal74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 4 - GET rent budget (goals 300.00, the completed goal does not count)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"ok\\\",\\\"rule\\\":\\\"goals\\\",\\\"amount\\\":\\\"300.00\\\",\\\"explanation\\\":\\\"This leaves room for your other essentials ($300.00) and $1,400.00 a month toward your saving goals.\\\",\\\"debtNote\\\":null}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Log in as debt74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "debt74"
+            },
+            {
+              "key": "password",
+              "value": "{{debt74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 5 - GET rent budget (rent74 result plus the debt note)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"ok\\\",\\\"rule\\\":\\\"thirty_percent\\\",\\\"amount\\\":\\\"900.00\\\",\\\"explanation\\\":\\\"This is 30% of your $3,000.00 monthly income, the most experts recommend spending on housing.\\\",\\\"debtNote\\\":\\\"You have high-interest debt, so aim below this to pay it off faster.\\\"}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Log in as lowdebt74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "lowdebt74"
+            },
+            {
+              "key": "password",
+              "value": "{{lowdebt74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 6 - GET rent budget (exactly rent74 result, 4.50% is not high interest)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"ok\\\",\\\"rule\\\":\\\"thirty_percent\\\",\\\"amount\\\":\\\"900.00\\\",\\\"explanation\\\":\\\"This is 30% of your $3,000.00 monthly income, the most experts recommend spending on housing.\\\",\\\"debtNote\\\":null}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 7 - Log in as over74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "over74"
+            },
+            {
+              "key": "password",
+              "value": "{{over74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 7 - GET rent budget (over_budget 0.00)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"ok\\\",\\\"rule\\\":\\\"over_budget\\\",\\\"amount\\\":\\\"0.00\\\",\\\"explanation\\\":\\\"Your other essentials ($1,200.00) already use more than half of your $1,000.00 monthly income, so there is no room for rent in your budget right now.\\\",\\\"debtNote\\\":null}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 8 - Log in as noinc74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "noinc74"
+            },
+            {
+              "key": "password",
+              "value": "{{noinc74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 8 - GET rent budget (need_income)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"status\\\":\\\"need_income\\\",\\\"rule\\\":null,\\\"amount\\\":null,\\\"explanation\\\":\\\"Add your income to see your rent budget.\\\",\\\"debtNote\\\":null}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 9 - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 9 - GET while logged out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"error\\\":\\\"Authentication required.\\\"}\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 10 - Log in as rent74",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after the redirect', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "login.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "rent74"
+            },
+            {
+              "key": "password",
+              "value": "{{rent74_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": true
+      }
+    },
+    {
+      "name": "Test 10 - POST is not allowed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
+              "pm.test('JSON response', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "pm.test('Not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+              "pm.test('Exact body', () => pm.expect(pm.response.text()).to.equal(\"{\\\"error\\\":\\\"Method not allowed.\\\"}\"));",
+              "pm.test('Allow: GET', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/rent_budget.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "rent_budget.php"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "seed_password",
+      "value": "TeamSlushie!"
+    },
+    {
+      "key": "rent74_password",
+      "value": "Rent74Pass!"
+    },
+    {
+      "key": "ess74_password",
+      "value": "Ess74Pass!"
+    },
+    {
+      "key": "goal74_password",
+      "value": "Goal74Pass!"
+    },
+    {
+      "key": "debt74_password",
+      "value": "Debt74Pass!"
+    },
+    {
+      "key": "lowdebt74_password",
+      "value": "LowDebt74Pass!"
+    },
+    {
+      "key": "over74_password",
+      "value": "Over74Pass!"
+    },
+    {
+      "key": "noinc74_password",
+      "value": "NoInc74Pass!"
+    }
+  ]
+}
