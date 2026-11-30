@@ -1,6 +1,6 @@
 // login.js — front-end behavior only.
-// Handles the empty-field check client-side. A valid form submits normally to
-// the form's action, so the backend owns authentication and its own responses.
+// Handles password visibility and the empty-field check client-side. A valid
+// form submits normally, so the backend owns authentication and its responses.
 (function () {
   'use strict';
 
@@ -10,6 +10,18 @@
   var msg = document.getElementById('form-message');
   var user = document.getElementById('username');
   var pass = document.getElementById('password');
+  var passwordToggle = document.getElementById('password-toggle');
+  var showIcon = passwordToggle.querySelector('.password-icon-show');
+  var hideIcon = passwordToggle.querySelector('.password-icon-hide');
+
+  passwordToggle.addEventListener('click', function () {
+    var showPassword = pass.type === 'password';
+    pass.type = showPassword ? 'text' : 'password';
+    passwordToggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+    showIcon.toggleAttribute('hidden', showPassword);
+    hideIcon.toggleAttribute('hidden', !showPassword);
+  });
+  passwordToggle.hidden = false;
 
   // textContent only, so text like <b>x</b> is never parsed as HTML.
   function showMessage(text) {
