@@ -24,8 +24,11 @@ const THEMES = {
   berry: {
     name: 'Berry Blast',
   },
-  pink: {
+    pink: {
     name: 'Pink Lemonade',
+  },
+  christmas: {
+    name: 'Ho Ho Ho (Christmas)',
   },
 };
 
