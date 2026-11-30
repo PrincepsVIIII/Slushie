@@ -16,7 +16,7 @@
   try {
     const saved = localStorage.getItem('slushie_theme');
     const theme = ({ mint: 'hawaiian', ocean: 'slushie' })[saved] || saved;
-    if (['slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', 'pink'].includes(theme)) {
+    if (['slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', 'pink', 'christmas'].includes(theme)) {
       document.documentElement.setAttribute('data-theme', theme);
     }
   } catch { /* Accent selection also works when browser storage is unavailable. */ }
