@@ -195,6 +195,7 @@
 .theme-option[data-theme="slushie"] { --theme-swatch: #48BBF5; }
 .theme-option[data-theme="berry"] { --theme-swatch: #9B8AFB; }
 .theme-option[data-theme="pink"] { --theme-swatch: #F472B6; }
+.theme-option[data-theme="christmas"] { --theme-swatch: linear-gradient(to right, #EF4444 50%, #22C55E 50%); }
 
 .theme-option-name {
   flex: 1;
