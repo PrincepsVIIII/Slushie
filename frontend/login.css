@@ -101,8 +101,8 @@ h1 { font-size: 30px; font-weight: 600; margin: 0 0 6px; }
   cursor: pointer;
 }
 .password-toggle[hidden], .password-toggle [hidden] { display: none; }
-.password-toggle svg { width: 20px; height: 20px; }
-.password-toggle:hover { background: var(--field-border); }
+.password-toggle svg { width: 20px; height: 20px; transition: opacity .15s; }
+.password-toggle:hover svg { opacity: .7; }
 .password-toggle:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 
 .forgot {

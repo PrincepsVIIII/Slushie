@@ -8,12 +8,13 @@ For local verification, use [the local login page](http://127.0.0.1:8000/fronten
 
 **Test 1 (Bug: the password starts visible or the eyeball does not show and hide it)**
 
-1. In Chrome, open the [Aptitude login page](https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q/frontend/login.php).
+1. In Chrome, open the [Aptitude login page](https://aptitude.cse.buffalo.edu/CSE442/2026-Fall/cse-442q/frontend/login.php). With Password empty, verify the eyeball is hidden.
 2. Enter `Slushie347!` in Password. Verify the characters are masked and an eyeball button appears beside the field.
 3. Open DevTools with Cmd+Option+I on Mac or Ctrl+Shift+I on Windows. In Elements, inspect Password and verify its input type is `password`.
 4. Click the eyeball. Verify the field displays exactly `Slushie347!` and its input type changes to `text`.
 5. Click the eyeball again. Verify the characters become masked and the input type returns to `password`.
 6. Refresh, enter the password again, and verify it starts masked.
+7. Reveal the password, then select and delete all of it. Verify the eyeball disappears and the input type returns to `password`. Enter `Slushie347!` again and verify the eyeball reappears with the password masked.
 
 **Test 2 (Bug: correcting a revealed password loses or changes the entered value)**
 
@@ -56,4 +57,5 @@ For local verification, use [the local login page](http://127.0.0.1:8000/fronten
 5. Press Space. Verify the password becomes masked. Neither activation should submit the form.
 6. Enable the DevTools device toolbar with Cmd+Shift+M on Mac or Ctrl+Shift+M on Windows. Check widths of **768px** and **375px**.
 7. At each width, reveal and hide the password. Verify the field and eyeball remain visible and usable, with no overlapping text, clipping, or horizontal page scrolling.
-8. Close the device toolbar afterward.
+8. Hover over the eyeball. Verify only the eye icon changes opacity, with no square background. Use Tab to focus it and verify the keyboard focus indicator still appears.
+9. Close the device toolbar afterward.

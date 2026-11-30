@@ -14,14 +14,25 @@
   var showIcon = passwordToggle.querySelector('.password-icon-show');
   var hideIcon = passwordToggle.querySelector('.password-icon-hide');
 
-  passwordToggle.addEventListener('click', function () {
-    var showPassword = pass.type === 'password';
+  function setPasswordVisible(showPassword) {
     pass.type = showPassword ? 'text' : 'password';
     passwordToggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
     showIcon.toggleAttribute('hidden', showPassword);
     hideIcon.toggleAttribute('hidden', !showPassword);
+  }
+
+  function updatePasswordToggle() {
+    passwordToggle.hidden = pass.value === '';
+    if (passwordToggle.hidden) setPasswordVisible(false);
+  }
+
+  passwordToggle.addEventListener('click', function () {
+    setPasswordVisible(pass.type === 'password');
   });
-  passwordToggle.hidden = false;
+  pass.addEventListener('input', updatePasswordToggle);
+  pass.addEventListener('change', updatePasswordToggle);
+  window.addEventListener('pageshow', updatePasswordToggle);
+  updatePasswordToggle();
 
   // textContent only, so text like <b>x</b> is never parsed as HTML.
   function showMessage(text) {
