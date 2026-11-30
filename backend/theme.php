@@ -5,7 +5,7 @@
  * ============================================================================
  *
  * Backend business logic for user color themes.
- * Valid themes are strictly: 'slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', and 'pink'.
+ * Valid themes are strictly: 'slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', 'pink', and 'christmas'.
  * Saved values from before the rename ('mint', 'ocean') read as 'hawaiian' and 'slushie'.
  *
  * Endpoints:
@@ -18,7 +18,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth/session.php';
 
-const VALID_THEMES = ['slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', 'pink'];
+const VALID_THEMES = ['slushie', 'cherry', 'orange', 'pineapple', 'hawaiian', 'berry', 'pink', 'christmas'];
 const LEGACY_THEMES = ['mint' => 'hawaiian', 'ocean' => 'slushie'];
 const DEFAULT_THEME = 'slushie';
 
