@@ -382,4 +382,10 @@ function seed_database_pool(PDO $pdo): void
 
     // 17. Rent budget fixtures (#74): rent74, ess74, goal74, debt74, lowdebt74, over74, noinc74
     run_sql_file($pdo, __DIR__ . '/seed-rent-budget.sql');
+
+    // 18. Account deletion fixtures (test348@slushie.com, other348@slushie.com, new348@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    profile_ensure_schema($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-delete-account.sql');
 }
