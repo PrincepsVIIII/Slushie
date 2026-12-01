@@ -173,8 +173,11 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .field input:focus{outline:none;border-color:var(--accent)}
   .field .error{margin:6px 0 0;font-size:13px}
   #save-username,#change-password{margin-top:16px}
-  #username-status,#password-status{margin:12px 0 0;font-size:13px}
-  #username-status:empty,#password-status:empty{margin:0}
+  #username-status,#password-status,#delete-account-status{margin:12px 0 0;font-size:13px}
+  #username-status:empty,#password-status:empty,#delete-account-status:empty{margin:0}
+  .delete-warning{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 14px;max-width:560px}
+  #delete-account-btn{margin-top:16px;background:#dc2626;border-color:#dc2626;color:#fff;font-weight:600}
+  #delete-account-btn:hover:not(:disabled){filter:brightness(1.08)}
 
   @media(max-width:1240px){
     .secs{grid-template-columns:minmax(0,1fr)}
@@ -189,6 +192,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
 
   @media (max-width:700px){
     .wrap{padding:16px 12px;max-width:100%}
+    body .shell .main .wrap{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
     .sec{padding:14px;border-radius:14px}
     .sec .card{padding:14px;border-radius:10px}
     .info-row{flex-direction:column;align-items:flex-start;gap:4px;padding:10px 0}
@@ -374,6 +378,28 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
               </div>
               <button type="submit" class="primary" id="change-password">Change password</button>
               <p id="password-status" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </section>
+      </div>
+
+      <div class="secs one">
+        <!-- Delete Account Section -->
+        <section class="sec" aria-labelledby="delete-account-heading">
+          <div class="sec-h">
+            <svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            <h2 id="delete-account-heading">Delete Account</h2>
+          </div>
+          <div class="card">
+            <p class="delete-warning">Deleting your account permanently removes your profile and all associated financial data. This action cannot be undone.</p>
+            <form id="delete-account-form" novalidate>
+              <div class="field">
+                <label for="delete-password">Current password</label>
+                <input id="delete-password" type="password" autocomplete="current-password" aria-describedby="delete-password-error">
+                <p class="error" id="delete-password-error" hidden></p>
+              </div>
+              <button type="submit" id="delete-account-btn">Delete Account</button>
+              <p id="delete-account-status" class="error" role="status" aria-live="polite"></p>
             </form>
           </div>
         </section>

@@ -34,11 +34,25 @@
   window.addEventListener('pageshow', updatePasswordToggle);
   updatePasswordToggle();
 
+  var ACCOUNT_DELETED_STORAGE_KEY = 'slushie_account_deleted_message';
+
   // textContent only, so text like <b>x</b> is never parsed as HTML.
   function showMessage(text) {
+    msg.classList.remove('form-message--success');
     msg.textContent = text;
     msg.hidden = false;
   }
+
+  // Consume any one-time account deletion banner so reloading never re-shows it.
+  try {
+    var deletedMsg = sessionStorage.getItem(ACCOUNT_DELETED_STORAGE_KEY);
+    if (deletedMsg) {
+      sessionStorage.removeItem(ACCOUNT_DELETED_STORAGE_KEY);
+      msg.classList.add('form-message--success');
+      msg.textContent = deletedMsg;
+      msg.hidden = false;
+    }
+  } catch (e) { /* ignore storage errors */ }
 
   // Hook for the backend/teammates: call this with the failure text
   // (e.g. "Invalid username or password.") to display it.

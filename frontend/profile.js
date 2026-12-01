@@ -411,3 +411,74 @@ mobile.addEventListener('change', () => {
 window.addEventListener('pageshow', () => {
   if (navMenu && navMenu.open) navMenu.close();
 });
+
+// ---------------------------------------------------------------------------
+// 6. Delete Account Form Handling (POST api/delete_account.php)
+// ---------------------------------------------------------------------------
+const DELETE_ACCOUNT_API = '../api/delete_account.php';
+const ACCOUNT_DELETED_STORAGE_KEY = 'slushie_account_deleted_message';
+const deleteForm = $('delete-account-form');
+const deletePasswordInput = $('delete-password');
+const deletePasswordError = $('delete-password-error');
+const deleteAccountBtn = $('delete-account-btn');
+const deleteAccountStatus = $('delete-account-status');
+
+if (deleteForm && deletePasswordInput && deletePasswordError && deleteAccountBtn && deleteAccountStatus) {
+  deleteForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (deleteAccountBtn.disabled) return;
+
+    deletePasswordError.hidden = true;
+    deletePasswordError.textContent = '';
+    deleteAccountStatus.textContent = '';
+    deletePasswordInput.removeAttribute('aria-invalid');
+
+    const currentPassword = deletePasswordInput.value;
+    if (currentPassword === '') {
+      deletePasswordError.textContent = 'Please enter your current password.';
+      deletePasswordError.hidden = false;
+      deletePasswordInput.setAttribute('aria-invalid', 'true');
+      deletePasswordInput.focus();
+      return;
+    }
+
+    deleteAccountBtn.disabled = true;
+    try {
+      const res = await fetch(DELETE_ACCOUNT_API, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ current_password: currentPassword }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (res.status === 200) {
+        const msg = (data && typeof data.message === 'string' && data.message)
+          ? data.message
+          : 'Your account has been deleted.';
+        try {
+          sessionStorage.setItem(ACCOUNT_DELETED_STORAGE_KEY, msg);
+        } catch { /* ignore storage errors */ }
+        window.location.replace('login.php');
+        return;
+      }
+
+      if (res.status === 403) {
+        deleteAccountStatus.textContent = (data && typeof data.error === 'string' && data.error)
+          ? data.error
+          : 'Your current password is incorrect.';
+      } else {
+        deleteAccountStatus.textContent = (data && typeof data.error === 'string' && data.error)
+          ? data.error
+          : GENERIC_ERROR;
+      }
+      deleteAccountBtn.disabled = false;
+    } catch {
+      deleteAccountStatus.textContent = GENERIC_ERROR;
+      deleteAccountBtn.disabled = false;
+    }
+  });
+}
