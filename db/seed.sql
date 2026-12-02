@@ -530,3 +530,15 @@ INSERT INTO transactions (user_id, transaction_date, merchant, bank_category, ca
   ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Shell',    NULL, 'Transport',   870.00, 'manual', 'USD'),
   ((SELECT id FROM users WHERE username = 'benchCred'), DATE_FORMAT(CURDATE(), '%Y-%m-01'), 'Paycheck', NULL, 'Income',     4000.00, 'manual', 'USD'),
   ((SELECT id FROM users WHERE username = 'benchCred'), CURDATE() - INTERVAL 1 MONTH,      'Best Buy', NULL, 'Shopping',    900.00, 'manual', 'USD');
+
+-- ===========================================================================
+-- User story #350 (Ho Ho Ho Christmas theme; tasks #352, #353) acceptance test account.
+-- Password: Slushie2026!
+-- Safe to re-run: the account is deleted and recreated, so it is never duplicated.
+--   christmasCred  starts on the default slushie theme so the tests can pick Christmas
+-- ===========================================================================
+
+DELETE FROM users WHERE username = 'christmasCred';
+
+INSERT INTO users (username, password, currency, theme) VALUES
+  ('christmasCred', '$2y$12$33NtPiRLNpfpUp2sctm9C.SVt64lVJPFsaA22OYW9nTZiyYDQpfOy', 'USD', 'slushie');
