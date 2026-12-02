@@ -80,13 +80,18 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media(max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="slushie-theme.css">
+<link rel="stylesheet" href="bills-visuals.css">
 <?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
 <aside class="side">
-  <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-  <h6>Workspace</h6><div class="ws"><span>Personal</span><span>&#9662;</span></div>
+  <div class="brand"><img class="wordmark" src="assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
   <h6>Your money</h6>
   <nav class="nav" aria-label="Main navigation">
     <a class="on" href="../overview.php"><?= slushie_icon('overview') ?>Overview</a>
