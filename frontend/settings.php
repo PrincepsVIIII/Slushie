@@ -1,14 +1,26 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/../partials/appearance.php';
 require_once __DIR__ . '/../backend/auth/session.php';
 $userId = auth_require_login();
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../partials/icons.php';
 $username = 'Account';
 try {
-    $query = db()->prepare('SELECT username FROM users WHERE id = ?');
+    $pdo = db();
+    require_once __DIR__ . '/../backend/profile.php';
+    profile_ensure_schema($pdo);
+    $query = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $query->execute([$userId]);
-    $username = (string) ($query->fetchColumn() ?: 'Account');
+    $userRow = $query->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 } catch (Throwable $error) { /* The picker reports API errors inline. */ }
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 ?>
@@ -73,24 +85,29 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   p{line-height:1.6;margin:12px 0;color:var(--muted)}.card{margin-top:24px;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:11px}
   label{display:block;margin-bottom:8px}.picker{position:relative;max-width:440px}
   button,input{padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px}
-  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600;margin-top:16px}
+  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600;margin-top:16px}
   #currency-picker{width:100%;text-align:left;overflow-wrap:anywhere}#currency-dropdown{position:absolute;z-index:2;top:calc(100% + 6px);width:100%;background:var(--raised);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 8px 24px #0006}
   #currency-search{width:100%}#currency-list{max-height:260px;overflow-y:auto;margin-top:8px;list-style:none}
-  [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option][aria-selected=true]{color:var(--accent)}[role=option].active{outline:2px solid var(--accent);outline-offset:-2px;background:var(--surface)}
+  [role=option]{padding:10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}[role=option].active{outline:2px solid var(--focus-ring);outline-offset:-2px;background:var(--surface)}[role=option][aria-selected=true]{color:var(--accent);background:var(--accent-tint);font-weight:600}
   .error{color:var(--accent)}.success{color:var(--success)}#menu-toggle,#menu-close{display:none}.who{overflow-wrap:anywhere}
   #mobile-menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--sidebar);color:var(--text)}
-  #mobile-menu .side{display:flex;position:static;width:100%;height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
+  #mobile-menu .side{display:flex;position:static;width:100%;height:auto;min-height:100%;border:0}#mobile-menu::backdrop{background:var(--sidebar)}
   @media(max-width:980px){.shell>.side{display:none}#menu-toggle,#menu-close{display:block}#menu-close{margin-left:auto}main{padding:24px 16px}.card{padding:20px}}
-  /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status{margin:12px 0 0}#password-status:empty{margin:0}
+  /* Income range (card #324) */ #income-range-select{display:block;width:100%;max-width:440px;padding:10px 12px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:7px;min-height:44px;font:inherit}#income-range-status:empty{display:none}
+  /* Change password (card #259) */ .field{max-width:440px;margin-top:16px}.field:first-child{margin-top:0}.field input{width:100%}.field .error{margin:6px 0 0;font-size:13px}#password-status,#username-status{margin:12px 0 0}#password-status:empty,#username-status:empty{margin:0}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="slushie-theme.css">
+<link rel="stylesheet" href="settings-visuals.css">
+<?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><span class="cup"></span>slushie<button type="button" id="menu-close" aria-label="Close navigation menu">×</button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="assets/logo/cup-dark.png" alt="" width="24" height="40"><button type="button" id="menu-close" aria-label="Close navigation menu">×</button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -115,7 +132,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a class="who" href="profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -126,7 +143,8 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
+    <div class="topbar"><button type="button" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-expanded="false">☰</button><span>Settings</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
     <main>
       <h1>Settings</h1>
       <p>Choose the currency for your money.</p>
@@ -150,6 +168,35 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
         </form>
         <p>Fixed exchange rates are dated October 8, 2026. Your original amounts and currencies are preserved. New amounts and imports use your selected currency.</p>
         <p>1 Slushie = US$2.25.</p>
+      </section>
+      <!-- Income range for the Peer Benchmark on Spending Analytics (user story #52, card #324) -->
+      <section class="card" aria-labelledby="income-range-title">
+        <h2 id="income-range-title">Income range</h2>
+        <form id="income-range-form">
+          <label for="income-range-select">Yearly household income before taxes</label>
+          <select id="income-range-select" disabled><option value="">Loading income ranges…</option></select>
+          <button type="submit" class="primary" id="save-income-range" disabled>Save income range</button>
+          <p class="success" id="income-range-status" role="status" aria-live="polite"></p>
+          <p class="error" id="income-range-error" role="alert" hidden></p>
+        </form>
+        <p>Spending Analytics compares your spending with people in this range.</p>
+      </section>
+      <section class="card" aria-labelledby="username-title">
+        <h2 id="username-title">Change username</h2>
+        <form id="username-form" novalidate>
+          <div class="field">
+            <label for="new-username">New username</label>
+            <input id="new-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="new-username-error">
+            <p class="error" id="new-username-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="username-current-password">Current password</label>
+            <input id="username-current-password" type="password" autocomplete="current-password" aria-describedby="username-current-password-error">
+            <p class="error" id="username-current-password-error" hidden></p>
+          </div>
+          <button type="submit" class="primary" id="change-username">Change username</button>
+          <p id="username-status" role="status" aria-live="polite"></p>
+        </form>
       </section>
       <section class="card" aria-labelledby="password-title">
         <h2 id="password-title">Change password</h2>
@@ -176,10 +223,24 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
     </main>
   </div>
 </div>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="../overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="../transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="../budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="../goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog id="mobile-menu" aria-label="Navigation menu"></dialog>
 <?php require __DIR__ . '/../partials/money.php'; ?>
 <script type="module" src="settings.js"></script>
+<script type="module" src="change_username.js"></script>
 <script type="module" src="change_password.js"></script>
+<script type="module" src="income-range.js"></script>
 <script type="module" src="avatar.js"></script>
+<script type="module">
+// Phone bottom bar: "More pages" opens the same menu as the Menu button
+document.getElementById('bottom-more').addEventListener('click', () => document.getElementById('menu-toggle').click());
+</script>
+<script type="module" src="settings-visuals.js"></script>
 </body>
 </html>

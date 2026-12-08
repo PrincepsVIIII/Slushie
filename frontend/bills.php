@@ -1,17 +1,30 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/../partials/appearance.php';
 require_once __DIR__ . '/../backend/auth/session.php';
 require_once __DIR__ . '/../partials/icons.php';
 $userId = auth_require_login();
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/money.php';
 $username = 'Account';
+$loginUsername = '';
 try {
     $pdo = db();
     $moneyContext = money_context($pdo, $userId);
-    $query = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/../backend/profile.php';
+    profile_ensure_schema($pdo);
+    $query = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $query->execute([$userId]);
-    $username = (string) ($query->fetchColumn() ?: 'Account');
+    $userRow = $query->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 } catch (Throwable $error) { /* Keep navigation usable if the database is unavailable. */ }
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 ?>
@@ -26,7 +39,7 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--text);font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
   a{color:var(--accent)}button,input,select{font:inherit}button,a,input,select{touch-action:manipulation}
   button{min-height:44px;padding:10px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer}
-  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  button:disabled{opacity:.5;cursor:default}.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   :focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}
   .shell{display:flex;min-height:100vh}.main{flex:1;min-width:0;display:flex;flex-direction:column}
   .side{width:212px;flex:0 0 212px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:18px 0}
@@ -47,10 +60,10 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .columns,.bill{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.8fr) 94px;gap:16px;padding:18px 20px;align-items:center}
   .columns{font-size:12px;color:var(--muted);border-top:1px solid var(--border)}#bill-list{list-style:none;padding:0;margin:0}.bill{border-top:1px solid var(--border)}.bill>div{min-width:0;overflow-wrap:anywhere}
   .field-label{display:none}.amount{font-variant-numeric:tabular-nums}.frequency{color:var(--muted)}.actions{display:flex;gap:6px}
-  .icon-button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--muted);flex-shrink:0}.icon-button svg{width:20px;height:20px}.icon-button:hover:not(:disabled){color:var(--text)}.delete:hover:not(:disabled),.delete:focus-visible{color:#ef4444}
-  .date-note{display:block;color:var(--accent);font-size:12px;margin-top:6px}.state{padding:20px;margin:0}.error{color:var(--accent)}.notice{color:#97cfb3}
+  .icon-button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--muted);flex-shrink:0}.icon-button svg{width:20px;height:20px}.icon-button:hover:not(:disabled){color:var(--text)}.delete:hover:not(:disabled),.delete:focus-visible{color:var(--danger)}
+  .date-note{display:block;color:var(--accent);font-size:12px;margin-top:6px}.state{padding:20px;margin:0}.error{color:var(--accent)}.notice{color:var(--success)}
   dialog{width:min(600px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:24px;border:1px solid var(--border);border-radius:12px;background:var(--canvas);color:var(--text);overflow:auto}
-  dialog::backdrop{background:#000b}body:has(dialog[open]){overflow:hidden}.fields{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}.wide{grid-column:1/-1}
+  dialog::backdrop{background:var(--overlay)}body:has(dialog[open]){overflow:hidden}.fields{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}.wide{grid-column:1/-1}
   label{display:block;font-weight:600;margin-bottom:8px}input,select{width:100%;min-width:0;min-height:48px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--canvas);color:var(--text);font-size:16px}
   select{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1aaaf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px 16px;background-position:right 14px center}
   small{display:block;color:var(--muted);line-height:1.6;margin-top:8px}footer{display:flex;justify-content:flex-end;gap:10px;padding-top:16px;position:relative;z-index:10}#save-bill{position:relative;z-index:20}
@@ -67,12 +80,18 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;opacity:1}.mobile-menu .foot{padding-top:24px}
   @media(max-width:980px){.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="slushie-theme.css">
+<link rel="stylesheet" href="bills-visuals.css">
+<?php appearance_head(''); ?>
 </head>
 <body>
 <div class="shell">
 <aside class="side">
-  <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-  <h6>Workspace</h6><div class="ws"><span>Personal</span><span>&#9662;</span></div>
+  <div class="brand"><img class="wordmark" src="assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
   <h6>Your money</h6>
   <nav class="nav" aria-label="Main navigation">
     <a class="on" href="../overview.php"><?= slushie_icon('overview') ?>Overview</a>
@@ -92,12 +111,13 @@ function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES, 
       <a href="settings.php"><?= slushie_icon('settings') ?>Settings</a>
       <a href="../help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
     </nav>
-    <a class="who" href="profile.php" style="color:inherit;text-decoration:none"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><?= e($username) ?><small>Personal account</small></div></a>
+    <a class="who" href="profile.php" style="color:inherit;text-decoration:none"><span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span><div><span id="sidebar-username"><?= e($username) ?></span><small>Personal account</small></div></a>
     <form class="nav" style="margin-top:6px" method="post" action="../api/logout.php"><button type="submit"><?= slushie_icon('logout') ?>Log out</button></form>
   </div>
 </aside>
 <div class="main">
-<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../overview.php">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav><a href="not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;margin-left:auto">&#9788;</a></div>
+<div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../overview.php">Overview</a><span aria-hidden="true">/</span><span aria-current="page">Bills</span></nav><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 <main>
   <header><div><h1>Bills</h1><p class="muted">Every bill, and when it's next due.</p></div><button class="primary" id="add-bill">＋ Add Bill</button></header>
   <noscript><p>Enable JavaScript to view and manage bills.</p></noscript>
@@ -141,7 +161,7 @@ menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
 window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
 const date = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const USERNAME = <?= json_encode($username) ?>;
+const USERNAME = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
 const origGetId = document.getElementById.bind(document);
 document.getElementById = function(id) {
   if (id === 'reminder') return origGetId('reminderDays');

@@ -15,6 +15,13 @@ declare(strict_types=1);
  * targetDate and monthlyContribution (null clears either), and term. Changing
  * savedAmount adds contribution adjustments (they can be negative), so the
  * saved amount stays the sum of the contributions without rewriting history.
+ * PATCH also accepts "completed": true (card #312), alone or with other fields,
+ * to mark a goal completed at its current total. Anything other than JSON true
+ * is a 400. It sets completed_manually = 1 and keeps an existing completed_on
+ * (else today in New York). A goal is completed when completed_manually = 1 or
+ * its saved amount reaches the target; a manual completion sticks through later
+ * edits, while an automatic one still ends if the saved amount drops below the
+ * target.
  * DELETE ?id=<id> removes one of the user's goals (its contributions go with it
  * through the ON DELETE CASCADE foreign key). The request body is ignored.
  * A goal's saved amount is the sum of its goal_contributions rows, so
@@ -80,7 +87,7 @@ function goals_input(): array
  */
 function goals_fields(array $input, string $currency): array
 {
-    $allowed = ['name', 'targetAmount', 'savedAmount', 'targetDate', 'monthlyContribution', 'term', 'inputCurrency'];
+    $allowed = ['name', 'targetAmount', 'savedAmount', 'targetDate', 'monthlyContribution', 'term', 'inputCurrency', 'isEssential', 'completed'];
     if (!$input || array_diff(array_keys($input), $allowed)) {
         goals_error(400, 'Unknown or missing goal fields.');
     }
@@ -152,6 +159,20 @@ function goals_fields(array $input, string $currency): array
         $fields['term'] = $term;
     }
 
+    if (array_key_exists('isEssential', $input)) {
+        if (!is_bool($input['isEssential'])) {
+            goals_error(400, 'isEssential must be a boolean.');
+        }
+        $fields['isEssential'] = $input['isEssential'];
+    }
+
+    if (array_key_exists('completed', $input)) {
+        if ($input['completed'] !== true) {
+            goals_error(400, 'completed must be true.');
+        }
+        $fields['completed'] = true;
+    }
+
     if (!$fields) {
         goals_error(400, 'Unknown or missing goal fields.');
     }
@@ -178,7 +199,7 @@ function goals_parse_money(mixed $value, bool $allowZero, string $currency): ?in
  */
 function goals_new_fields(array $input, string $currency): array
 {
-    if (array_diff(array_keys($input), ['name', 'targetAmount', 'startingAmount', 'targetDate', 'inputCurrency'])) {
+    if (array_diff(array_keys($input), ['name', 'targetAmount', 'startingAmount', 'targetDate', 'inputCurrency', 'isEssential'])) {
         goals_error(400, 'Unknown goal fields.');
     }
 
@@ -218,12 +239,21 @@ function goals_new_fields(array $input, string $currency): array
         }
     }
 
+    $isEssential = false;
+    if (array_key_exists('isEssential', $input)) {
+        if (!is_bool($input['isEssential'])) {
+            goals_error(400, 'isEssential must be a boolean.');
+        }
+        $isEssential = $input['isEssential'];
+    }
+
     return [
         'name' => $name,
         'target' => $target,
         'starting' => $starting,
         'term' => $term,
         'date' => ($date !== null && $date !== '') ? $date : null,
+        'isEssential' => $isEssential,
     ];
 }
 
@@ -265,6 +295,7 @@ function goals_row(array $row): array
         'monthlyContribution' => $row['monthly_contribution'],
         'monthlyContributionCurrency' => $row['monthly_currency'],
         'displayMonthlyContribution' => $row['displayMonthlyContribution'],
+        'isEssential' => (bool) $row['is_essential'],
     ];
 }
 
@@ -285,18 +316,19 @@ function goals_select(PDO $connection, int $userId): string
     $targetUsd = money_sql_convert('g.target_amount', 'g.currency', 'USD');
     $contributions = GOALS_CONTRIBUTIONS;
     return "SELECT g.id, g.name, g.term, g.target_amount, g.currency,
-        g.target_date, g.monthly_contribution, g.monthly_currency,
+        g.target_date, g.monthly_contribution, g.monthly_currency, g.is_essential,
         {$displayMonthly} AS displayMonthlyContribution,
         '{$currency}' AS displayCurrency, {$saved} AS saved_amount,
         {$displaySaved} AS displaySavedAmount, {$displayTarget} AS displayTargetAmount,
-        ({$savedUsd} >= {$targetUsd}) AS isCompleted,
+        (g.completed_manually = 1 OR {$savedUsd} >= {$targetUsd}) AS isCompleted,
         LEAST(100, FLOOR({$savedUsd} / NULLIF({$targetUsd}, 0) * 100)) AS progressPercent,
-        CASE WHEN {$savedUsd} >= {$targetUsd} THEN COALESCE(g.completed_on, MAX(c.contributed_on))
+        CASE WHEN g.completed_manually = 1 THEN g.completed_on
+             WHEN {$savedUsd} >= {$targetUsd} THEN COALESCE(g.completed_on, MAX(c.contributed_on))
              ELSE NULL END AS completed_on
         FROM goals g LEFT JOIN {$contributions} c ON c.goal_id = g.id ";
 }
 const GOALS_GROUP = ' GROUP BY g.id, g.name, g.term, g.target_amount, g.currency, g.completed_on, '
-    . 'g.target_date, g.monthly_contribution, g.monthly_currency';
+    . 'g.target_date, g.monthly_contribution, g.monthly_currency, g.is_essential, g.completed_manually';
 
 /**
  * Add missing edit fields once per connection. Older monthly values were USD;
@@ -314,7 +346,9 @@ function goals_ensure_columns(PDO $connection): void
     );
     $have = array_map('strtolower', $query->fetchAll(PDO::FETCH_COLUMN));
     foreach (['target_date' => 'DATE NULL', 'monthly_contribution' => 'DECIMAL(10, 2) NULL',
-        'monthly_currency' => "VARCHAR(8) NOT NULL DEFAULT 'USD'"] as $column => $definition) {
+        'monthly_currency' => "VARCHAR(8) NOT NULL DEFAULT 'USD'",
+        'is_essential' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'completed_manually' => 'TINYINT(1) NOT NULL DEFAULT 0'] as $column => $definition) {
         if (!in_array($column, $have, true)) {
             try {
                 $connection->exec("ALTER TABLE goals ADD COLUMN {$column} {$definition}");
@@ -401,8 +435,8 @@ function goals_handle_request(string $method): void
             $today = (new DateTimeImmutable('today', new DateTimeZone('America/New_York')))->format('Y-m-d');
             $connection->beginTransaction();
             $insert = $connection->prepare(
-                'INSERT INTO goals (user_id, name, term, target_amount, currency, completed_on, target_date) '
-                . 'VALUES (:user_id, :name, :term, :target, :currency, :completed_on, :target_date)'
+                'INSERT INTO goals (user_id, name, term, target_amount, currency, completed_on, target_date, is_essential) '
+                . 'VALUES (:user_id, :name, :term, :target, :currency, :completed_on, :target_date, :is_essential)'
             );
             $insert->execute([
                 'user_id' => $userId,
@@ -412,6 +446,7 @@ function goals_handle_request(string $method): void
                 'target' => goals_money_string($new['target']),
                 'completed_on' => $new['starting'] >= $new['target'] ? $today : null,
                 'target_date' => $new['date'],
+                'is_essential' => $new['isEssential'] ? 1 : 0,
             ]);
             $goalId = (int) $connection->lastInsertId();
             if ($new['starting'] > 0) {
@@ -513,6 +548,16 @@ function goals_handle_request(string $method): void
             $params['monthly'] = $monthlyFields['amount'];
             $params['monthly_currency'] = $monthlyFields['currency'];
         }
+        if (array_key_exists('isEssential', $fields)) {
+            $set[] = 'is_essential = :is_essential';
+            $params['is_essential'] = $fields['isEssential'] ? 1 : 0;
+        }
+        if (array_key_exists('completed', $fields)) {
+            // Completes the goal at its current total. A goal that is already
+            // completed keeps the date it shows now; otherwise it is today.
+            $set[] = 'completed_manually = 1, completed_on = COALESCE(completed_on, :completed_on)';
+            $params['completed_on'] = $current['completedOn'] ?? $today;
+        }
 
         if ($set) {
             $update = $connection->prepare('UPDATE goals SET ' . implode(', ', $set) . ' WHERE id = :id AND user_id = :user_id');
@@ -552,7 +597,9 @@ function goals_handle_request(string $method): void
             $savedUsd = money_sql_sum('c.amount', 'c.currency', 'USD');
             $targetUsd = money_sql_convert('g.target_amount', 'g.currency', 'USD');
             $contributions = GOALS_CONTRIBUTIONS;
+            // A manual completion keeps its date whatever the saved amount does.
             $completion = $connection->prepare("UPDATE goals g SET completed_on = CASE
+                WHEN g.completed_manually = 1 THEN g.completed_on
                 WHEN (SELECT {$savedUsd} FROM {$contributions} c WHERE c.goal_id = g.id) >= {$targetUsd}
                 THEN COALESCE(g.completed_on, :today) ELSE NULL END WHERE g.id = :id AND g.user_id = :user_id");
             $completion->execute(['today' => $today, 'id' => $id, 'user_id' => $userId]);

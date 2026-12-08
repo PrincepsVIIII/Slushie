@@ -17,6 +17,11 @@ export const ICONS = [
   { key: 'school', category: 'Education',         color: '#38bdf8', svg: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/>' },
 ];
 export const NO_ICON = { key: 'receipt', category: 'Other', color: '#7f898f', none: true, svg: '<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6"/>' };
+
+// Keep each icon's original dark color and resolve its light variant in CSS.
+export function iconColor(icon) {
+  return `var(--category-${icon.key}, ${icon.color})`;
+}
 // Older category names that share an icon
 const ICON_ALIASES = { 'bills': 'home', 'streaming': 'music', 'subscriptions': 'music' };
 
@@ -30,7 +35,7 @@ export function iconFor(category) {
 export function iconTile(icon, size) {
   const tile = document.createElement('span');
   tile.className = 'ic-tile' + (icon.none ? ' none' : '');
-  tile.style.setProperty('--c', icon.color);
+  tile.style.setProperty('--c', iconColor(icon));
   tile.style.width = tile.style.height = size + 'px';
   // The svg markup is a fixed string from ICONS above, never user input
   tile.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon.svg + '</svg>';

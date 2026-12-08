@@ -1,0 +1,48 @@
+/* Slushie - Transactions page visuals (UI only). Uses the shared theme tokens. */
+
+/* ---------- summary tiles: icon in a circle, label, big number ---------- */
+.tx-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media (max-width:560px){.tx-stats{grid-template-columns:minmax(0,1fr)}}
+.tx-stat,section.tx-stat{--c:var(--accent);--c-text:var(--blue-text,var(--accent));background:var(--surface);border:0;border-radius:16px;padding:16px 18px;margin:0;
+  display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:14px;align-items:center;min-width:0}
+.tx-stat .tx-stat-ic{grid-row:1 / 4;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c-text)}
+.tx-stat .tx-stat-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tx-stat .total{display:contents}
+.tx-stat .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.tx-stat .big{font-size:26px;font-weight:700;letter-spacing:-.5px;color:var(--text);line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tx-stat .count,.tx-stat .sub{font-size:12px;color:var(--muted)}
+.tx-stat-count{--c:var(--accent);--c-text:var(--blue-text,var(--accent))}
+
+/* ---------- list toolbar: search and Modify ---------- */
+.sec-h #list-sub{margin-left:auto;font-size:12px;color:var(--muted)}
+.tx-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.tx-toolbar .search{flex:1 1 280px;display:flex;gap:8px;margin:0;min-width:0}
+.tx-toolbar .search input{flex:1;min-width:0;min-height:40px}
+.tx-toolbar .btns{margin-left:auto}
+.tx-list-card .results-msg{padding:10px 2px;font-size:13px}
+
+/* ---------- rows: hover, category chip, signed colored amounts ---------- */
+.sec .tx-table tbody tr{transition:background .15s}
+.sec .tx-table tbody tr:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.sec .tx-table td.tx-merchant::after{content:attr(data-category);display:block;width:fit-content;margin-top:4px;padding:1px 8px;border-radius:999px;
+  font-size:11px;font-weight:600;color:var(--cat,var(--muted));background:color-mix(in srgb,var(--cat,var(--muted)) 16%,transparent)}
+.sec .tx-table td.tx-merchant[data-category=""]::after{display:none}
+.sec .tx-table td.tx-amount{font-size:15px}
+.sec .tx-table tbody tr:not(.tx-in) td.tx-amount::before{content:"\2212";margin-right:1px;color:var(--muted)}
+.sec .tx-table tr.tx-in td.tx-amount{color:var(--success)}
+.sec .tx-table tr.tx-in td.tx-amount::before{content:"+"}
+:root[data-mode="light"] .sec .tx-table tr.tx-in td.tx-amount{color:#15803D}
+.sec .tx-icon-btn{transition:transform .15s}
+.sec .tx-icon-btn:hover{transform:scale(1.08)}
+
+/* ---------- Earnings by Source: one green bar per source ---------- */
+.txv-src-bar{height:8px;border-radius:99px;margin-top:8px;background:color-mix(in srgb,var(--border) 60%,transparent);overflow:hidden}
+.txv-src-bar i{display:block;height:100%;border-radius:99px;background:var(--success)}
+.sec .ibs-total{color:var(--success);font-size:16px}
+:root[data-mode="light"] .sec .ibs-total{color:#15803D}
+
+@media (max-width:700px){
+  .tx-toolbar .btns{margin-left:0}
+  .sec-h #list-sub{display:none}
+}

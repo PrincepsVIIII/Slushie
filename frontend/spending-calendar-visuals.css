@@ -1,0 +1,96 @@
+/*
+ * Slushie - Spending Calendar visuals (UI only, same look as the Overview).
+ *
+ * Loaded after spending-calendar.css and slushie-theme.css. It only restyles:
+ * the sidebar matches the other redesigned pages, the calendar and Day Details
+ * become section boxes, and each day is a rounded tile. Element ids, text,
+ * colors that carry meaning (budget and bill colors) and behavior are unchanged.
+ */
+
+/* ---------- page font and heading ---------- */
+.spending-calendar-page{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+.spending-calendar-page h1{font-size:26px;font-weight:700;letter-spacing:-.4px}
+
+/* ---------- sidebar: same as the other redesigned pages ---------- */
+.spending-calendar-page .side{background:var(--sidebar);border-right:1px solid var(--side-line)}
+.spending-calendar-page .side h6{color:var(--side-muted)}
+.spending-calendar-page .brand{padding:0 18px 22px}
+.spending-calendar-page .nav a,.spending-calendar-page .nav button{color:var(--side-text)}
+.spending-calendar-page .nav a:hover,.spending-calendar-page .nav button:hover{background:var(--side-hover);color:var(--side-strong)}
+.spending-calendar-page .nav a.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--side-strong)}
+.spending-calendar-page .who{border-top-color:var(--side-line);color:var(--side-strong)}
+.spending-calendar-page .who small{color:var(--side-muted)}
+.spending-calendar-page .who .av{background:var(--side-hover);color:var(--side-strong)}
+.spending-calendar-page .mobile-menu .brand{padding:0 24px 28px}
+.spending-calendar-page .mobile-menu .side{border:0}
+
+/* ---------- section boxes ---------- */
+.spending-calendar-page .calendar-card,
+.spending-calendar-page .day-details{border:0;border-radius:16px;background:var(--surface)}
+.spending-calendar-page .calendar-heading{padding:16px}
+.spending-calendar-page .calendar-heading h2{font-size:18px;font-weight:600}
+.spending-calendar-page .day-details h2{font-size:15px;font-weight:600}
+.spending-calendar-page .calendar-navigation button{border:0;border-radius:10px;background:var(--raised)}
+
+/* ---------- days as rounded tiles ---------- */
+.spending-calendar-page .calendar-weekdays{border-top:0;padding:0 16px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.spending-calendar-page .calendar-weekdays span{padding:4px 0 8px}
+.spending-calendar-page .calendar-days{gap:6px;padding:0 16px;border:0;background:none}
+.spending-calendar-page .calendar-day,
+.spending-calendar-page .calendar-blank{border-radius:4px}
+.spending-calendar-page .calendar-day{background:var(--raised);transition:transform .15s,box-shadow .15s}
+.spending-calendar-page .calendar-day:hover{background:var(--raised);transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.spending-calendar-page .calendar-day[aria-pressed="true"]{background:var(--accent-tint);box-shadow:inset 0 0 0 2px var(--accent)}
+.spending-calendar-page .calendar-blank{background:transparent}
+.spending-calendar-page .calendar-day-number{font-weight:600}
+.spending-calendar-page .calendar-day-amount{font-size:12px;font-weight:600}
+.spending-calendar-page .calendar-bill-tag{border-radius:6px;font-weight:600}
+
+/* legend: small chips under the calendar */
+.spending-calendar-page .calendar-legend{padding:14px 16px 16px;gap:8px}
+.spending-calendar-page .calendar-legend-item{margin:0;padding:4px 10px;border-radius:999px;background:var(--raised)}
+
+/* ---------- Day Details ---------- */
+.spending-calendar-page .day-details{padding:16px}
+.spending-calendar-page .day-details-date{margin:10px 0 0;font-size:15px;font-weight:600;color:var(--text)}
+.spending-calendar-page .day-details h3{margin:18px 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.spending-calendar-page .calendar-detail-list{display:flex;flex-direction:column;gap:6px}
+.spending-calendar-page .calendar-detail-list li,
+.spending-calendar-page .calendar-detail-list li:last-child{padding:10px 12px;border:0;border-radius:10px;background:var(--raised)}
+.spending-calendar-page .calendar-detail-amount{font-weight:600}
+
+/* ---------- tablet: icon-only sidebar, like the other redesigned pages ---------- */
+@media (min-width:701px) and (max-width:980px){
+  .spending-calendar-page .shell > .side{display:flex;flex:0 0 68px;width:68px;padding:16px 0;align-items:center}
+  .spending-calendar-page .shell > .side .brand{padding:0 0 18px;justify-content:center}
+  .spending-calendar-page .shell > .side .nav{padding:0 10px;align-items:center}
+  .spending-calendar-page .shell > .side .nav a,
+  .spending-calendar-page .shell > .side .nav button{width:44px;height:40px;padding:0;gap:0;justify-content:center;font-size:0}
+  .spending-calendar-page .shell > .side .nav .ic{width:20px;height:20px;flex:0 0 20px}
+  .spending-calendar-page .shell > .side .foot{padding:0}
+  .spending-calendar-page .shell > .side .who{justify-content:center;margin:12px 0 0}
+  .spending-calendar-page .menu-toggle{display:none}
+}
+
+/* ---------- phone: room for the bottom bar ---------- */
+@media (max-width:700px){
+  .spending-calendar-page .wrap{padding-bottom:96px}
+  .spending-calendar-page .calendar-days{gap:4px;padding:0 10px}
+  .spending-calendar-page .calendar-weekdays{padding:0 10px}
+  .spending-calendar-page .calendar-day,
+  .spending-calendar-page .calendar-blank{border-radius:3px}
+}
+
+/* ---------- more fun: spending heat, today glow, header glow ---------- */
+/* a soft glow of the theme color at the top of the calendar box */
+.spending-calendar-page .calendar-card{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 14%,var(--surface)) 0,var(--surface) 140px)}
+/* each day is shaded by how much it spent compared with the month's biggest day */
+.spending-calendar-page .calendar-day{position:relative;overflow:hidden;
+  background:color-mix(in srgb,var(--accent) calc(var(--heat,0) * 34%),var(--raised))}
+.spending-calendar-page .calendar-day:hover{background:color-mix(in srgb,var(--accent) calc(var(--heat,0) * 34% + 6%),var(--raised))}
+.spending-calendar-page .calendar-day.cal-zero .calendar-day-amount{opacity:.45}
+/* today glows */
+.spending-calendar-page .calendar-day[aria-current="date"] .calendar-day-number{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 30%,transparent);
+  animation:cal-glow 2.4s ease-in-out infinite}
+@keyframes cal-glow{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 12%,transparent)}}
+@media (prefers-reduced-motion:reduce){.spending-calendar-page .calendar-day[aria-current="date"] .calendar-day-number{animation:none}}

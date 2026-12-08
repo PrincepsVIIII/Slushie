@@ -1,0 +1,166 @@
+/*
+ * Slushie - shared page look (navy sidebar, sections, type scale).
+ *
+ * The same look as the redesigned Overview (card #163), pulled into one file so
+ * other pages can match it without copying the Overview's inline styles.
+ * Load it AFTER a page's own <style> block and BEFORE appearance_head(), so
+ * light/dark mode and the accent picker still work on top of it.
+ * Colors: navy #16284F, slushie blue #48BBF5, money green #22C55E, grape #9B8AFB.
+ */
+
+/* ---------- tokens (dark mode by default, light mode below) ---------- */
+body{--canvas:#000;--surface:#11161D;--raised:#1A212B;--border:#2A3441;--text:#fff;--muted:#B4C0CF;--subtle:#B4C0CF;
+     --success:#22C55E;--success-tint:rgba(34,197,94,.14);--grape:#9B8AFB;--grape-tint:rgba(155,138,251,.16);--grape-text:#9B8AFB;
+     --blue-text:var(--accent);--sidebar:#16284F;--neutral-bar:#3A4554}
+:root[data-mode="light"] body{--canvas:#fff;--surface:#F3F7FB;--raised:#E8EEF5;--border:#DCE5EE;--text:#16284F;--muted:#44546A;--subtle:#44546A;
+     --success:#22C55E;--sidebar:#16284F;--grape-tint:rgba(155,138,251,.26);--grape-text:#7a66f0;--blue-text:var(--accent);--neutral-bar:#C3CDD8}
+/* the accent comes from the user's flavor theme (frontend/theme.css), same as the Overview */
+body{background:var(--canvas);color:var(--text)}
+body,button,input,select{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+
+/* ---------- navy sidebar in both modes ---------- */
+@media (min-width:981px){.shell{background:linear-gradient(90deg,var(--sidebar) 0 212px,transparent 212px)}}
+.side{background:var(--sidebar);border-right:0;color:#C9D3E3}
+.brand{padding-bottom:22px}
+.brand .wordmark{display:block;height:40px;width:auto}
+.brand .cup-mark{display:none;height:36px;width:auto}
+.side h6{color:#8FA3C7}
+.nav a,.nav button{color:#C9D3E3}
+.nav a:hover,.nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav a.on{background:color-mix(in srgb,var(--accent) 28%,transparent);color:#fff;font-weight:600}
+.who{border-top-color:rgba(255,255,255,.14);color:#fff}
+.who small{color:#8FA3C7}
+.who .av{background:rgba(255,255,255,.12);color:#fff}
+.mobile-menu,.mobile-menu::backdrop{background:var(--sidebar)}
+
+/* ---------- page head ---------- */
+.wrap{max-width:1680px}
+.head h1{font-size:26px;font-weight:700;letter-spacing:-.4px}
+.head p{color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#0B2440)}
+
+/* ---------- sections: one box per topic, widgets sit on raised tiles inside ---------- */
+.secs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin-bottom:16px}
+.secs.one{grid-template-columns:minmax(0,1fr)}
+.sec{background:var(--surface);border:0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.sec-h{display:flex;align-items:center;gap:9px}
+.sec-h h2{font-size:15px;font-weight:600;color:var(--text)}
+.sec-h p{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
+.sec-h .ic{width:28px;height:28px;flex:0 0 28px;padding:6px;border-radius:8px;opacity:1;background:var(--accent-tint);color:var(--blue-text)}
+/* every section icon follows the user's flavor theme, the same as the Overview's other icons */
+.sec-green .sec-h .ic,.sec-grape .sec-h .ic{background:var(--accent-tint);color:var(--blue-text)}
+.sec-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:stretch}
+.sec .card{background:var(--raised);border:0;border-radius:11px;margin:0;padding:14px 16px;min-width:0}
+.sec .card .ch{margin-bottom:10px}
+.sec .card .ch h2{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- phone and tablet: the ☰ Menu button opens the full menu ----------
+   At 980px and below the sidebar is hidden and the page's own ☰ Menu button
+   shows on every page, so every page name and sub-page can be reached. The
+   !important rules win over the per-page visuals files, which used to show an
+   icon-only sidebar on tablets and hide the Menu button. There is no bottom bar
+   at any width; its markup stays in the pages but is never shown. */
+.bottom-nav{display:none!important}
+@media (max-width:1240px){.secs{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:980px){
+  .shell>.side:not(.open){display:none!important}
+  .menu-toggle,#menu-toggle,.menu-btn{display:inline-flex!important}
+  .mobile-menu .menu-close,#mobile-menu #menu-close{display:inline-flex!important}
+  .side.open{position:fixed!important;top:0;left:0;bottom:0;height:100vh!important;width:250px!important;z-index:1000!important;box-shadow:4px 0 24px rgba(0,0,0,.6)!important}
+  .shell{background:none}
+}
+/* ---------- phone ---------- */
+@media (max-width:700px){
+  .bottom-nav{justify-content:space-around;align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:var(--sidebar);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+  .bottom-nav a,.bottom-nav button{display:flex;align-items:center;justify-content:center;width:48px;height:44px;border-radius:10px;
+    color:#C9D3E3;background:none;border:0;cursor:pointer}
+  .bottom-nav a.on{color:#fff;background:color-mix(in srgb,var(--accent) 28%,transparent)}
+  .bottom-nav .ic{width:22px;height:22px;flex:0 0 22px;opacity:1;fill:none}
+  .bottom-nav svg{width:22px;height:22px;fill:currentColor}
+  .bottom-nav .ic{fill:none}
+  .sec{padding:14px}
+  .sec-row{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---------- chart colors: shades of the flavor accent, same as the Overview's donut ---------- */
+body{--chart-1:var(--accent);--chart-2:color-mix(in srgb,var(--accent) 55%,#fff);--chart-3:color-mix(in srgb,var(--accent) 60%,#000);
+     --chart-4:color-mix(in srgb,var(--accent) 30%,#fff);--chart-5:color-mix(in srgb,var(--accent) 35%,#000);
+     --chart-6:color-mix(in srgb,var(--accent) 75%,#fff);--chart-7:color-mix(in srgb,var(--accent) 80%,#000);--chart-8:color-mix(in srgb,var(--accent) 15%,#fff)}
+
+/* boxes in the same row are the same height; the widget inside stretches to fill its box */
+.secs>.sec>.card:last-child{flex:1 1 auto}
+.spending-category-card{display:flex;flex-direction:column}
+.spending-category-card #spending-category-content{flex:1;display:flex;flex-direction:column;justify-content:center}
+
+/* ---------- one type scale for every page (same sizes as the Overview) ----------
+   page title 26/700, section title 15/600, small caps label 11/600, big number 30/700,
+   row text 14/500, secondary text 12/400 gray. */
+.topbar{padding:0 26px;min-height:44px}
+.sec .trend-head{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted)}
+.sec .trend .cat,.sec .trend .amt{font-size:14px}
+.sec .trend .chg{font-size:14px;font-weight:500}
+.sec .bar-row{font-size:12px;color:var(--muted)}
+.sec .perspective-total{font-size:30px;font-weight:700;letter-spacing:-.6px}
+.sec .spending-category-total strong{font-size:24px;font-weight:700;letter-spacing:-.3px}
+.sec #spending-category-month,.sec #spending-perspective-month{font-size:12px;color:var(--muted)}
+
+/* ---------- tiles inside a section (same as the Overview's tiles) ---------- */
+.sec .tile{background:var(--raised);border:0;border-radius:11px;margin:0;padding:14px 16px;min-width:0}
+.sec .tile .lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.sec .tile .big{font-size:30px;font-weight:700;letter-spacing:-.6px;color:var(--text);line-height:1.15}
+.sec .tile .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.sec .cats{gap:12px}
+
+/* ---------- sidebar matches the mode: black in dark mode, white in light mode ---------- */
+body{--sidebar:#000;--side-text:#C9D3E3;--side-muted:#8E9AAA;--side-strong:#fff;--side-hover:rgba(255,255,255,.08);--side-line:#2A3441}
+:root[data-mode="light"] body{--sidebar:#fff;--side-text:#44546A;--side-muted:#5B6B82;--side-strong:#16284F;--side-hover:rgba(22,40,79,.06);--side-line:#DCE5EE}
+.side{background:var(--sidebar);color:var(--side-text);border-right:1px solid var(--side-line)}
+.side h6,.who small{color:var(--side-muted)}
+.nav a,.nav button,.bottom-nav a,.bottom-nav button{color:var(--side-text)}
+.nav a:hover,.nav button:hover{background:var(--side-hover);color:var(--side-strong)}
+.nav a.on,.bottom-nav a.on{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--side-strong)}
+.who{border-top-color:var(--side-line);color:var(--side-strong)}
+.who .av{background:var(--side-hover);color:var(--side-strong)}
+.bottom-nav{border-top:1px solid var(--side-line)}
+:root[data-mode="light"] .brand .wordmark{content:url(assets/logo/wordmark-light.png)}
+:root[data-mode="light"] .brand .cup-mark{content:url(assets/logo/cup-light.png)}
+
+/* ---------- one bright yellow for Pineapple Punch in light mode ----------
+   theme.css uses a deep gold for Pineapple text in light mode so it stays readable on white.
+   Filled shapes (charts, the selected page, the No-Spend Streak, buttons) use one bright yellow instead,
+   so they don't look brown. Every other theme keeps its accent: --accent-fill is just --accent. */
+body{--accent-fill:var(--accent)}
+:root[data-mode="light"][data-theme="pineapple"] body{--accent-fill:#FACC15}
+body{--chart-1:var(--accent-fill);--chart-2:color-mix(in srgb,var(--accent-fill) 55%,#fff);--chart-3:color-mix(in srgb,var(--accent-fill) 60%,#000);
+     --chart-4:color-mix(in srgb,var(--accent-fill) 30%,#fff);--chart-5:color-mix(in srgb,var(--accent-fill) 35%,#000);
+     --chart-6:color-mix(in srgb,var(--accent-fill) 75%,#fff);--chart-7:color-mix(in srgb,var(--accent-fill) 80%,#000);--chart-8:color-mix(in srgb,var(--accent-fill) 15%,#fff)}
+.nav a.on,.bottom-nav a.on{background:color-mix(in srgb,var(--accent-fill) 22%,transparent)}
+.streak-cup .slush{fill:var(--accent-fill)}
+.streak-cup .straw{stroke:var(--accent-fill)}
+.streak-day.ok i{background:var(--accent-fill);border-color:var(--accent-fill)}
+html:root[data-mode="light"][data-theme="pineapple"] :is(.btn.primary,.btn-add,#roast-card .btn){background:#FACC15;border-color:#FACC15}
+
+/* ---------- Financial Planning and Wish List are part of Goals ----------
+   In the desktop sidebar their links only show while you're in Goals (on Goals, Financial Planning or Wish List).
+   The ☰ menu (980px and below) always lists every page and sub-page. */
+@media (min-width:981px){
+  .nav:not(:has(a.on:is([href$="goals.php"],[href$="financial-planning.php"],[href$="wish-list.php"])))
+    a.sub:is([href$="financial-planning.php"],[href$="wish-list.php"]){display:none}
+}
+
+/* ---------- one page layout for every page ----------
+   Every page's top bar, content width, page title, subtitle and section boxes
+   are the same size and in the same place. These rules come last and use
+   !important where a page's own styles set something different. */
+.topbar{border-bottom:1px solid var(--border)!important;min-height:44px}
+.shell .main .wrap,.shell .main .wrap.projection-page,.shell .main>main{max-width:1680px!important;margin-inline:0!important;padding:26px!important;width:100%;box-sizing:border-box}
+.head{margin-bottom:22px!important}
+.head h1,.projection-header h1,.shell .main>main>h1{font-size:26px!important;font-weight:700!important;letter-spacing:-.4px!important;line-height:1.2!important;margin:0 0 3px!important}
+.head p,.projection-header p,.shell .main>main>h1+p{font-size:14px!important;line-height:1.5!important;color:var(--muted)!important;margin:0!important}
+.projection-header{margin-bottom:22px!important}
+.sec,section.card,.wrap .card:not(.sec .card):not(.sec-row .card):not(.cats .card),.projection-panel{border-radius:16px}
+.sec{padding:16px!important}
+.wrap>section.card,.wrap>.card,.shell .main>main>section.card,.projection-panel{padding:16px!important;border:0!important;background:var(--surface)}
+.sec-h h2,.wrap>section.card>.ch h2,.wrap>section.card>.sec-head h2,.wrap>.card>.ch h2,.shell .main>main>section.card>h2,.projection-panel>h3{font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--text)!important}
+@media (max-width:700px){.shell .main .wrap,.shell .main>main{padding:16px!important}}

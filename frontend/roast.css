@@ -1,0 +1,8 @@
+/* Slushie Roast card on Overview (card #316, user story #95).
+   Uses Overview's own .card / .ch / .btn styles and colour tokens; this only
+   adds the roast sentence, a 44px tap target and a visible focus ring. */
+#roast-text{color:var(--text);font-size:14px;line-height:1.5;margin-bottom:14px;
+            overflow-wrap:break-word;word-break:break-word;max-width:100%}
+#roast-again{min-height:44px}
+#roast-again:disabled{opacity:.6;cursor:default}
+#roast-again:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

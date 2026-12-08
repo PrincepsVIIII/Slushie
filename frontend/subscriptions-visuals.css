@@ -1,0 +1,84 @@
+/*
+ * Slushie - Subscriptions visuals (UI only, same look as the Overview).
+ *
+ * Loaded after the page's own styles and slushie-theme.css. It only restyles:
+ * each subscription becomes a tile with a letter badge, the details become
+ * tiles, and an empty list shows a calendar drawing. Element ids, text and
+ * behavior are unchanged.
+ */
+
+/* ---------- page and sections ---------- */
+.topbar{border-bottom:0}
+.wrap{max-width:1680px}
+.card{background:var(--surface);border:0;border-radius:16px;padding:18px 20px}
+.card .ch{align-items:center;margin-bottom:14px}
+.card .ch h2{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600}
+.sub-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;border-radius:8px;
+  background:var(--accent-tint);color:var(--accent)}
+.sub-ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.err{border-radius:16px}
+
+/* ---------- subscriptions as tiles ---------- */
+.table-wrap{overflow:visible}
+.sub-table,.sub-table tbody{display:block;width:100%}
+.sub-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sub-table tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.sub-table tbody tr.sub-row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-areas:"badge name" "badge period" "amount amount";
+  column-gap:12px;row-gap:2px;align-items:center;padding:16px;border-radius:12px;background:var(--raised);
+  transition:transform .2s cubic-bezier(.3,1.4,.5,1),box-shadow .2s}
+.sub-table tbody tr.sub-row:hover{background:var(--raised);transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.sub-table tbody tr.sub-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sub-table td{display:block;padding:0;border:0!important;min-width:0}
+.sub-table td.sub-badge,.sub-badge{grid-area:badge;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;font-weight:800;color:var(--bt,#fff);background:var(--b,var(--accent-fill,var(--accent)));text-transform:uppercase}
+.sub-table td.sub-name{grid-area:name;font-size:15px;overflow-wrap:anywhere}
+.sub-table td.sub-period{grid-area:period;font-size:12px;text-transform:capitalize}
+.sub-table td.sub-period::before{content:"";display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-2px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 2l4 4-4 4'/%3E%3Cpath d='M3 11v-1a4 4 0 0 1 4-4h14'/%3E%3Cpath d='M7 22l-4-4 4-4'/%3E%3Cpath d='M21 13v1a4 4 0 0 1-4 4H3'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 2l4 4-4 4'/%3E%3Cpath d='M3 11v-1a4 4 0 0 1 4-4h14'/%3E%3Cpath d='M7 22l-4-4 4-4'/%3E%3Cpath d='M21 13v1a4 4 0 0 1-4 4H3'/%3E%3C/svg%3E") center/contain no-repeat}
+.sub-table td.sub-amount{grid-area:amount;margin-top:12px;padding-top:12px!important;border-top:1px solid var(--border)!important;
+  font-size:22px;font-weight:700;letter-spacing:-.3px}
+
+/* ---------- empty list: a calendar with a repeat arrow ---------- */
+.empty.sub-empty[hidden]{display:none}
+.empty.sub-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:34px 16px 30px;font-size:15px}
+.sub-empty-art{width:150px;height:auto;overflow:visible}
+.sub-empty-art .page{fill:var(--raised)}
+.sub-empty-art .top{fill:var(--accent-fill,var(--accent))}
+.sub-empty-art .ring{fill:var(--text)}
+.sub-empty-art .day{fill:var(--border)}
+.sub-empty-art .loop{fill:none;stroke:var(--accent-fill,var(--accent));stroke-width:6;stroke-linecap:round;stroke-linejoin:round;
+  transform-origin:112px 96px;animation:sub-spin 6s linear infinite}
+@keyframes sub-spin{to{transform:rotate(360deg)}}
+
+/* ---------- details as tiles ---------- */
+.sub-details-card .ch{justify-content:flex-start}
+.sub-details-card .ch h2{margin-right:auto}
+.sub-details-card .ch .sub-badge{width:34px;height:34px;font-size:15px;border-radius:10px}
+.details-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;border:0;border-radius:0;overflow:visible}
+.details-row{flex-direction:column;align-items:flex-start;gap:8px;padding:14px 16px;border:0!important;border-radius:11px;background:var(--raised)}
+.details-label{width:auto;font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.details-content{font-size:16px;font-weight:600}
+.details-content .spend-val{font-size:26px;font-weight:700;letter-spacing:-.4px}
+.details-actions{border-top:0;padding-top:0}
+
+/* ---------- tablet: icon sidebar stays in place, no Menu button ---------- */
+@media (min-width:701px) and (max-width:980px){
+  .side{position:sticky;top:0;height:100vh;box-shadow:none;z-index:auto;background:var(--sidebar)}
+  .menu-btn{display:none}
+}
+/* ---------- phone: bottom bar opens the menu ---------- */
+@media (max-width:700px){
+  .menu-btn{display:none}
+  .card{padding:16px}
+  .sub-table tbody{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){
+  .sub-table td{padding:0}
+  .details-row{padding:12px 14px}
+}
+@media (prefers-reduced-motion:reduce){.sub-empty-art .loop{animation:none}}
+
+/* ---------- Edit and Remove on each tile ---------- */
+.sub-table tbody tr.sub-row{grid-template-areas:"badge name" "badge period" "amount amount" "actions actions"}
+.sub-table td.sub-actions{grid-area:actions;display:flex;gap:8px;margin-top:12px}

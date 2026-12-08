@@ -20,12 +20,14 @@
  * sent to this folder's frontend/login.php by hand before any output.
  *
  * Card #218 (story #96) adds, below the search: a Total spent card, the
- * My Transactions list, and a Modify mode (Edit Transactions) where each row
- * has Modify and Remove. The list and edits use api/transactions.php
+ * My Transactions list where each row has Edit and Remove. The list and
+ * edits use api/transactions.php
  * (GET and PATCH, card #219). The search code above is unchanged.
  */
 
 declare(strict_types=1);
+
+require_once __DIR__ . '/partials/appearance.php';
 
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
@@ -56,9 +58,20 @@ function e(?string $v): string
 $username = 'there';
 try {
     $pdo  = db();
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
     // #218: the user's currency, for the list and the Modify dialog
     $moneyContext = money_context($pdo, $userId);
 } catch (Throwable $ex) {
@@ -71,6 +84,9 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transactions · Slushie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -127,7 +143,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
   .card .ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
@@ -178,9 +194,11 @@ try {
   .tx-table td.tx-desc.none{color:var(--subtle)}
   .field-group .help{color:var(--subtle);font-size:11px;margin-top:3px}
   .btns{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
-  .btn.danger{color:var(--accent)}
-  .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
+  /* The Remove button looks like the Wish List one: theme-colored text, same size as Edit */
+  .tx-table td.tx-actions .btn.danger{color:var(--accent);background:var(--raised);border-color:var(--border);min-height:36px;padding:6px 14px}
+  .tx-table td.tx-actions .btn.danger:hover{background:var(--raised);border-color:var(--accent);filter:brightness(1.12)}
+  @media (max-width:600px){.tx-table td.tx-actions .btn.danger{min-height:44px}}
   .total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .total .lbl{font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:var(--subtle);font-weight:600}
   .total .big{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -194,14 +212,36 @@ try {
   .tx-table td.tx-amount{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
   .tx-table td.tx-date{color:var(--muted)}
   .tx-table td.tx-actions{white-space:nowrap;text-align:right}
-  .tx-table td.tx-actions .btn + .btn{margin-left:6px}
+  .tx-table td.tx-actions .btn + .btn{margin-left:8px}
+  /* The Edit button is sized like the Wish List one */
+  .tx-table td.tx-actions .btn[data-action="modify"]{min-height:36px;padding:6px 14px}
+  @media (max-width:600px){.tx-table td.tx-actions .btn[data-action="modify"]{min-height:44px}}
   .tx-empty{color:var(--muted);padding:20px 2px}
   .tx-table td.tx-iconcell{width:56px;padding-right:0}
-  .err{background:var(--accent-tint);border:1px solid var(--accent);color:var(--accent);
+  .err{background:var(--danger-tint, #2a1717);border:1px solid var(--danger-border, #7a3a3a);color:var(--danger, #dc2626);
        padding:14px 17px;border-radius:11px;margin-bottom:18px}
+  :root[data-mode="light"] .err{background:#fee2e2;border:1px solid #f87171;color:#dc2626}
+  :root[data-mode="dark"] .err{background:#2a1717;border:1px solid #7a3a3a;color:#dc2626}
   .err[hidden],.tx-empty[hidden],[hidden]{display:none !important}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  /* #309: Date range filter */
+  .tx-date-filter{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:12px 0 16px;padding-top:4px}
+  .tx-date-filter .filter-group{display:flex;flex-direction:column;gap:4px}
+  .tx-date-filter label{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--subtle);font-weight:600}
+  .tx-date-filter input[type=date]{background:var(--raised);border:1px solid var(--border);border-radius:7px;
+    color:var(--text);padding:8px 12px;font:inherit;font-size:13px;min-height:38px;box-sizing:border-box}
+  .tx-date-filter .filter-actions{display:flex;align-items:center;gap:8px}
+  .tx-date-filter .btn{min-height:38px;box-sizing:border-box}
+
+  @media (max-width:600px){
+    .tx-date-filter{flex-direction:column;align-items:stretch;gap:10px}
+    .tx-date-filter .filter-group{width:100%}
+    .tx-date-filter input[type=date]{width:100%}
+    .tx-date-filter .filter-actions{flex-direction:column;width:100%;gap:8px}
+    .tx-date-filter .filter-actions .btn{width:100%;text-align:center}
+  }
+
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
              padding:22px 24px;width:100%;max-width:440px;max-height:100%;overflow-y:auto}
@@ -216,7 +256,6 @@ try {
   .field-group input:focus,.field-group select:focus{outline:none;border-color:var(--accent)}
   .field-error{color:var(--accent);font-size:12px;margin-top:3px}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:20px}
-  .remove-box{max-width:400px}
 
   .topbar{gap:12px}.topbar .page-name{margin-right:auto}
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
@@ -243,16 +282,18 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/income_by_source.css">
 <link rel="stylesheet" href="frontend/category_icons.css">
+<!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
+<link rel="stylesheet" href="frontend/transactions-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav">
@@ -278,7 +319,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -290,14 +331,15 @@ try {
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Transactions</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
 
       <div class="head">
         <div>
           <h1>Transactions</h1>
-          <p>Personal workspace · <?= e($username) ?></p>
+          <p>Review, add and manage everything you have spent and earned.</p>
         </div>
         <div class="btns">
           <button type="button" class="btn" id="btn-import">Import</button>
@@ -305,70 +347,91 @@ try {
         </div>
       </div>
 
-      <div class="card">
-        <div class="ch">
-          <h2>Search transactions</h2>
-        </div>
-
-        <form class="search" id="search-form" role="search" novalidate>
-          <input type="search" name="search" id="search-input"
-                 aria-label="Search transactions"
-                 placeholder="Search by seller, category or amount"
-                 autocomplete="off">
-          <button class="btn primary" type="submit">Search</button>
-        </form>
-
-        <div class="results" id="results" aria-live="polite">
-          <!-- Static starting message; JavaScript replaces it from here on. -->
-          <div class="results-msg">Search your transactions by seller, category or amount.</div>
+      <!-- ---------------- SUMMARY TILES (same tile style as the Overview) ---------------- -->
+      <div class="tx-stats">
+        <!-- #218: total spent -->
+        <section class="card tx-stat" aria-label="Total spent">
+          <span class="tx-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7 7 7-7"/></svg></span>
+          <div class="total">
+            <div>
+              <div class="lbl">Total spent</div>
+              <div class="big" id="total-spent">&mdash;</div>
+            </div>
+          </div>
+        </section>
+        <div class="card tx-stat tx-stat-count">
+          <span class="tx-stat-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+          <div class="lbl">Transactions</div>
+          <div class="big" id="tx-stat-count">&mdash;</div>
+          <div class="count" id="tx-count"></div>
         </div>
       </div>
 
-      <!-- ==================== #218: total and transaction list ==================== -->
+      <!-- ==================== #218: transaction list (search from #199 sits in its toolbar) ==================== -->
       <div class="err" id="tx-error" role="alert" hidden></div>
 
-      <section class="card" aria-label="Total spent">
-        <div class="total">
-          <div>
-            <div class="lbl">Total spent</div>
-            <div class="big" id="total-spent">&mdash;</div>
-          </div>
-          <div class="count" id="tx-count"></div>
-        </div>
-      </section>
+      <div class="secs one">
+        <section class="sec" aria-labelledby="list-title">
+          <div class="sec-h"><?= slushie_icon('transactions') ?><h2 id="list-title">My Transactions</h2><p id="list-sub">See your full transaction history provided to Slushie</p></div>
+          <div class="card tx-list-card">
+            <div class="tx-toolbar">
+              <form class="search" id="search-form" role="search" novalidate>
+                <input type="search" name="search" id="search-input"
+                       aria-label="Search transactions"
+                       placeholder="Search by seller, category or amount"
+                       autocomplete="off">
+                <button class="btn primary" type="submit">Search</button>
+              </form>
+            </div>
 
-      <section class="card" aria-labelledby="list-title">
-        <div class="list-head">
-          <div>
-            <h2 id="list-title">My Transactions</h2>
-            <p id="list-sub">See your full transaction history provided to Slushie</p>
+            <div class="results" id="results" aria-live="polite">
+              <!-- Static starting message; JavaScript replaces it from here on. -->
+              <div class="results-msg">Search your transactions by seller, category or amount.</div>
+            </div>
+
+            <!-- #309: Date range filter -->
+            <form class="tx-date-filter" id="tx-date-filter" novalidate>
+              <div class="filter-group">
+                <label for="filter-start">From</label>
+                <input type="date" id="filter-start" name="start" aria-label="From">
+              </div>
+              <div class="filter-group">
+                <label for="filter-end">To</label>
+                <input type="date" id="filter-end" name="end" aria-label="To">
+              </div>
+              <div class="filter-actions">
+                <button type="button" class="btn primary" id="btn-filter-apply">Apply</button>
+                <button type="button" class="btn" id="btn-filter-clear">Clear</button>
+              </div>
+            </form>
+
+            <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
+            <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
+              <thead>
+                <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head"><span hidden>Actions</span></th></tr>
+              </thead>
+              <tbody id="tx-body"></tbody>
+            </table>
           </div>
-          <div class="btns">
-            <a class="btn" id="btn-add" href="frontend/add_transaction.php" hidden>Add Transaction</a>
-            <button type="button" class="btn" id="btn-mode">Modify</button>
-          </div>
-        </div>
-        <p class="tx-empty" id="tx-empty" hidden>You have no transactions yet.</p>
-        <table class="tx-table" id="tx-table" aria-labelledby="list-title" hidden>
-          <thead>
-            <tr><th><span hidden>Category icon</span></th><th>Date</th><th>Merchant</th><th>Amount</th><th>Description</th><th id="tx-actions-head" hidden><span hidden>Actions</span></th></tr>
-          </thead>
-          <tbody id="tx-body"></tbody>
-        </table>
-      </section>
+        </section>
+      </div>
 
       <!-- ==================== #275: earnings by source ==================== -->
-      <section class="card" aria-labelledby="income-sources-title">
-        <div class="list-head">
-          <div>
-            <h2 id="income-sources-title">Earnings by Source</h2>
-            <p>Your income, grouped by employer or source</p>
-          </div>
-        </div>
-        <div id="income-sources" aria-live="polite">
-          <p class="ibs-msg">Loading income…</p>
-        </div>
-      </section>
+      <div class="secs one">
+        <section class="sec sec-green" aria-labelledby="income-sources-title">
+          <div class="sec-h"><?= slushie_icon('accounts') ?><h2 id="income-sources-title">Earnings by Source</h2></div>
+          <section class="card" aria-labelledby="income-sources-title">
+            <div class="list-head">
+              <div>
+                <p>Your income, grouped by employer or source</p>
+              </div>
+            </div>
+            <div id="income-sources" aria-live="polite">
+              <p class="ibs-msg">Loading income…</p>
+            </div>
+          </section>
+        </section>
+      </div>
 
     </div>
   </div>
@@ -377,7 +440,7 @@ try {
 <!-- ==================== #218: Modify Transaction dialog ==================== -->
 <div class="modal" id="modify-modal" role="dialog" aria-modal="true" aria-labelledby="modify-title" hidden>
   <form class="modal-box" id="modify-form" novalidate>
-    <h2 id="modify-title">Modify Transaction</h2>
+    <h2 id="modify-title">Edit Transaction</h2>
     <p class="modal-sub">Update the details of this transaction.</p>
     <div class="modal-error" id="modify-error" role="alert" hidden></div>
 
@@ -435,7 +498,7 @@ try {
       <select id="import-bank">
         <option value="" disabled selected>Select a bank</option>
         <option value="keybank">KeyBank</option>
-        <option value="chase">Chase</option>
+        <option value="capital_one">Capital One</option>
       </select>
     </div>
     <div class="field-group">
@@ -612,13 +675,13 @@ try {
 </script>
 <!-- ==================== #97: Remove Transaction confirmation ==================== -->
 <div class="modal" id="remove-modal" role="alertdialog" aria-modal="true" aria-labelledby="remove-title" aria-describedby="remove-text" hidden>
-  <div class="modal-box remove-box">
-    <h2 id="remove-title">Remove this transaction?</h2>
-    <p class="modal-sub" id="remove-text">Are you sure you want to delete this transaction? This will remove it from your records, and you can't undo this action.</p>
-    <div class="modal-error" id="remove-error" role="alert" hidden></div>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="remove-title">Remove transaction?</h2>
+    <p class="remove-text" id="remove-text">Remove this transaction? This cannot be undone.</p>
+    <div class="remove-error" id="remove-error" role="alert" hidden></div>
+    <div class="remove-actions">
       <button type="button" class="btn" id="remove-cancel">Cancel</button>
-      <button type="button" class="btn primary" id="remove-confirm">Remove</button>
+      <button type="button" class="btn danger solid" id="remove-confirm">Remove</button>
     </div>
   </div>
 </div>
@@ -649,15 +712,15 @@ $('remove-confirm').addEventListener('click', async () => {
     if (!response.ok) {
       $('remove-error').textContent =
         response.status === 404 ? 'Transaction not found.'
-        : response.status === 401 || response.status === 403 ? 'You are not authorized to delete this transaction.'
-        : 'Unable to delete transaction. Please try again.';
+        : response.status === 401 || response.status === 403 ? 'You are not authorized to remove this transaction.'
+        : 'Could not remove the transaction. Please try again.';
       $('remove-error').hidden = false;
       return;
     }
     close();
     if (reload) await reload();
   } catch {
-    $('remove-error').textContent = 'Unable to delete transaction. Please try again.';
+    $('remove-error').textContent = 'Could not remove the transaction. Please try again.';
     $('remove-error').hidden = false;
   }
 });
@@ -674,8 +737,8 @@ const CATEGORIES = ['Shopping', 'Groceries', 'Eating out', 'Transport', 'Housing
 const api = 'api/transactions.php';
 const $ = id => document.getElementById(id);
 let rows = [];
-let editing = false;
 let current = null;
+let isFiltered = false;
 
 // Show a stored date like 2026-09-12 as 9/12/2026, like the Figma and the search results
 function shortDate(iso) {
@@ -709,6 +772,9 @@ function render() {
   for (const row of rows) {
     const tr = document.createElement('tr');
     tr.dataset.id = row.id;
+    const income = row.category.trim().toLowerCase() === 'income';
+    const refund = row.isSpending === true && Money.units(row.amount) < 0n;
+    tr.className = income || refund ? 'tx-in' : '';
     const iconButton = document.createElement('button');
     iconButton.type = 'button';
     iconButton.className = 'tx-icon-btn';
@@ -717,56 +783,98 @@ function render() {
     iconButton.setAttribute('aria-label', 'Category ' + row.category + '. Choose an icon for ' + row.merchant + ' on ' + niceDate(row.date));
     iconButton.appendChild(iconTile(iconFor(row.category), 36));
     cell(tr, '', 'tx-iconcell').appendChild(iconButton);
-    cell(tr, shortDate(row.date), 'tx-date');
+    const dateCell = cell(tr, shortDate(row.date), 'tx-date');
+    dateCell.dataset.date = row.date;
+    dateCell.title = niceDate(row.date);
     cell(tr, row.merchant, 'tx-merchant');
-    // Figma shows the amount with the currency code under it
-    const amount = cell(tr, Money.round(row.amount, row.currency).replace(/\B(?=(\d{3})+(?!\d))/g, ','), 'tx-amount');
+    // CSS supplies the sign; retain original signed amounts for spending calculations.
+    const roundedAmount = Money.round(row.amount, row.currency).replace(/^-/, '');
+    const amount = cell(tr, roundedAmount.replace(/\B(?=(\d{3})+(?!\d))/g, ','), 'tx-amount');
     const code = document.createElement('small');
     code.textContent = Money.label(row.currency);
     amount.appendChild(code);
     cell(tr, row.description ?? 'No Description', row.description === null ? 'tx-desc none' : 'tx-desc');
-    if (editing) {
-      const actions = cell(tr, '', 'tx-actions');
-      for (const [label, action] of [['Modify', 'modify'], ['Remove', 'remove']]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn sm' + (action === 'remove' ? ' danger' : '');
-        button.textContent = label;
-        button.dataset.action = action;
-        button.setAttribute('aria-label', label + ' ' + row.merchant + ' on ' + niceDate(row.date));
-        actions.appendChild(button);
-      }
+    // Every row always has Edit and Remove
+    const actions = cell(tr, '', 'tx-actions');
+    for (const [label, action] of [['Edit', 'modify'], ['Remove', 'remove']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn sm' + (action === 'remove' ? ' danger' : '');
+      button.textContent = label;
+      button.dataset.action = action;
+      button.setAttribute('aria-label', label + ' ' + row.merchant + ' on ' + niceDate(row.date));
+      actions.appendChild(button);
     }
     body.appendChild(tr);
   }
+  const filtered = typeof isFiltered !== 'undefined' && isFiltered;
+  if (filtered) {
+    $('tx-empty').textContent = 'No transactions in this date range.';
+  } else {
+    $('tx-empty').textContent = 'You have no transactions yet.';
+  }
   $('tx-empty').hidden = rows.length > 0;
   $('tx-table').hidden = rows.length === 0;
-  $('tx-actions-head').hidden = !editing;
-  // #274: income is not spending
-  $('total-spent').textContent = Money.format(Money.add(rows.filter(row => row.category.trim().toLowerCase() !== 'income').map(row => row.amount).concat('0')));
+  // The API excludes income, card payments and transfers; signed refunds adjust spending.
+  $('total-spent').textContent = Money.format(Money.add(rows.filter(row => row.isSpending === true).map(row => row.amount)));
   $('tx-count').textContent = 'Showing ' + rows.length + ' of ' + rows.length + ' transactions';
 }
 
 async function load() {
+  const url = (arguments.length > 0 && typeof arguments[0] === 'string') ? arguments[0] : api;
   try {
-    const response = await fetch(api, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     if (!response.ok) throw new Error();
-    rows = await response.json();
+    const data = await response.json();
+    if (!Array.isArray(data)) throw new Error();
+    rows = data;
     showError('');
+    render();
   } catch {
     showError('Could not load your transactions right now.');
   }
-  render();
 }
 
-// Modify switches the list to Edit Transactions; Finish Modifying switches back
-$('btn-mode').addEventListener('click', () => {
-  editing = !editing;
-  $('list-title').textContent = editing ? 'Edit Transactions' : 'My Transactions';
-  $('list-sub').textContent = editing ? 'Modify your transaction history to fix mistakes' : 'See your full transaction history provided to Slushie';
-  $('btn-mode').textContent = editing ? 'Finish Modifying' : 'Modify';
-  $('btn-add').hidden = !editing;
-  render();
+function normalizeDateInput(raw) {
+  if (!raw) return '';
+  raw = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  if (match) {
+    return match[3] + '-' + match[1].padStart(2, '0') + '-' + match[2].padStart(2, '0');
+  }
+  return raw;
+}
+
+function applyFilter() {
+  const start = normalizeDateInput($('filter-start').value);
+  const end = normalizeDateInput($('filter-end').value);
+
+  if (!start || !end) {
+    showError('Choose both a start date and an end date.');
+    return;
+  }
+  if (start > end) {
+    showError('Your start date must be on or before your end date.');
+    return;
+  }
+  isFiltered = true;
+  load(api + '?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end));
+}
+
+function clearFilter() {
+  $('filter-start').value = '';
+  $('filter-end').value = '';
+  isFiltered = false;
+  showError('');
+  load(api);
+}
+
+$('btn-filter-apply').addEventListener('click', applyFilter);
+$('btn-filter-clear').addEventListener('click', clearFilter);
+$('tx-date-filter').addEventListener('submit', event => {
+  event.preventDefault();
+  applyFilter();
 });
 
 $('tx-body').addEventListener('click', event => {
@@ -869,12 +977,21 @@ document.addEventListener('transaction-added', () => {
 
 load();
 </script>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a class="on" href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
 <script>
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
 const sidebar = document.querySelector('.side'), mobile = window.matchMedia('(max-width:980px)');
 menuToggle.onclick = () => { menu.append(sidebar); menu.showModal(); menuToggle.setAttribute('aria-expanded','true'); document.getElementById('menu-close').focus(); };
 document.getElementById('menu-close').onclick = () => menu.close();
+const bottomMore = document.getElementById('bottom-more');
+if (bottomMore) bottomMore.onclick = menuToggle.onclick;
 menu.onclose = () => { document.querySelector('.shell').prepend(sidebar); menuToggle.setAttribute('aria-expanded','false'); (mobile.matches ? menuToggle : sidebar.querySelector('a')).focus(); };
 menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
 mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
@@ -882,6 +999,7 @@ window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if
 </script>
 <script type="module" src="frontend/income_by_source.js"></script>
 <script type="module" src="frontend/import_transactions.js"></script>
+<script type="module" src="frontend/transactions-visuals.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

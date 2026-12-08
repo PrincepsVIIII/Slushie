@@ -6,7 +6,7 @@ const categoryContent = document.getElementById('spending-category-content');
 const categoryMonth = document.getElementById('spending-category-month');
 const panels = [categoryContent, rows];
 const svgNamespace = 'http://www.w3.org/2000/svg';
-const categoryColors = ['#ff8968', '#97cfb3', '#8db9ef', '#d6a0df', '#e8c77a', '#80d3d6', '#e998b5', '#b4c986'];
+const categoryColors = Array.from({length: 8}, (_, index) => `var(--chart-${index + 1})`);
 let loading = false;
 let disposeCategoryChart = () => {};
 
@@ -253,7 +253,7 @@ function renderCategoryChart(data) {
     const point = (angle, radius) => [160 + radius * Math.cos(angle), 160 + radius * Math.sin(angle)];
     categories.forEach((entry, index) => {
       const amount = Money.units(entry.this_month);
-      const color = categoryColors[index] || `hsl(${(index * 137.508) % 360} 60% 65%)`;
+      const color = categoryColors[index] || `hsl(${(index * 137.508) % 360} 60% var(--chart-lightness))`;
       const middle = Number(cumulative * 2n + amount) / Number(total * 2n) * Math.PI * 2 - Math.PI / 2;
       let slice;
       if (categories.length === 1) {

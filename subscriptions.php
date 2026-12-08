@@ -13,6 +13,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/subscriptions.php';
 require_once __DIR__ . '/partials/icons.php';
 
@@ -31,6 +33,7 @@ function e(?string $v): string
 
 $subscriptions = [];
 $username      = 'there';
+$loginUsername = '';
 $error         = $_SESSION['subscriptions_error'] ?? null;
 unset($_SESSION['subscriptions_error']);
 
@@ -39,9 +42,19 @@ try {
     subscriptions_ensure_table($pdo);
     $moneyContext = money_context($pdo, $userId);
 
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
 
     $subscriptions = subscriptions_fetch_all($pdo, $userId);
 } catch (Throwable $err) {
@@ -117,11 +130,16 @@ try {
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit;line-height:1.2;text-align:center}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.danger{color:var(--accent);border-color:var(--border)}
   .btn.danger:hover{background:var(--accent-tint);border-color:var(--accent)}
   .btn.sm{padding:6px 12px;font-size:12px}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  /* Edit and Remove buttons sized like the Wish List ones */
+  .sub-actions .btn{min-height:36px;padding:6px 14px}
+  .sub-actions .btn.danger{color:var(--accent);background:var(--raised);border-color:var(--border)}
+  .sub-actions .btn.danger:hover{background:var(--raised);border-color:var(--accent);filter:brightness(1.12)}
+  @media (max-width:600px){.sub-actions .btn{min-height:44px}}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
   .card{background:var(--surface);border:1px solid var(--border);border-radius:11px;
         padding:20px;width:100%;box-sizing:border-box;margin-bottom:20px}
@@ -149,7 +167,7 @@ try {
 
 
   /* ---------------- modal forms ---------------- */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;
          align-items:center;justify-content:center;padding:20px;z-index:1050}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -183,7 +201,7 @@ try {
     .side{display:none;position:fixed;top:0;left:0;bottom:0;width:250px;
           z-index:1000;background:var(--sidebar);box-shadow:4px 0 24px rgba(0,0,0,0.6)}
     .side.open{display:flex !important}
-    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:999}
+    .sidebar-backdrop.active{display:block;position:fixed;inset:0;background:var(--overlay);z-index:999}
   }
 
   @media (max-width:768px){
@@ -213,16 +231,21 @@ try {
   .details-content .months-val{color:var(--muted);font-size:12px;margin-top:4px}
   .details-actions{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Same look as the redesigned Overview (sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
+<link rel="stylesheet" href="frontend/subscriptions-visuals.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup"></span>slushie</div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main Navigation">
@@ -247,7 +270,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -269,8 +292,9 @@ try {
         </button>
         <span>Subscriptions</span>
       </div>
-      <a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a>
+      <?php appearance_controls(); ?>
     </div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">
@@ -300,6 +324,7 @@ try {
                   <th scope="col">Subscription Name</th>
                   <th scope="col">Amount</th>
                   <th scope="col">Billing Period</th>
+                  <th scope="col"><span hidden>Actions</span></th>
                 </tr>
               </thead>
               <tbody id="subscriptions-tbody">
@@ -308,6 +333,10 @@ try {
                     <td class="sub-name"><a href="#sub-details" class="sub-link"><?= e($s['name']) ?></a></td>
                     <td class="sub-amount"><?= e($s['amount_formatted']) ?></td>
                     <td class="sub-period"><?= e($s['billing_period']) ?></td>
+                    <td class="sub-actions">
+                      <button type="button" class="btn sm" data-action="edit" aria-label="Edit <?= e($s['name']) ?>">Edit</button>
+                      <button type="button" class="btn sm danger" data-action="remove" aria-label="Remove <?= e($s['name']) ?>">Remove</button>
+                    </td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -345,10 +374,6 @@ try {
             <div class="details-label">Next Payment</div>
             <div class="details-content" id="details-date-value">-</div>
           </div>
-        </div>
-        <div class="details-actions">
-          <button type="button" class="btn primary sm" id="btn-modify-subscription">Modify</button>
-          <button type="button" class="btn sm danger" id="btn-delete-subscription" aria-label="Remove subscription">Remove</button>
         </div>
       </section>
     </div>
@@ -395,7 +420,7 @@ try {
 <!-- ==================== MODIFY SUBSCRIPTION MODAL ==================== -->
 <div class="modal" id="modify-modal" role="dialog" aria-modal="true" aria-labelledby="modify-modal-title" hidden>
   <div class="modal-box">
-    <h2 id="modify-modal-title">Modify Subscription</h2>
+    <h2 id="modify-modal-title">Edit Subscription</h2>
     <p class="modal-sub">Update cost, billing frequency, or next payment date.</p>
     <div class="modal-error" id="modify-error" role="alert" hidden></div>
     <form id="modify-form" novalidate>
@@ -430,16 +455,24 @@ try {
 
 <!-- ==================== REMOVE SUBSCRIPTION CONFIRMATION MODAL ==================== -->
 <div class="modal" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" hidden>
-  <div class="modal-box">
-    <h2 id="delete-modal-title">Remove Subscription</h2>
-    <p class="modal-sub" id="delete-modal-message">Are you sure you want to remove this subscription?</p>
-    <div class="modal-error" id="delete-error" role="alert" hidden></div>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="delete-modal-title">Remove subscription?</h2>
+    <p class="remove-text" id="delete-modal-message">Remove this subscription? This cannot be undone.</p>
+    <div class="remove-error" id="delete-error" role="alert" hidden></div>
+    <div class="remove-actions">
       <button type="button" class="btn" id="btn-cancel-delete">Cancel</button>
-      <button type="button" class="btn danger" id="btn-confirm-delete">Confirm</button>
+      <button type="button" class="btn danger solid" id="btn-confirm-delete">Remove</button>
     </div>
   </div>
 </div>
+
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 
 <!-- Raw Initial Data Embed -->
 <script id="initial-subscriptions-data" type="application/json">
@@ -455,7 +488,7 @@ import * as Money from './frontend/money.js';
   // State
   var subscriptionsList = [];
   var currentSelectedSub = null;
-  var currentUsername = <?= json_encode($username) ?>;
+  var currentUsername = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
 
   try {
     var rawData = document.getElementById('initial-subscriptions-data');
@@ -529,6 +562,15 @@ import * as Money from './frontend/money.js';
       }
     });
     backdrop.addEventListener('click', closeNav);
+    // Phone bottom bar: "More pages" opens the same menu
+    var bottomMore = document.getElementById('bottom-more');
+    if (bottomMore) {
+      bottomMore.addEventListener('click', function () {
+        openNav();
+        bottomMore.setAttribute('aria-expanded', 'true');
+      });
+      backdrop.addEventListener('click', function () { bottomMore.setAttribute('aria-expanded', 'false'); });
+    }
   }
 
   function renderTable() {
@@ -579,9 +621,28 @@ import * as Money from './frontend/money.js';
       tdPeriod.className = 'sub-period';
       tdPeriod.textContent = s.billing_period || s.billingFrequency;
 
+      var tdActions = document.createElement('td');
+      tdActions.className = 'sub-actions';
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn sm';
+      editBtn.textContent = 'Edit';
+      editBtn.setAttribute('data-action', 'edit');
+      editBtn.setAttribute('aria-label', 'Edit ' + (s.name || ''));
+      tdActions.appendChild(editBtn);
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'btn sm danger';
+      removeBtn.textContent = 'Remove';
+      removeBtn.setAttribute('data-action', 'remove');
+      removeBtn.setAttribute('aria-label', 'Remove ' + (s.name || ''));
+      tdActions.appendChild(removeBtn);
+
       tr.appendChild(tdName);
       tr.appendChild(tdAmount);
       tr.appendChild(tdPeriod);
+      tr.appendChild(tdActions);
 
       tbody.appendChild(tr);
     });
@@ -624,13 +685,25 @@ import * as Money from './frontend/money.js';
       var sub = subscriptionsList.find(function (item) {
         return String(item.id) === String(subId);
       });
-      if (sub) {
-        showDetails(sub);
+      if (!sub) return;
+      // The Edit button on a row acts on that subscription only
+      if (e.target.closest('button[data-action="edit"]')) {
+        currentSelectedSub = sub;
+        openModifyWindow(sub);
+        return;
       }
+      // The Remove button on a row acts on that subscription only
+      if (e.target.closest('button[data-action="remove"]')) {
+        currentSelectedSub = sub;
+        openRemoveWindow(sub);
+        return;
+      }
+      showDetails(sub);
     });
 
     tbody.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target.closest('button')) return; // let the row's Edit and Remove buttons use their own click
         var row = e.target.closest('.sub-row');
         if (!row) return;
         e.preventDefault();
@@ -760,18 +833,23 @@ import * as Money from './frontend/money.js';
     });
   }
 
-  // Modify Subscription Handlers
+  // Opens the Edit window for one subscription (from a row or the details card)
+  function openModifyWindow(sub) {
+    modifyError.hidden = true;
+    modifyId.value = sub.id;
+    modifyName.value = sub.name;
+    Money.prefill(modifyCost, sub.displayAmount);
+    modifyFreq.value = (sub.billingFrequency || sub.billing_period || 'monthly').toLowerCase();
+    modifyDate.value = sub.startDate || sub.start_date || '';
+    modifyModal.hidden = false;
+    modifyCost.focus();
+  }
+
+  // Edit Subscription Handlers
   if (btnModify) {
     btnModify.addEventListener('click', function () {
       if (!currentSelectedSub) return;
-      modifyError.hidden = true;
-      modifyId.value = currentSelectedSub.id;
-      modifyName.value = currentSelectedSub.name;
-      Money.prefill(modifyCost, currentSelectedSub.displayAmount);
-      modifyFreq.value = (currentSelectedSub.billingFrequency || currentSelectedSub.billing_period || 'monthly').toLowerCase();
-      modifyDate.value = currentSelectedSub.startDate || currentSelectedSub.start_date || '';
-      modifyModal.hidden = false;
-      modifyCost.focus();
+      openModifyWindow(currentSelectedSub);
     });
   }
 
@@ -850,18 +928,17 @@ import * as Money from './frontend/money.js';
   }
 
   // Remove Subscription Handlers
-  if (btnDelete) {
-    btnDelete.addEventListener('click', function () {
-      if (!currentSelectedSub) return;
-      if (deleteError) deleteError.hidden = true;
-      if (deleteModalMessage) {
-        deleteModalMessage.textContent = 'Are you sure you want to remove "' + (currentSelectedSub.name || 'this subscription') + '"?';
-      }
-      if (deleteModal) {
-        deleteModal.hidden = false;
-        if (btnConfirmDelete) btnConfirmDelete.focus();
-      }
-    });
+  // Opens the confirm window for one subscription
+  function openRemoveWindow(sub) {
+    if (!sub) return;
+    if (deleteError) deleteError.hidden = true;
+    if (deleteModalMessage) {
+      deleteModalMessage.textContent = 'Remove "' + (sub.name || 'this subscription') + '"? This cannot be undone.';
+    }
+    if (deleteModal) {
+      deleteModal.hidden = false;
+      if (btnCancelDelete) btnCancelDelete.focus();
+    }
   }
 
   if (btnCancelDelete) {
@@ -937,5 +1014,6 @@ import * as Money from './frontend/money.js';
 })();
 </script>
 <script type="module" src="frontend/avatar.js"></script>
+<script type="module" src="frontend/subscriptions-visuals.js"></script>
 </body>
 </html>

@@ -9,8 +9,11 @@ if (php_sapi_name() !== 'cli' && !defined('SLUSHIE_INTERNAL_SUDO')) {
 require_once __DIR__ . '/../backend/db.php';
 require_once __DIR__ . '/../backend/subscriptions.php';
 require_once __DIR__ . '/../backend/accounts.php';
+require_once __DIR__ . '/../backend/goals.php';
 require_once __DIR__ . '/../backend/months_covered.php';
 require_once __DIR__ . '/../backend/auth/schema.php';
+require_once __DIR__ . '/../backend/profile.php';
+require_once __DIR__ . '/../backend/hourly_wage.php';
 
 function run_sql_file(PDO $pdo, string $filePath): void
 {
@@ -32,8 +35,20 @@ function seed_database_pool(PDO $pdo): void
     // 2. Goals test fixtures (goalterm1, goalterm1u)
     run_sql_file($pdo, __DIR__ . '/seed-goals.sql');
 
+    // 2a. Mark goal completed fixtures (goals121)
+    run_sql_file($pdo, __DIR__ . '/seed-goals-complete.sql');
+
     // 2b. Transaction category fixtures (catdev, catdev2)
     run_sql_file($pdo, __DIR__ . '/seed-categories.sql');
+
+    // 2c. Help / FAQ list and test account (helpCred)
+    run_sql_file($pdo, __DIR__ . '/seed-faq.sql');
+
+    // 2d. Change username test accounts (rename111, taken111)
+    run_sql_file($pdo, __DIR__ . '/seed-change-username.sql');
+
+    // 2e. Date range filter test accounts and fixtures (range117, taken111)
+    run_sql_file($pdo, __DIR__ . '/seed-transactions-date-range.sql');
 
     // 3. Bills test fixtures (securedev)
     // Ensure securedev exists before running seed-bills.sql
@@ -75,10 +90,8 @@ function seed_database_pool(PDO $pdo): void
     $stmt->execute([$otherId]);
 
     // Insert User 2 (other5@slushie.com) subscription: Hulu (id: 1)
-    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id = 1');
-    $stmt->execute();
     $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+        'INSERT IGNORE INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
         "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
     );
     $stmt->execute([1, $otherId, 'Hulu', 7.99, 'Monthly', '2026-05-12']);
@@ -99,11 +112,9 @@ function seed_database_pool(PDO $pdo): void
         $stmt->execute([$bobHash, $bobId]);
     }
 
-    // Clean existing subscriptions for bob and delete conflicting IDs 2, 3, 4, 5
+    // Clean only bob's own subscriptions (never rows by id, which could belong to someone else)
     $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE user_id = ?');
     $stmt->execute([$bobId]);
-    $stmt = $pdo->prepare('DELETE FROM subscriptions WHERE id IN (2, 3, 4, 5)');
-    $stmt->execute();
 
     // Insert bob's subscriptions
     $bobSubs = [
@@ -113,7 +124,7 @@ function seed_database_pool(PDO $pdo): void
         [5, 'Netflix', 15.99, 'monthly', '2026-06-12'],
     ];
     $stmt = $pdo->prepare(
-        'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+        'INSERT IGNORE INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
         "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
     );
     foreach ($bobSubs as [$id, $name, $cost, $freq, $start]) {
@@ -136,7 +147,7 @@ function seed_database_pool(PDO $pdo): void
         ];
         foreach ($test5Subs as [$id, $name, $cost, $freq, $start]) {
             $stmt = $pdo->prepare(
-                'INSERT INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
+                'INSERT IGNORE INTO subscriptions (id, user_id, name, amount, billing_period, start_date, currency) ' .
                 "VALUES (?, ?, ?, ?, ?, ?, 'USD')"
             );
             $stmt->execute([$id, $test5Id, $name, $cost, $freq, $start]);
@@ -180,8 +191,6 @@ function seed_database_pool(PDO $pdo): void
 
     $stmt = $pdo->prepare('DELETE FROM bills WHERE user_id = ?');
     $stmt->execute([$parentId]);
-    $stmt = $pdo->prepare('DELETE FROM bills WHERE id IN (101, 102, 103, 104)');
-    $stmt->execute();
 
     $parentBills = [
         [101, 'Daycare', '450.00', '2026-10-25', 3],
@@ -190,7 +199,7 @@ function seed_database_pool(PDO $pdo): void
         [104, 'Internet', '60.00', '2026-10-23', 0],
     ];
     $stmt = $pdo->prepare(
-        'INSERT INTO bills (id, user_id, name, amount, due_date, recurrence, custom_interval_days, currency, reminder_days) ' .
+        'INSERT IGNORE INTO bills (id, user_id, name, amount, due_date, recurrence, custom_interval_days, currency, reminder_days) ' .
         "VALUES (?, ?, ?, ?, ?, 'none', NULL, 'USD', ?)"
     );
     foreach ($parentBills as [$bId, $bName, $bAmt, $bDueDate, $bRemDays]) {
@@ -229,4 +238,154 @@ function seed_database_pool(PDO $pdo): void
         $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD', payday = NULL WHERE id = ?");
         $stmt->execute([$paydayHash, (int) $payday2Id]);
     }
+
+    // 12. Essential saving goals fixtures (card #145: test145@slushie.com and other145@slushie.com)
+    require_once __DIR__ . '/../backend/goals.php';
+    goals_ensure_columns($pdo);
+
+    $userPassHash = password_hash('secretpassword', PASSWORD_BCRYPT);
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['test145@slushie.com']);
+    $test145Id = $stmt->fetchColumn();
+    if (!$test145Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['test145@slushie.com', $userPassHash]);
+        $test145Id = (int) $pdo->lastInsertId();
+    } else {
+        $test145Id = (int) $test145Id;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$userPassHash, $test145Id]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
+    $stmt->execute([$test145Id]);
+
+    $test145Goals = [
+        ['Emergency Fund', 'long', '5000.00', 1],
+        ['Medical Fund', 'short', '1500.00', 1],
+        ['Vacation Trip', 'short', '2000.00', 0],
+        ['New Laptop', 'short', '1200.00', 0],
+    ];
+    $stmt = $pdo->prepare(
+        'INSERT INTO goals (user_id, name, term, target_amount, currency, is_essential) VALUES (?, ?, ?, ?, \'USD\', ?)'
+    );
+    foreach ($test145Goals as [$name, $term, $targetAmount, $isEssential]) {
+        $stmt->execute([$test145Id, $name, $term, $targetAmount, $isEssential]);
+    }
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['other145@slushie.com']);
+    $other145Id = $stmt->fetchColumn();
+    if (!$other145Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['other145@slushie.com', $userPassHash]);
+        $other145Id = (int) $pdo->lastInsertId();
+    } else {
+        $other145Id = (int) $other145Id;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$userPassHash, $other145Id]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
+    $stmt->execute([$other145Id]);
+
+    // 12. Essential saving goals fixtures (card #145: test145@slushie.com and other145@slushie.com)
+    try {
+        $cols = $pdo->query('SHOW COLUMNS FROM goals')->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('is_essential', array_map('strtolower', $cols), true)) {
+            $pdo->exec('ALTER TABLE goals ADD COLUMN is_essential TINYINT(1) NOT NULL DEFAULT 0');
+        }
+    } catch (Throwable $e) {}
+
+    $userPassHash = password_hash('secretpassword', PASSWORD_BCRYPT);
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['test145@slushie.com']);
+    $test145Id = $stmt->fetchColumn();
+    if (!$test145Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['test145@slushie.com', $userPassHash]);
+        $test145Id = (int) $pdo->lastInsertId();
+    } else {
+        $test145Id = (int) $test145Id;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$userPassHash, $test145Id]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
+    $stmt->execute([$test145Id]);
+
+    // 1. "Emergency Fund" — targetAmount: "10000.00", savedAmount: "5000.00", term: "long", isEssential: true
+    // 2. "Medical Fund" — targetAmount: "1500.00", savedAmount: "300.00", term: "short", isEssential: true
+    // 3. "Vacation Trip" — targetAmount: "2000.00", savedAmount: "400.00", term: "short", isEssential: false
+    // 4. "New Laptop" — targetAmount: "1200.00", savedAmount: "300.00", term: "short", isEssential: false
+    $test145Goals = [
+        ['Emergency Fund', 'long', '10000.00', '5000.00', 1],
+        ['Medical Fund', 'short', '1500.00', '300.00', 1],
+        ['Vacation Trip', 'short', '2000.00', '400.00', 0],
+        ['New Laptop', 'short', '1200.00', '300.00', 0],
+    ];
+    $today = date('Y-m-d');
+    $goalInsertStmt = $pdo->prepare(
+        'INSERT INTO goals (user_id, name, term, target_amount, currency, is_essential) VALUES (?, ?, ?, ?, \'USD\', ?)'
+    );
+    $contribInsertStmt = $pdo->prepare(
+        'INSERT INTO goal_contributions (goal_id, amount, currency, contributed_on) VALUES (?, ?, \'USD\', ?)'
+    );
+    foreach ($test145Goals as [$name, $term, $targetAmount, $savedAmount, $isEssential]) {
+        $goalInsertStmt->execute([$test145Id, $name, $term, $targetAmount, $isEssential]);
+        $goalId = (int) $pdo->lastInsertId();
+        if ((float) $savedAmount > 0) {
+            $contribInsertStmt->execute([$goalId, $savedAmount, $today]);
+        }
+    }
+
+    $stmt = $pdo->prepare('SELECT id FROM users WHERE username = ?');
+    $stmt->execute(['other145@slushie.com']);
+    $other145Id = $stmt->fetchColumn();
+    if (!$other145Id) {
+        $stmt = $pdo->prepare("INSERT INTO users (username, password, currency) VALUES (?, ?, 'USD')");
+        $stmt->execute(['other145@slushie.com', $userPassHash]);
+        $other145Id = (int) $pdo->lastInsertId();
+    } else {
+        $other145Id = (int) $other145Id;
+        $stmt = $pdo->prepare("UPDATE users SET password = ?, currency = 'USD' WHERE id = ?");
+        $stmt->execute([$userPassHash, $other145Id]);
+    }
+
+    $stmt = $pdo->prepare('DELETE FROM goals WHERE user_id = ?');
+    $stmt->execute([$other145Id]);
+
+    // 13. Investment suggestions fixtures (test100@slushie.com, other100@slushie.com, new100@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-investment-suggestions.sql');
+
+    // 14. Future projections fixtures (projections10, card #215)
+    run_sql_file($pdo, __DIR__ . '/seed-future-projections.sql');
+
+    // 15. Profile account information fixtures (test341@slushie.com, other341, first.last+341@slushie.com, @edge341.com, new341@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    profile_ensure_schema($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-profile.sql');
+
+    // 16. Cost in hours fixtures (hours78): wage column exists, and the wage is reset to empty
+    // (password for hours78 is Hours78Pass!)
+    hourly_wage_ensure_column($pdo);
+    $pdo->prepare(
+        "INSERT INTO users (username, password, currency) VALUES ('hours78', ?, 'USD')
+         ON DUPLICATE KEY UPDATE password = VALUES(password), currency = 'USD'"
+    )->execute(['$2y$12$5THFa2YorfRGN0.7UvL.I.XW75WjRxgfydn4K4CUSIibhjuSqlQTS']);
+    $pdo->exec("UPDATE users SET hourly_wage = NULL WHERE username = 'hours78'");
+
+    // 17. Rent budget fixtures (#74): rent74, ess74, goal74, debt74, lowdebt74, over74, noinc74
+    run_sql_file($pdo, __DIR__ . '/seed-rent-budget.sql');
+
+    // 18. Account deletion fixtures (test348@slushie.com, other348@slushie.com, new348@slushie.com)
+    accounts_ensure_table($pdo);
+    goals_ensure_columns($pdo);
+    profile_ensure_schema($pdo);
+    run_sql_file($pdo, __DIR__ . '/seed-delete-account.sql');
 }

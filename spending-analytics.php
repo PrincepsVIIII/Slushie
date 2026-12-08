@@ -13,8 +13,11 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
+require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/partials/icons.php';
 require_once __DIR__ . '/partials/statement_download.php';
 
@@ -34,11 +37,56 @@ function e(?string $v): string
 
 $username = 'there';
 try {
-    $stmt = db()->prepare('SELECT username FROM users WHERE id = ?');
+    $pdo = db();
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        [$derivedUsername] = profile_derive_username_and_email(
+            (string) ($userRow['username'] ?? ''),
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    } else {
+        $username = 'there';
+    }
 } catch (Throwable $ex) {
     error_log('Slushie spending analytics error: ' . $ex->getMessage());
+}
+
+// Comparison prices are estimates anchored in USD, separate from the app's
+// custom Slushies currency. Keep all conversion on the server and retain the
+// unrounded decimal prices for the browser's quantity calculation.
+$moneyContext = null;
+$perspectiveConfig = null;
+try {
+    $connection = db();
+    $moneyContext = money_context($connection, $userId);
+    $catalog = json_decode(
+        file_get_contents(__DIR__ . '/frontend/assets/spending-perspective/manifest.json'),
+        true, 512, JSON_THROW_ON_ERROR
+    );
+    $comparisons = [];
+    foreach ($catalog['objects'] as $object) {
+        $sprites = [];
+        foreach ($object['sprites'] as $fraction => $filename) {
+            $sprites[$fraction] = 'frontend/assets/spending-perspective/' . $filename;
+        }
+        $comparisons[] = [
+            'id' => $object['id'],
+            'singular' => $object['singular'],
+            'plural' => $object['plural'],
+            'unitPrice' => money_convert($connection, $object['estimatedUnitPriceUSD'], 'USD', $moneyContext['currency']),
+            'sprites' => $sprites,
+        ];
+    }
+    $perspectiveConfig = ['currency' => $moneyContext['currency'], 'objects' => $comparisons];
+} catch (Throwable $ex) {
+    // A missing currency context or price must not become zero spending, and
+    // must not prevent the existing analytics from loading independently.
+    error_log('Slushie spending comparison configuration error: ' . $ex->getMessage());
 }
 ?>
 <!DOCTYPE html>
@@ -47,6 +95,9 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spending Analytics · Slushie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -117,7 +168,7 @@ try {
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;
        border:1px solid var(--border);background:var(--raised);
        color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
   .btn.sm{padding:5px 11px;font-size:12px}
   .btn.danger{color:var(--accent)}
 
@@ -149,6 +200,17 @@ try {
   .fill.this.up{background:var(--accent)}
   .fill.this.down{background:var(--success)}
   .fill.this.new{background:var(--accent)}
+  /* Slushie colors (same meaning as the Peer Benchmark and the Overview):
+     grape = spending went up, green = spending went down, blue = new or no change.
+     Last month's bar is a lighter shade of the same color instead of gray. */
+  .trend{--c:var(--accent);--c-text:var(--blue-text,var(--accent))}
+  .trend:has(.chg.up){--c:var(--grape,#9B8AFB);--c-text:var(--grape-text,#9B8AFB)}
+  .trend:has(.chg.down){--c:var(--success);--c-text:var(--success)}
+  :root[data-mode="light"] .trend:has(.chg.down){--c-text:#15803D}
+  .trend .fill.this{background:var(--c)}
+  .trend .fill.last{background:color-mix(in srgb,var(--c) 40%,transparent)}
+  .trend .track{background:color-mix(in srgb,var(--border) 60%,transparent)}
+  .trend .chg.up,.trend .chg.down,.trend .chg.new{color:var(--c-text)}
 
   @media (max-width:980px){
     .side{display:none}
@@ -164,19 +226,21 @@ try {
 </style>
 <link rel="stylesheet" href="frontend/statement_download.css">
 <link rel="stylesheet" href="frontend/spending-analytics.css">
+<link rel="stylesheet" href="frontend/spending-perspective.css">
+<link rel="stylesheet" href="frontend/peer-benchmark.css">
+<!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <!-- ==================== SIDEBAR ==================== -->
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button class="menu-close" id="menu-close" type="button" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
-    <nav class="nav">
+    <nav class="nav" aria-label="Main navigation">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
       <a href="accounts.php"><?= slushie_icon('accounts') ?>Accounts</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
@@ -198,7 +262,7 @@ try {
       <a class="who" href="frontend/profile.php">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -210,37 +274,107 @@ try {
 
   <!-- ==================== MAIN ==================== -->
   <div class="main">
-    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Spending Analytics</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+    <div class="topbar"><button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Spending Analytics</span><?php appearance_controls(); ?></div>
+    <?php appearance_feedback(); ?>
 
     <div class="wrap">
       <div class="head">
         <div>
           <h1>Spending Analytics</h1>
-          <p>Personal workspace · <?= e($username) ?></p>
+          <p>See where your money goes and how it compares.</p>
         </div>
         <div class="btns">
           <?php statement_download_controls(); ?>
         </div>
       </div>
 
-      <section class="card spending-category-card" aria-labelledby="spending-category-title">
-        <div class="ch">
-          <h2 id="spending-category-title">Spending by category</h2>
-          <p id="spending-category-month"></p>
-        </div>
-        <div id="spending-category-content" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
-      </section>
+      <!-- ---------------- SECTIONS (same layout as the Overview, card #163) ----------------
+           Widgets keep their ids, so every widget script still finds its targets. -->
+      <div class="secs">
+        <section class="sec" aria-labelledby="spending-category-title">
+          <div class="sec-h"><?= slushie_icon('analytics') ?><h2 id="spending-category-title">Spending by Category</h2></div>
+          <section class="card spending-category-card" aria-labelledby="spending-category-title">
+            <div class="ch">
+              <p id="spending-category-month"></p>
+            </div>
+            <div id="spending-category-content" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
+          </section>
+        </section>
 
-      <!-- ---------------- MONTH-OVER-MONTH SPENDING (card #227) ---------------- -->
-      <div class="card" id="trends-card">
-        <div class="ch"><h2>Month-over-month spending</h2></div>
-        <div class="trend-head"><div>Category</div><div>This month</div><div>Last month vs this month</div><div>Change</div></div>
-        <div id="trend-rows" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
+        <!-- ---------------- PEER BENCHMARK (user story #52, card #324) ---------------- -->
+        <section class="sec" aria-labelledby="peer-benchmark-title">
+          <div class="sec-h"><?= slushie_icon('accounts') ?><h2 id="peer-benchmark-title">Peer Benchmark</h2></div>
+          <section class="card peer-benchmark" id="peer-benchmark" aria-labelledby="peer-benchmark-title">
+            <p class="bench-range" id="peer-benchmark-range"></p>
+            <div id="peer-benchmark-body" aria-busy="true"><p class="bench-note" role="status">Loading your benchmark…</p></div>
+            <p class="bench-source">"Typical" is what households in your income range spend in a month (U.S. Bureau of Labor Statistics, Consumer Expenditure Survey 2023). Change your income range in <a href="frontend/settings.php">Settings</a>.</p>
+          </section>
+        </section>
+      </div>
+
+      <div class="secs one">
+        <section class="sec sec-grape" aria-labelledby="spending-perspective-title">
+          <div class="sec-h"><?= slushie_icon('goals') ?><h2 id="spending-perspective-title">Spending in Perspective</h2></div>
+          <section class="card spending-perspective-card" id="spending-perspective" aria-labelledby="spending-perspective-title">
+            <div class="ch">
+              <div class="perspective-card-tools">
+                <p id="spending-perspective-month"></p>
+                <button class="btn" id="spending-perspective-expand" type="button" aria-expanded="false" aria-controls="spending-perspective-content" hidden>Expand comparison</button>
+              </div>
+            </div>
+            <div id="spending-perspective-content" aria-busy="true">
+              <p class="note" role="status">Loading your spending comparison…</p>
+            </div>
+            <div class="perspective-actions">
+              <button class="btn" id="spending-essential-open" type="button" aria-haspopup="dialog" aria-controls="spending-essential-dialog" disabled>Choose essential categories</button>
+            </div>
+          </section>
+        </section>
+      </div>
+
+      <div class="secs one">
+        <section class="sec sec-green" aria-labelledby="trends-title">
+          <div class="sec-h"><?= slushie_icon('calendar') ?><h2 id="trends-title">Month-over-Month Spending</h2></div>
+          <!-- ---------------- MONTH-OVER-MONTH SPENDING (card #227) ---------------- -->
+          <div class="card" id="trends-card">
+            <div class="trend-head"><div>Category</div><div>This month</div><div>Last month vs this month</div><div>Change</div></div>
+            <div id="trend-rows" aria-busy="true"><div class="note" role="status">Loading your spending…</div></div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
 </div>
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<dialog class="perspective-dialog" id="spending-essential-dialog" aria-labelledby="spending-essential-title" aria-describedby="spending-essential-description">
+  <form id="spending-essential-form" aria-busy="false">
+    <header class="perspective-dialog-header">
+      <h2 id="spending-essential-title">Choose essential categories</h2>
+      <p id="spending-essential-description">Selected categories won’t count toward your nonessential spending.</p>
+    </header>
+    <div class="perspective-category-scroll">
+      <fieldset>
+        <legend>Expense categories</legend>
+        <div id="spending-essential-categories"></div>
+      </fieldset>
+    </div>
+    <p class="perspective-save-error" id="spending-essential-error" role="alert" hidden>Couldn’t save your essential categories. Please try again.</p>
+    <footer class="perspective-dialog-actions">
+      <button class="btn" id="spending-essential-cancel" type="button">Cancel</button>
+      <button class="btn primary" id="spending-essential-save" type="submit">Save</button>
+    </footer>
+  </form>
+  <p class="perspective-sr-only" id="spending-essential-status" role="status"></p>
+</dialog>
+<?php require __DIR__ . '/partials/money.php'; ?>
+<script id="spending-perspective-config" type="application/json"><?= json_encode($perspectiveConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
 <script type="module" src="frontend/statement_download.js"></script>
 <script type="module">
 const menu = document.getElementById('mobile-menu'), menuToggle = document.getElementById('menu-toggle');
@@ -253,9 +387,13 @@ if (menuToggle && menu && sidebar) {
   menu.onclick = event => { if (event.target.closest('a')) menu.close(); };
   mobile.addEventListener('change', () => { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', () => { if (menu.open) menu.close(); else if (sidebar.parentElement === menu) menu.onclose(); });
+  const bottomMore = document.getElementById('bottom-more');
+  if (bottomMore) bottomMore.onclick = menuToggle.onclick;
 }
 </script>
 <script type="module" src="frontend/spending-analytics.js"></script>
+<script type="module" src="frontend/spending-perspective.js"></script>
+<script type="module" src="frontend/peer-benchmark.js"></script>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>

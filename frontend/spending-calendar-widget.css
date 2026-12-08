@@ -18,16 +18,16 @@
 .spending-calendar-widget .calendar-blank { background: var(--canvas); }
 .spending-calendar-widget .calendar-day-number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-size: 11px; font-variant-numeric: tabular-nums; }
 .spending-calendar-widget .calendar-day-amount { display: block; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.spending-calendar-widget .calendar-day.is-budget-clear .calendar-day-amount { color: #b0dec6; }
-.spending-calendar-widget .calendar-day.is-budget-over .calendar-day-amount { color: #ffb5b9; }
-.spending-calendar-widget .calendar-day[aria-current="date"] .calendar-day-number { background: var(--accent); color: #1a0f0a; font-weight: 600; }
-.spending-calendar-widget .calendar-bill-dot { position: absolute; top: 4px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #f6d365; }
+.spending-calendar-widget .calendar-day.is-budget-clear .calendar-day-amount { color: var(--calendar-clear); }
+.spending-calendar-widget .calendar-day.is-budget-over .calendar-day-amount { color: var(--calendar-over); }
+.spending-calendar-widget .calendar-day[aria-current="date"] .calendar-day-number { background: var(--accent); color: var(--on-accent, #1a0f0a); font-weight: 600; }
+.spending-calendar-widget .calendar-bill-dot { position: absolute; top: 4px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--bill-marker); }
 .calendar-widget-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--muted); font-size: 10px; }
 .calendar-widget-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .calendar-widget-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
 .calendar-widget-today-key { background: var(--accent); }
-.calendar-widget-bills-key { background: #f6d365; }
-.calendar-widget-over-key { background: #e77d85; }
+.calendar-widget-bills-key { background: var(--bill-marker); }
+.calendar-widget-over-key { background: var(--calendar-over-marker); }
 .calendar-widget-note { margin-top: 9px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .calendar-widget-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .calendar-widget-state.is-error { color: var(--accent); }

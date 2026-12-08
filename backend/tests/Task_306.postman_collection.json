@@ -1,0 +1,1473 @@
+{
+  "info": {
+    "name": "Task 306",
+    "description": "Data export API checks (card #306, user story #44). GET api/export.php gives the logged-in user's transactions, goals with progress and milestones met as CSV downloads (type=transactions, goals, milestones) or plain JSON (&format=json), everything as one JSON download (type=all), and a summary for the export screen (view=summary). Run the whole collection in order with the Collection Runner. Test 1 signs up a new user and adds the shared data used by Tests 1 to 4; every other test signs up its own new user (signup also logs in), so no seeding is needed. Test 5 deletes the PHPSESSID cookie in a pre-request script, so add base_url's domain to Postman's cookie allowlist. Test 6 logs user A out before user B signs up, because signup refuses while someone is logged in. \"today\" is the current date in America/New_York, set by the collection pre-request script. Set base_url to the server's cse-442q URL with no /api and no trailing slash.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Today in America/New_York as YYYY-MM-DD (en-CA formats dates that way).",
+          "pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "export_password",
+      "value": "secretpassword"
+    },
+    {
+      "key": "export_user",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    },
+    {
+      "key": "user_a_ids",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Test 1 - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('export_user', 'export306_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{export_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{export_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{export_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 1 - Add Chipotle 12.00 Eating out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Chipotle"
+            },
+            {
+              "key": "amount",
+              "value": "12.00"
+            },
+            {
+              "key": "category",
+              "value": "Eating out"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Add Wegmans 40.00 Groceries",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Wegmans"
+            },
+            {
+              "key": "amount",
+              "value": "40.00"
+            },
+            {
+              "key": "category",
+              "value": "Groceries"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Add goal Laptop 1000.00 (starting 250.00)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Laptop\", \"targetAmount\": \"1000.00\", \"startingAmount\": \"250.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Add goal Emergency fund 500.00 (starting 500.00)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/goals.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "goals.php"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Emergency fund\", \"targetAmount\": \"500.00\", \"startingAmount\": \"500.00\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 1 - Transactions CSV has both rows",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type starts with text/csv', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^text\\/csv/));",
+              "pm.test('Downloads as slushie-transactions.csv', () => { const d = pm.response.headers.get('Content-Disposition'); pm.expect(d).to.include('attachment'); pm.expect(d).to.include('filename=\"slushie-transactions.csv\"'); });",
+              "const lines = pm.response.text().split(/\\r?\\n/).filter(l => l !== '');",
+              "pm.test('First line is the header', () => pm.expect(lines[0]).to.equal('date,merchant,description,category,amount,currency'));",
+              "const today = pm.collectionVariables.get('today');",
+              "pm.test('Header plus 2 rows', () => pm.expect(lines.length).to.equal(3));",
+              "pm.test('Chipotle, Eating out, 12.00, today', () => pm.expect(lines).to.include(today + ',Chipotle,,\"Eating out\",12.00,USD'));",
+              "pm.test('Wegmans, Groceries, 40.00, today', () => pm.expect(lines).to.include(today + ',Wegmans,,Groceries,40.00,USD'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 2 - Goals CSV has both goals with progress",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type starts with text/csv', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^text\\/csv/));",
+              "pm.test('Downloads as slushie-goals.csv', () => { const d = pm.response.headers.get('Content-Disposition'); pm.expect(d).to.include('attachment'); pm.expect(d).to.include('filename=\"slushie-goals.csv\"'); });",
+              "const lines = pm.response.text().split(/\\r?\\n/).filter(l => l !== '');",
+              "pm.test('First line is the header', () => pm.expect(lines[0]).to.equal('goal_name,term,target_amount,saved_amount,progress_percent,target_date'));",
+              "pm.test('Header plus 2 rows', () => pm.expect(lines.length).to.equal(3));",
+              "pm.test('Laptop 1000.00 / 250.00 / 25', () => pm.expect(lines).to.include('Laptop,short,1000.00,250.00,25,'));",
+              "pm.test('Emergency fund 500.00 / 500.00 / 100', () => pm.expect(lines).to.include('\"Emergency fund\",short,500.00,500.00,100,'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=goals",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "goals"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 3 - Milestones CSV has only Emergency fund",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type starts with text/csv', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^text\\/csv/));",
+              "pm.test('Downloads as slushie-milestones.csv', () => { const d = pm.response.headers.get('Content-Disposition'); pm.expect(d).to.include('attachment'); pm.expect(d).to.include('filename=\"slushie-milestones.csv\"'); });",
+              "const lines = pm.response.text().split(/\\r?\\n/).filter(l => l !== '');",
+              "pm.test('First line is the header', () => pm.expect(lines[0]).to.equal('milestone_name,target_achieved,completed_on'));",
+              "const today = pm.collectionVariables.get('today');",
+              "pm.test('Header plus 1 row', () => pm.expect(lines.length).to.equal(2));",
+              "pm.test('Emergency fund, 500.00, completed today', () => pm.expect(lines[1]).to.equal('\"Emergency fund\",500.00,' + today));",
+              "pm.test('Laptop is nowhere in the body', () => pm.expect(pm.response.text()).to.not.include('Laptop'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=milestones",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "milestones"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 4 - Everything as JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type is JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "const j = pm.response.json();",
+              "pm.test('transactions are Chipotle and Wegmans', () => pm.expect(j.transactions.map(t => t.merchant)).to.eql(['Chipotle', 'Wegmans']));",
+              "pm.test('transactions have a numeric id first', () => j.transactions.forEach(t => { pm.expect(t.id).to.be.a('number'); pm.expect(Object.keys(t)[0]).to.equal('id'); }));",
+              "pm.test('goals: Laptop 25, Emergency fund 100', () => pm.expect(j.goals.map(g => g.goal_name + '=' + g.progress_percent)).to.eql(['Laptop=25', 'Emergency fund=100']));",
+              "pm.test('milestones: only Emergency fund', () => { pm.expect(j.milestones).to.have.lengthOf(1); pm.expect(j.milestones[0].milestone_name).to.equal('Emergency fund'); pm.expect(j.milestones[0].target_achieved).to.equal('500.00'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=all&format=json",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "all"
+            },
+            {
+              "key": "format",
+              "value": "json"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - Summary for the shared data",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const today = pm.collectionVariables.get('today');",
+              "pm.test('Counts and lists', () => pm.expect(pm.response.json()).to.eql({ transactionsCount: 2, goalsCount: 1, milestonesCount: 1, goals: [{ name: 'Laptop', progressPercent: 25 }], milestones: [{ name: 'Emergency fund', completedOn: today }] }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?view=summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "summary"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 5 - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('export_user', 'export306_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{export_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{export_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{export_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 5 - Without the PHPSESSID cookie gets 401",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Delete the session cookie (Postman needs base_url's domain on the cookie allowlist).",
+              "pm.cookies.jar().unset(pm.collectionVariables.get('base_url'), 'PHPSESSID', (error) => { if (error) { console.log(error); } });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Authentication required', () => pm.expect(pm.response.json()).to.eql({ error: 'Authentication required.' }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 (user A) - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('export_user', 'export306_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{export_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{export_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{export_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Add Chipotle 12.00 Eating out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Chipotle"
+            },
+            {
+              "key": "amount",
+              "value": "12.00"
+            },
+            {
+              "key": "category",
+              "value": "Eating out"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - Add Wegmans 40.00 Groceries",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Wegmans"
+            },
+            {
+              "key": "amount",
+              "value": "40.00"
+            },
+            {
+              "key": "category",
+              "value": "Groceries"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - User A lists Chipotle and Wegmans with ids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type is JSON', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "const j = pm.response.json();",
+              "pm.test('Chipotle and Wegmans', () => pm.expect(j.transactions.map(t => t.merchant)).to.eql(['Chipotle', 'Wegmans']));",
+              "pm.test('Each has a numeric id', () => j.transactions.forEach(t => pm.expect(t.id).to.be.a('number')));",
+              "pm.collectionVariables.set('user_a_ids', JSON.stringify(j.transactions.map(t => t.id)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions&format=json",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            },
+            {
+              "key": "format",
+              "value": "json"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 (user A) - Log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/logout.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "logout.php"
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 (user B) - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('export_user', 'export306_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{export_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{export_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{export_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Test 6 - Add Target 20.00 Shopping",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Target"
+            },
+            {
+              "key": "amount",
+              "value": "20.00"
+            },
+            {
+              "key": "category",
+              "value": "Shopping"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Test 6 - User B lists only Target",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "const aIds = JSON.parse(pm.collectionVariables.get('user_a_ids') || '[]');",
+              "pm.test('Only Target', () => pm.expect(j.transactions.map(t => t.merchant)).to.eql(['Target']));",
+              "pm.test('None of user A ids', () => j.transactions.forEach(t => pm.expect(aIds).to.not.include(t.id)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions&format=json",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            },
+            {
+              "key": "format",
+              "value": "json"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - empty user - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('export_user', 'export306_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{export_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{export_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{export_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Extra - Empty summary",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('All zero', () => pm.expect(pm.response.json()).to.eql({ transactionsCount: 0, goalsCount: 0, milestonesCount: 0, goals: [], milestones: [] }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?view=summary",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "view",
+              "value": "summary"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - type=pizza is 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Unknown export type', () => pm.expect(pm.response.json()).to.eql({ error: 'Unknown export type.' }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=pizza",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "pizza"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - format=xml is 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Unknown export type', () => pm.expect(pm.response.json()).to.eql({ error: 'Unknown export type.' }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions&format=xml",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            },
+            {
+              "key": "format",
+              "value": "xml"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - CSV safety - Sign up a new user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('export_user', 'export306_' + Date.now() + '_' + Math.floor(Math.random() * 100000));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirects to the overview page', () => pm.expect(pm.response.headers.get('Location')).to.include('overview.php'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/signup.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "signup.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{export_user}}"
+            },
+            {
+              "key": "password",
+              "value": "{{export_password}}"
+            },
+            {
+              "key": "confirm_password",
+              "value": "{{export_password}}"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "Extra - Add Joe's, \"Best\" Diner 9.50 Eating out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "Joe's, \"Best\" Diner"
+            },
+            {
+              "key": "amount",
+              "value": "9.50"
+            },
+            {
+              "key": "category",
+              "value": "Eating out"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - Add =SUM(A1) 5.00 Shopping",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/transactions.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "transactions.php"
+          ]
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "merchant",
+              "value": "=SUM(A1)"
+            },
+            {
+              "key": "amount",
+              "value": "5.00"
+            },
+            {
+              "key": "category",
+              "value": "Shopping"
+            },
+            {
+              "key": "date",
+              "value": "{{today}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - CSV keeps commas and quotes in one cell and escapes formulas",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Content-Type starts with text/csv', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^text\\/csv/));",
+              "pm.test('Downloads as slushie-transactions.csv', () => { const d = pm.response.headers.get('Content-Disposition'); pm.expect(d).to.include('attachment'); pm.expect(d).to.include('filename=\"slushie-transactions.csv\"'); });",
+              "const lines = pm.response.text().split(/\\r?\\n/).filter(l => l !== '');",
+              "pm.test('First line is the header', () => pm.expect(lines[0]).to.equal('date,merchant,description,category,amount,currency'));",
+              "const today = pm.collectionVariables.get('today');",
+              "pm.test('Comma and quotes stay in one quoted cell', () => pm.expect(lines).to.include(today + ',\"Joe\\'s, \"\"Best\"\" Diner\",,\"Eating out\",9.50,USD'));",
+              "pm.test('Formula gets a leading quote', () => pm.expect(lines).to.include(today + \",'=SUM(A1),,Shopping,5.00,USD\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - JSON keeps the raw formula text",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('=SUM(A1) unescaped', () => pm.expect(pm.response.json().transactions.map(t => t.merchant)).to.include('=SUM(A1)'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions&format=json",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            },
+            {
+              "key": "format",
+              "value": "json"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Extra - POST is not allowed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 405', () => pm.response.to.have.status(405));",
+              "pm.test('Allow: GET', () => pm.expect(pm.response.headers.get('Allow')).to.equal('GET'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/export.php?type=transactions",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "export.php"
+          ],
+          "query": [
+            {
+              "key": "type",
+              "value": "transactions"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

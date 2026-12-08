@@ -1,0 +1,52 @@
+/*
+ * Slushie - Settings visuals (UI only, same look as the Overview).
+ *
+ * Loaded after the page's own styles and slushie-theme.css. It only restyles:
+ * the settings sit in a two-column grid of boxes, each with an icon in its
+ * title. Element ids, text and behavior are unchanged.
+ */
+
+/* ---------- page ---------- */
+.topbar{border-bottom:0}
+main{max-width:1180px}
+main>h1{font-size:26px;font-weight:700;letter-spacing:-.4px;margin-bottom:2px}
+main>p{margin-top:0}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-content:start}
+main>h1,main>p{grid-column:1/-1}
+.card{margin-top:16px;padding:20px;background:var(--surface);border:0;border-radius:16px;min-width:0}
+
+/* ---------- section titles with an icon ---------- */
+.card h2{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;margin-bottom:6px}
+.set-ic{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border-radius:9px;
+  background:var(--accent-tint);color:var(--accent)}
+.set-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.set-ic.green{background:var(--accent-tint);color:var(--accent)}
+.set-ic.grape{background:var(--accent-tint);color:var(--accent)}
+.card>p{font-size:12px;line-height:1.5;margin:10px 0 0}
+
+/* ---------- fields ---------- */
+label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#currency-dropdown label{text-transform:none;letter-spacing:0}
+.picker,.field,#income-range-select{max-width:none}
+button,input,#income-range-select{border-radius:9px;background:var(--raised);border-color:var(--border)}
+input:focus,#income-range-select:focus{outline:none;border-color:var(--accent)}
+#currency-picker{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#currency-picker::after{content:"";width:8px;height:8px;flex:0 0 8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.6}
+.primary{border-radius:9px;padding-inline:18px}
+.nav button{background:none;border:0;min-height:0}
+#currency-dropdown{border-radius:12px}
+
+/* ---------- tablet: icon sidebar stays in place, no Menu button ---------- */
+@media (min-width:701px) and (max-width:980px){
+  .shell>.side{display:flex}
+  #menu-toggle,#menu-close{display:none}
+}
+@media (max-width:900px){
+  main{grid-template-columns:minmax(0,1fr)}
+}
+/* ---------- phone: bottom bar opens the menu ---------- */
+@media (max-width:700px){
+  .topbar #menu-toggle{display:none}
+  main{padding-bottom:96px}
+  .card{padding:16px}
+}

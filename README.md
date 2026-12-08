@@ -29,10 +29,17 @@ Passwords are never stored as plaintext. Username input is trimmed and lowercase
 | `POST` | `/api/goals.php` | JSON `{"name":"Travel fund","targetAmount":"2000.00"}`, plus optional `startingAmount` and `targetDate` (`YYYY-MM-DD`, future) | `201` with the new goal. A target date more than a year away makes it `long`, otherwise `short`. A starting amount is saved as the goal's first contribution. `401` without a session, `400` for invalid fields, `415` if the body is not JSON. |
 | `PATCH` | `/api/goals.php?id=123` | JSON with at least one of `name`, `targetAmount`, `savedAmount`, `targetDate`, `monthlyContribution`, or `term`; dates and monthly contributions can be cleared with `null` | `200` with the updated goal. `401` without a session, `404` for a missing or another user's goal, `400` for invalid fields, `415` if the body is not JSON. Monetary input uses the selected currency; optional `inputCurrency` returns `409` if the preference changed. |
 | `DELETE` | `/api/goals.php?id=123` | Send the session cookie; the body is ignored | `200` with `deleted` and `id`. Deletes only an owned goal and its contributions; `401` without a session, `404` for a missing or another user's goal. |
+| `GET` | `/api/future_projections.php` | Session cookie and optional query parameters `monthlyContribution`, `targetYear`, `strategy`, `bankAccountIds[]`, `investmentAccountIds[]`, and `inputCurrency` | `200` with the projected balance, breakdown, yearly balances, and form options. |
 
 Bill JSON includes `id`, `name`, decimal-string `amount`, `dueDate`, `startDate`, `recurrence`, and `customIntervalDays`. `startDate` is the stored schedule anchor. In the full bill list, `dueDate` is also that anchor; in the upcoming view, it is the next occurrence on or after today's date in `America/New_York`. The upcoming view returns one next occurrence per bill. Editing or deleting a bill changes or removes its whole schedule.
 
 `recurrence` accepts `none` (the default for existing and newly created bills), `biweekly` (every 14 days), `monthly`, `annual`, or `custom`. Custom recurrence requires `customIntervalDays` from 1 to 3650. Monthly and annual dates are calculated from the original anchor, with a date such as January 31 or February 29 clamped to the last day of shorter months. Amounts are returned as decimal strings to preserve cents; writes accept a JSON number or decimal string. Names must be nonblank and at most 255 characters, amounts must be greater than zero with at most two decimal places, and dates must be real `YYYY-MM-DD` dates. `id` and `limit` must be positive integers. Bill requests return `401` without a session, `404` for a missing or another user's bill ID, `400` for invalid values, and `415` if a write body is not JSON.
+
+Future projections default to all owned Investments accounts, zero monthly contributions, a 20-year horizon, and the `balanced` strategy. Use `bankAccountIds[]=12&bankAccountIds[]=34` to include owned bank accounts. Omit `investmentAccountIds` to include all investments, submit `investmentAccountIds[]=56` for a subset, or send an empty `investmentAccountIds=` to exclude investments. The strategies are `conservative` (3%), `balanced` (5%), and `growth` (7%). Target years range from `baseYear + 1` to `baseYear + 50` in New York time.
+
+The response includes `currency`, `baseYear`, `minTargetYear`, `maxTargetYear`, `strategies` keyed by ID with a `label` and `annualReturnPercent`, `investmentAccounts` and `bankAccounts` with `id`, `name`, and `displayBalance`, `investmentAccountCount`, and an `inputs` object with the applied contribution, year, strategy, and selected investment and bank account IDs. The summary fields are `startingBalance`, `projectedBalance`, `totalContributions`, and `estimatedGrowth`. Each point in `yearlyBalances` has `year`, `balance`, and `contributedPrincipal` (starting balance plus contributions to that point). Monetary fields are decimal strings in the selected currency. The calculation applies monthly growth before adding each month's contribution.
+
+The endpoint returns `401` without a session, `400` with `error` and `field` for invalid inputs (including unavailable bank accounts), `409` if the supplied `inputCurrency` differs from the user's setting, and `405` with `Allow: GET` for unsupported methods.
 
 Redirects keep the app's URL prefix. Their destinations can be changed with `SLUSHIE_LOGIN_PATH` and `SLUSHIE_OVERVIEW_PATH`. In Postman, turn off **Automatically follow redirects** for login and logout so you can inspect the `303`.
 
@@ -121,6 +128,42 @@ For a clean end-to-end test, send these requests in this order:
 6. To test a wrong password, log out first, send login with the wrong password, and check that the session stays unauthenticated.
 
 Postman must keep the `PHPSESSID` cookie between related requests; check **Cookies** for the target host if the session result is unexpected. Run the anonymous session request after logout. Log out before each negative login case so an earlier successful session does not remain authenticated. To test replay after logout, save your own `PHPSESSID` value before logout, clear Postman's cookies for that host after logout, and send a session request with the saved cookie. A fixed cookie from an exported collection does not test replay of *your* session.
+
+### Future projections collection
+
+Run the shared development seed with `php db/db-seed.php`, or load the projection seed after `db/schema.sql`. The `projections10` fixture contains Retirement ($73,000), Brokerage ($7,800), and Savings ($2,000). [Projection seed](db/seed-future-projections.sql)
+
+Import the collection and set `base_url` to the app root without a trailing slash. Set `projection_password` to `Slushie2026!` for a freshly seeded account. If the account already exists, use its current password. Run the collection in order with the cookie jar enabled and automatic redirects disabled for login. The collection discovers the base year and account IDs from the API. [Future projections Postman collection](backend/tests/Task_215.postman_collection.json)
+
+### Overview collection
+
+[Task 351 - Overview backend](backend/tests/Task_351.postman_collection.json) automates the six Overview backend cases with 39 requests. It assumes [the Overview SQL seed](db/seed-overview-tests.sql) has already been run against the target database. The three accounts are `overviewdev`, `edgesdev`, and `emptydev`, with password `Slushie2026!`. The collection does not create accounts or load/reset fixtures.
+
+Set `base_url` to the application root without `/api` or a trailing slash. Set `edges_user_id` to the ID returned by:
+
+~~~sql
+SELECT id FROM users WHERE username = 'edgesdev';
+~~~
+
+Run the entire collection in order with the cookie jar enabled. Redirect following is disabled in the requests so login/logout `303` responses can be checked. The final request disables cookies to check anonymous access. The assertions inspect the real `overview.php` HTML and the existing transactions API; there is no Overview JSON endpoint. SQL-only properties such as the missing bank category are supplied by the seed, while Postman checks their visible effect on category totals.
+
+Test 1 changes the seeded housing amount from `190.00` to `390.00` through the transactions API, checks persistence after a new login, and restores `190.00`. Let the collection finish after assertion failures so restoration runs; do not use `--bail`. If interrupted before restoration, rerun the seed or restore that fixture before another run:
+
+~~~sql
+UPDATE transactions
+SET amount = 190.00
+WHERE description = 'UB CAMPUS HOUSING'
+  AND user_id = (SELECT id FROM users WHERE username = 'overviewdev');
+~~~
+
+With Newman installed, the same collection can be run from the repository root:
+
+~~~sh
+newman run backend/tests/Task_351.postman_collection.json \
+  --env-var 'base_url=http://localhost/CSE442/2026-Fall/cse-442q' \
+  --env-var 'edges_user_id=REPLACE_WITH_SEEDED_ID' \
+  --ignore-redirects
+~~~
 
 ### Upcoming bills collection
 

@@ -16,14 +16,17 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/partials/appearance.php';
+
 require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/auth/session.php';
 require_once __DIR__ . '/backend/money.php';
 require_once __DIR__ . '/partials/icons.php';
 
+$projectionPage = $projectionPage ?? false;
+
 if (auth_user_id() === null) {
-    $base = auth_base_path();
-    header('Location: ' . $base . '/frontend/login.php', true, 303);
+    header('Location: frontend/login.php', true, 303);
     exit;
 }
 $userId = auth_require_login();
@@ -34,12 +37,23 @@ function e(?string $v): string
 }
 
 $username = 'there';
+$loginUsername = '';
 $moneyContext = null;
 try {
     $pdo = db();
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
+    require_once __DIR__ . '/backend/profile.php';
+    profile_ensure_schema($pdo);
+    $stmt = $pdo->prepare('SELECT username, display_username FROM users WHERE id = ?');
     $stmt->execute([$userId]);
-    $username = (string) ($stmt->fetchColumn() ?: 'there');
+    $userRow = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($userRow) {
+        $loginUsername = (string) ($userRow['username'] ?? '');
+        [$derivedUsername] = profile_derive_username_and_email(
+            $loginUsername,
+            isset($userRow['display_username']) && is_string($userRow['display_username']) ? $userRow['display_username'] : null
+        );
+        $username = $derivedUsername;
+    }
     $moneyContext = money_context($pdo, $userId);
 } catch (Throwable $ex) {
     // Keep the page available; the income widget reports loading failures inline.
@@ -50,7 +64,10 @@ try {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Accounts</title>
+<title><?= $projectionPage ? 'Future Projections' : 'Accounts' ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --canvas:#101214; --sidebar:#141719; --surface:#191d20; --raised:#22272b;
@@ -77,6 +94,7 @@ try {
   .nav a:hover{background:var(--raised);color:var(--text)}
   .nav a.on{background:var(--accent-tint);color:var(--accent);font-weight:600}
   .nav a.sub{padding-left:38px;font-size:13px}
+  .nav a.projection-link .ic{display:none}
   .nav button{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--muted);
               width:100%;background:none;border:0;font:inherit;font-size:14px;text-align:left;cursor:pointer}
   .nav button:hover{background:var(--raised);color:var(--text)}
@@ -128,7 +146,15 @@ try {
   .acct-list .rate{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .empty{color:var(--muted);font-size:13px}
 
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;
+  .util{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);min-width:0;overflow-wrap:anywhere}
+  .util .util-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+  .util .util-lbl{font-size:13px;color:var(--muted)}
+  .util .util-big{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+  .util .util-sub{color:var(--subtle);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .util .util-msg{color:var(--muted);font-size:12px}
+  .util .util-msg.err{color:var(--danger)}
+
+  .modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;
          justify-content:center;padding:20px;z-index:50}
   .modal[hidden]{display:none}
   .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;
@@ -138,30 +164,35 @@ try {
   .field[hidden]{display:none}
   .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
   .field input,.field select{width:100%;padding:9px 11px;background:var(--raised);color:var(--text);
-        border:1px solid var(--border);border-radius:7px;font:inherit;color-scheme:dark}
+        border:1px solid var(--border);border-radius:7px;font:inherit}
   .field input:focus-visible,.field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .modal-error{color:var(--accent);font-size:13px;margin-bottom:14px}
   .modal-error[hidden]{display:none}
-  .accounts-error-banner{background:#2a1717;border:1px solid #7a3a3a;color:#ff9d9d;border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .accounts-error-banner{background:var(--danger-tint);border:1px solid var(--danger-border);color:var(--danger);border-radius:11px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .accounts-error-banner[hidden]{display:none}
-  .accounts-error-banner .btn{background:transparent;border-color:#7a3a3a;color:#ff9d9d}
-  .accounts-error-banner .btn:hover{background:#3a1f1f}
+  .accounts-error-banner .btn{background:transparent;border-color:var(--danger-border);color:var(--danger)}
+  .accounts-error-banner .btn:hover{background:var(--danger-hover)}
   .modal-actions{display:flex;gap:9px;justify-content:flex-end}
   .btn{display:inline-block;padding:8px 15px;border-radius:7px;border:1px solid var(--border);
        background:var(--raised);color:var(--text);font-size:13px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.12)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0f0a;font-weight:600}
-  .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  .btn.danger{color:#ff9d9d;border-color:#7a3a3a;background:#2a1717}
-  .btn.danger.solid{background:#d9534f;border-color:#d9534f;color:#fff;font-weight:600}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#1a0f0a);font-weight:600}
+  .btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+  .btn.danger{color:var(--danger);border-color:var(--danger-border);background:var(--danger-tint)}
+  .btn.danger.solid{background:var(--danger-solid);border-color:var(--danger-solid);color:var(--on-danger);font-weight:600}
   .modal-actions .spacer{margin-right:auto}
+  .modal-box{max-width:420px}
+  .modal-sub{color:var(--muted);font-size:12px;margin:-6px 0 16px}
+  .edit-actions{margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
   .confirm-text{color:var(--muted);line-height:1.5;margin-bottom:20px}
 
   .menu-toggle,.menu-close{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--text);cursor:pointer;flex-shrink:0}
   .menu-toggle svg,.menu-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
   .menu-close{margin-left:auto}
-  .menu-toggle:focus-visible,.menu-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .menu-toggle:focus-visible,.menu-close:focus-visible,#bottom-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .topbar .page-name{margin-right:auto}
+  .topbar .crumb{color:var(--subtle)}
+  .topbar .crumb b{color:var(--text);font-weight:500}
   .mobile-menu{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:var(--sidebar);color:var(--text);overflow-y:auto;overscroll-behavior:contain}
   .mobile-menu::backdrop{background:var(--sidebar)}
   html:has(.mobile-menu[open]){overflow:hidden}
@@ -172,24 +203,42 @@ try {
   .mobile-menu .ic{width:22px;height:22px;flex:0 0 22px;border:0;opacity:1}.mobile-menu .foot{padding-top:24px}
   .nav a:focus-visible,.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   @media (max-width:1100px){.account-overview{grid-template-columns:minmax(0,1fr)}}
+  /* phones and tablets (980px and below): hide the sidebar and show the ☰ menu button, which opens the full menu
+     (Future Projections included). */
   @media (max-width:980px){.shell>.side{display:none}.menu-toggle,.mobile-menu .menu-close{display:inline-flex}}
   @media (max-width:600px){.wrap{padding:20px 16px}.topbar{padding:8px 16px}.head-row{flex-wrap:wrap}.head-row .btn{min-height:44px}.cats{grid-template-columns:minmax(0,1fr)}}
+  /* Overview-style layout: allocation on the left, Net Worth and Income stacked on the right */
+  .sec-stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .sec-stack>.sec-green{flex:1 1 auto}
+  .sec-stack>.sec-green>.income-widget{flex:1 1 auto}
+  .account-top .allocation-card{flex:1 1 auto}
+  /* Your Accounts: each category card's heading reads as a title, not a small label */
+  .sec .cats .card .ch h2{font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}
+  /* category total: a chip in the theme color so it stands out from the account rows */
+  .sec .cats .card .ch{align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .sec .cats .card .ch .total{font-size:15px;font-weight:700;padding:3px 10px;border-radius:999px;
+    background:var(--accent-tint);color:var(--blue-text,var(--accent))}
 </style>
+<?php if (!$projectionPage): ?>
 <link rel="stylesheet" href="frontend/income.css">
+<?php endif; ?>
+<link rel="stylesheet" href="frontend/future-projections.css">
+<!-- Same look as the redesigned Overview (navy sidebar, sections, type) -->
+<link rel="stylesheet" href="frontend/slushie-theme.css">
+<link rel="stylesheet" href="frontend/remove-confirm.css">
+<?php appearance_head(); ?>
 </head>
 <body>
 <div class="shell">
 
   <aside class="side" id="sidebar">
-    <div class="brand"><span class="cup" aria-hidden="true"></span>slushie<button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
-
-    <h6>Workspace</h6>
-    <div class="ws"><span>Personal</span><span>&#9662;</span></div>
+    <div class="brand"><img class="wordmark" src="frontend/assets/logo/wordmark-dark.png" alt="Slushie" width="110" height="40"><img class="cup-mark" src="frontend/assets/logo/cup-dark.png" alt="" width="24" height="40"><button type="button" class="menu-close" id="menu-close" aria-label="Close navigation menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
 
     <h6>Your money</h6>
     <nav class="nav" aria-label="Main navigation">
       <a href="overview.php"><?= slushie_icon('overview') ?>Overview</a>
-      <a class="on" href="accounts.php" aria-current="page"><?= slushie_icon('accounts') ?>Accounts</a>
+      <a href="accounts.php"<?= $projectionPage ? '' : ' class="on" aria-current="page"' ?>><?= slushie_icon('accounts') ?>Accounts</a>
+      <a class="sub projection-link<?= $projectionPage ? ' on' : '' ?>" href="future-projections.php" title="Future Projections"<?= $projectionPage ? ' aria-current="page"' : '' ?>><?= slushie_icon('projections') ?>Future Projections</a>
       <a href="transactions.php"><?= slushie_icon('transactions') ?>Transactions</a>
       <a href="budgets.php"><?= slushie_icon('budgets') ?>Budgets</a>
       <a href="spending-calendar.php"><?= slushie_icon('calendar') ?>Spending Calendar</a>
@@ -206,10 +255,10 @@ try {
         <a href="frontend/settings.php"><?= slushie_icon('settings') ?>Settings</a>
         <a href="help.php"><?= slushie_icon('help') ?>Help &amp; support</a>
       </nav>
-      <a class="who" href="frontend/profile.php">
+      <a class="who" href="frontend/profile.php" aria-label="Profile" title="Profile">
         <span class="av"><?= e(strtoupper(substr($username, 0, 2))) ?></span>
         <div>
-          <?= e($username) ?>
+          <span id="sidebar-username"><?= e($username) ?></span>
           <small>Personal account</small>
         </div>
       </a>
@@ -220,49 +269,63 @@ try {
   </aside>
 
   <div class="main">
-    <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name">Accounts</span><a href="frontend/not_found.php" aria-label="Theme (not available yet)" title="Not available yet" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 8px">&#9788;</a></div>
+  <div class="topbar"><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><span class="page-name<?= $projectionPage ? ' crumb' : '' ?>"><?= $projectionPage ? 'Accounts / <b>Future Projections</b>' : 'Accounts' ?></span><?php appearance_controls(); ?></div>
+  <?php appearance_feedback(); ?>
 
-    <div class="wrap">
+    <main class="wrap<?= $projectionPage ? ' projection-page' : '' ?>">
+    <?php if ($projectionPage): ?>
+      <?php require __DIR__ . '/partials/future-projections.php'; ?>
+    <?php else: ?>
       <div class="head head-row">
         <div>
           <h1>Accounts</h1>
           <p>Track your net worth across everything you own and owe.</p>
         </div>
         <div style="display:flex;gap:9px">
-          <button type="button" class="btn" id="edit-account-button">Edit</button>
+          <button type="button" class="btn" id="edit-account-button">Modify</button>
           <button type="button" class="btn primary" id="add-account-button">+ Add</button>
         </div>
       </div>
 
       <p class="income-visually-hidden" id="income-widget-announcement" role="status" aria-atomic="true"></p>
-      <div class="account-overview">
-        <div class="card allocation-card" role="group" aria-label="Asset and liability allocation">
-          <section id="asset-allocation" aria-labelledby="asset-title">
-            <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
-            <div class="chart-body">
-              <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
-              <ul class="legend" id="asset-legend"></ul>
-            </div>
-          </section>
-          <section id="liability-allocation" aria-labelledby="liab-title">
-            <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
-            <div class="chart-body">
-              <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
-              <ul class="legend" id="liability-legend"></ul>
-            </div>
-          </section>
-        </div>
+      <!-- ---------------- SECTIONS (same layout as the Overview, card #163) ----------------
+           Widgets keep their ids, so every script still finds its targets. -->
+      <div class="secs account-top">
+        <section class="sec" aria-labelledby="sec-allocation">
+          <div class="sec-h"><?= slushie_icon('analytics') ?><h2 id="sec-allocation">Assets and Liabilities</h2></div>
+          <div class="card allocation-card" role="group" aria-label="Asset and liability allocation">
+            <section id="asset-allocation" aria-labelledby="asset-title">
+              <div class="ch"><h2 id="asset-title">Asset allocation</h2><span class="total" id="asset-total"></span></div>
+              <div class="chart-body">
+                <svg class="donut" id="asset-donut" viewBox="0 0 42 42" role="img" aria-label="Asset allocation chart"></svg>
+                <ul class="legend" id="asset-legend"></ul>
+              </div>
+            </section>
+            <section id="liability-allocation" aria-labelledby="liab-title">
+              <div class="ch"><h2 id="liab-title">Liability allocation</h2><span class="total" id="liability-total"></span></div>
+              <div class="chart-body">
+                <svg class="donut" id="liability-donut" viewBox="0 0 42 42" role="img" aria-label="Liability allocation chart"></svg>
+                <ul class="legend" id="liability-legend"></ul>
+              </div>
+            </section>
+          </div>
 
-        <div class="account-summary">
+        </section>
+
+        <div class="sec-stack">
+          <section class="sec" aria-labelledby="sec-networth">
+            <div class="sec-h"><?= slushie_icon('accounts') ?><h2 id="sec-networth">Net Worth</h2></div>
           <div class="tile" id="net-worth">
-            <div class="lbl">Net Worth</div>
             <div class="big" id="net-worth-amount">—</div>
             <div class="sub" id="net-worth-sub">—</div>
           </div>
 
+          </section>
+
+          <section class="sec sec-green" aria-labelledby="income-title">
+            <div class="sec-h"><?= slushie_icon('transactions') ?><h2 id="income-title">Income</h2></div>
           <section class="tile income-widget" id="income-widget" aria-labelledby="income-title" aria-busy="true">
             <div class="income-heading">
-              <h2 id="income-title">Income</h2>
               <span class="income-period">Last 3 months<span id="income-currency"></span></span>
             </div>
             <div class="income-state" id="income-state">
@@ -284,6 +347,7 @@ try {
               <p class="income-noscript">Enable JavaScript to view your income.</p>
             </noscript>
           </section>
+          </section>
         </div>
       </div>
 
@@ -291,12 +355,26 @@ try {
         <span id="accounts-error-text">Could not load accounts.</span>
         <button type="button" class="btn" id="accounts-retry">Try again</button>
       </div>
-      <div class="cats" id="categories"></div>
-    </div>
+      <div class="secs one">
+        <section class="sec" aria-labelledby="sec-accounts">
+          <div class="sec-h"><?= slushie_icon('budgets') ?><h2 id="sec-accounts">Your Accounts</h2></div>
+          <div class="cats" id="categories"></div>
+        </section>
+      </div>
+    <?php endif; ?>
+    </main>
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Quick navigation">
+  <a href="overview.php" aria-label="Overview"><?= slushie_icon('overview') ?></a>
+  <a href="transactions.php" aria-label="Transactions"><?= slushie_icon('transactions') ?></a>
+  <a href="budgets.php" aria-label="Budgets"><?= slushie_icon('budgets') ?></a>
+  <a href="goals.php" aria-label="Goals"><?= slushie_icon('goals') ?></a>
+  <button type="button" id="bottom-more" aria-label="More pages" aria-controls="mobile-menu" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</nav>
 <dialog class="mobile-menu" id="mobile-menu" aria-label="Navigation menu"></dialog>
+<?php if (!$projectionPage): ?>
 <dialog class="income-dialog" id="income-history-dialog" aria-labelledby="income-history-title" aria-describedby="income-history-intro">
   <div class="income-dialog-inner">
     <header class="income-dialog-header">
@@ -364,6 +442,10 @@ try {
     <div class="field"><label for="add-name">Name</label><input id="add-name" name="name" type="text" autocomplete="off"></div>
     <div class="field"><label for="add-type">Type</label><select id="add-type" name="type"></select></div>
     <div class="field"><label for="add-balance">Balance</label><input id="add-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="add-credit-limit-group" hidden>
+      <label for="add-credit-limit">Credit Limit</label>
+      <input id="add-credit-limit" name="creditLimit" type="text" inputmode="decimal" autocomplete="off">
+    </div>
     <div class="field" id="add-interest-rate-group" hidden>
       <label for="add-interest-rate">Interest Rate</label>
       <input id="add-interest-rate" name="interestRate" type="text" autocomplete="off">
@@ -383,9 +465,14 @@ try {
 <!-- Edit pop-up -->
 <div class="modal" id="edit-popup" role="dialog" aria-modal="true" aria-labelledby="edit-title" hidden>
   <form class="modal-box" id="edit-form" novalidate>
-    <h2 id="edit-title">Edit account</h2>
+    <h2 id="edit-title">Modify Account</h2>
     <div class="field"><label for="edit-account">Account</label><select id="edit-account" name="account"></select></div>
+    <p class="modal-sub" id="edit-sub"></p>
     <div class="field"><label for="edit-balance">Balance</label><input id="edit-balance" name="balance" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div class="field" id="edit-credit-limit-group" hidden>
+      <label for="edit-credit-limit">Credit Limit</label>
+      <input id="edit-credit-limit" name="creditLimit" type="text" inputmode="decimal" autocomplete="off">
+    </div>
     <div class="field" id="edit-interest-rate-group" hidden>
       <label for="edit-interest-rate">Interest Rate</label>
       <input id="edit-interest-rate" name="interestRate" type="text" autocomplete="off">
@@ -395,8 +482,8 @@ try {
       <input id="edit-due-date" name="dueDate" type="text" placeholder="YYYY-MM-DD or Month DD, YYYY" autocomplete="off">
     </div>
     <div class="modal-error" id="edit-error" role="alert" hidden></div>
-    <div class="modal-actions">
-      <button type="button" class="btn danger spacer" id="edit-delete">Delete</button>
+    <div class="modal-actions edit-actions">
+      <button type="button" class="btn danger spacer" id="edit-delete">Remove</button>
       <button type="button" class="btn" id="edit-cancel">Cancel</button>
       <button type="submit" class="btn primary" id="edit-save">Save</button>
     </div>
@@ -405,31 +492,41 @@ try {
 
 <!-- Delete confirmation -->
 <div class="modal" id="delete-popup" role="dialog" aria-modal="true" aria-labelledby="delete-title" hidden>
-  <div class="modal-box">
-    <h2 id="delete-title">Delete account</h2>
-    <p class="confirm-text" id="delete-text"></p>
-    <div class="modal-actions">
+  <div class="modal-box remove-dialog">
+    <h2 id="delete-title">Remove account?</h2>
+    <p class="remove-text" id="delete-text"></p>
+    <div class="remove-actions">
       <button type="button" class="btn" id="delete-cancel">Cancel</button>
-      <button type="button" class="btn danger solid" id="delete-confirm">Delete</button>
+      <button type="button" class="btn danger solid" id="delete-confirm">Remove</button>
     </div>
   </div>
 </div>
+<?php endif; ?>
 
 <script>
 (function () {
   'use strict';
   var menu = document.getElementById('mobile-menu');
   var menuToggle = document.getElementById('menu-toggle');
-  var sidebar = document.querySelector('.side');
+  var bottomMore = document.getElementById('bottom-more');
+  var menuClose = document.getElementById('menu-close');
+  var sidebar = document.getElementById('sidebar');
+  var shell = sidebar.parentElement;
   var mobile = window.matchMedia('(max-width:980px)');
-  menuToggle.addEventListener('click', function () {
-    if (menu.open) return;
+  var menuOpener;
+
+  function openMenu(event) {
+    if (!mobile.matches || menu.open) return;
+    menuOpener = event.currentTarget;
     menu.append(sidebar);
     menu.showModal();
     menuToggle.setAttribute('aria-expanded', 'true');
-    document.getElementById('menu-close').focus();
-  });
-  document.getElementById('menu-close').addEventListener('click', function () { menu.close(); });
+    bottomMore.setAttribute('aria-expanded', 'true');
+    menuClose.focus();
+  }
+  menuToggle.addEventListener('click', openMenu);
+  bottomMore.addEventListener('click', openMenu);
+  menuClose.addEventListener('click', function () { menu.close(); });
   menu.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;
     var controls = Array.from(menu.querySelectorAll('a[href], button:not(:disabled)'))
@@ -441,23 +538,23 @@ try {
       event.preventDefault(); first.focus();
     }
   });
-  menu.addEventListener('close', function () {
-    if (menu.open) return;
-    document.querySelector('.shell').prepend(sidebar);
+  function restoreSidebar() {
+    if (menu.open || sidebar.parentElement !== menu) return;
+    shell.prepend(sidebar);
     menuToggle.setAttribute('aria-expanded', 'false');
-    (mobile.matches ? menuToggle : sidebar.querySelector('[aria-current="page"]')).focus();
-  });
+    bottomMore.setAttribute('aria-expanded', 'false');
+    (mobile.matches ? menuOpener : sidebar.querySelector('[aria-current="page"]')).focus();
+  }
+  menu.addEventListener('close', restoreSidebar);
   menu.addEventListener('click', function (event) { if (event.target.closest('a')) menu.close(); });
   mobile.addEventListener('change', function () { if (!mobile.matches && menu.open) menu.close(); });
   window.addEventListener('pageshow', function () {
     if (menu.open) menu.close();
-    else if (sidebar.parentElement === menu) {
-      document.querySelector('.shell').prepend(sidebar);
-      menuToggle.setAttribute('aria-expanded', 'false');
-    }
+    else restoreSidebar();
   });
 
-  var USERNAME = <?= json_encode($username) ?>;
+<?php if (!$projectionPage): ?>
+  var USERNAME = <?= json_encode($loginUsername !== '' ? $loginUsername : $username) ?>;
   var API = 'api/accounts.php?username=' + encodeURIComponent(USERNAME);
   function accountUrl(id) {
     return API + (id != null ? '&id=' + encodeURIComponent(id) : '');
@@ -490,7 +587,8 @@ try {
                      creditCard:'creditCards', loan:'loans', informalLoan:'informalLoans'};
   var CAT_TO_TYPE = {};
   Object.keys(TYPE_TO_CAT).forEach(function (t) { CAT_TO_TYPE[TYPE_TO_CAT[t]] = t; });
-  var COLORS = ['#ff8968','#97cfb3','#e8b17a','#7fa8d6','#c79be0','#d6c27f','#8fd0d6'];
+  // Shades of the theme color (frontend/slushie-theme.css), same as the Overview's donut.
+  var COLORS = ['var(--chart-1)','var(--chart-2)','var(--chart-3)','var(--chart-4)','var(--chart-5)','var(--chart-6)','var(--chart-7)'];
 
   // Real accounts loaded dynamically from the backend API
   var accounts = [];
@@ -551,7 +649,7 @@ try {
   function donut(svgId, legendId, kind, by, total) {
     var svg = $(svgId), legend = $(legendId), cx = 21, cy = 21, r = 15.9155;
     var cats = CATS.filter(function (c) { return c.kind === kind; });
-    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="#22272b" stroke-width="6"></circle>';
+    var html = '<circle cx="21" cy="21" r="' + r + '" fill="none" stroke="var(--raised)" stroke-width="6"></circle>';
     var lhtml = '', offset = 25, idx = 0;
     CATS.forEach(function (c, i) {
       if (c.kind !== kind) return;
@@ -583,12 +681,21 @@ try {
     CATS.forEach(function (c) {
       var list = accounts.filter(function (a) { return a.cat === c.key; });
       out += '<section class="card category" data-cat="' + c.key + '"><div class="ch"><h2>' + c.label +
-             '</h2><span class="total">' + fmt(t.by[c.key]) + '</span></div>';
+             '</h2><span class="total">' + fmt(t.by[c.key]) + '</span>';
+      if (c.key === 'investments') {
+        out += '<div class="projection-actions">' +
+          '<button type="button" class="btn projection-menu-toggle" id="projection-menu-toggle" aria-label="More investment actions" aria-expanded="false" aria-controls="projection-menu">&#8230;</button>' +
+          '<div id="projection-menu" class="projection-menu" hidden><a class="btn" id="projection-open" href="future-projections.php">Future Projections</a></div>' +
+          '</div>';
+      }
+      out += '</div>';
+      if (c.key === 'creditCards') out += utilHtml();
       if (!list.length) out += '<p class="empty">No accounts yet.</p>';
       else {
         out += '<ul class="acct-list">';
         list.forEach(function (a) {
           var rateHtml = '';
+          if (c.key === 'creditCards') rateHtml = utilPctHtml(a.name);
           if (c.key === 'loans' && a.interestRate != null && a.interestRate !== '') {
             rateHtml = '<span class="rate interest-rate">' + fmtRate(a.interestRate) + '</span>';
           }
@@ -609,6 +716,68 @@ try {
     });
   }
 
+  // ---- credit utilization ----
+  var UTIL_ERROR = 'Couldn’t load your credit utilization. Try again.';
+  var util = {status: 'loading', data: null};
+
+  // "1500.00" -> "1,500.00"
+  function withCommas(text) {
+    var parts = String(text).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+  function esc(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function utilHtml() {
+    var html = '<div class="util" id="credit-utilization" aria-live="polite">';
+    if (util.status === 'loading') {
+      html += '<p class="util-msg">Loading credit utilization…</p>';
+    } else if (util.status === 'error') {
+      html += '<p class="util-msg err">' + UTIL_ERROR + '</p>';
+    } else if (util.status === 'empty') {
+      html += '<p class="util-msg">' + esc(util.data.message) + '</p>';
+    } else {
+      var d = util.data;
+      html += '<div class="util-row"><span class="util-lbl">Credit utilization</span>' +
+              '<span class="util-big">' + esc(d.utilization) + '%</span></div>' +
+              '<div class="util-sub">' + withCommas(esc(d.totalBalance)) + ' USD of ' +
+              withCommas(esc(d.totalLimit)) + ' USD used</div>';
+    }
+    return html + '</div>';
+  }
+
+  // small per-card percentage shown next to a card's balance
+  function utilPctHtml(name) {
+    if (util.status !== 'ok') return '';
+    var hit = util.data.cards.filter(function (card) { return card.name === name; })[0];
+    return hit ? '<span class="rate util-pct">' + esc(hit.utilization) + '%</span>' : '';
+  }
+
+  var utilRequestId = 0;
+  function loadUtilization() {
+    var requestId = ++utilRequestId;
+    fetch('api/credit_utilization.php', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if (!r.ok) throw new Error('bad status');
+        return r.json();
+      })
+      .then(function (j) {
+        if (requestId !== utilRequestId) return;
+        if (!j || (j.utilization !== null && !Array.isArray(j.cards))) throw new Error('bad data');
+        util = j.utilization === null
+          ? {status: 'empty', data: {message: j.message || 'Add a credit card with a credit limit to see your utilization.'}}
+          : {status: 'ok', data: j};
+        render();
+      })
+      .catch(function () {
+        if (requestId !== utilRequestId) return;
+        util = {status: 'error', data: null};
+        render();
+      });
+  }
+
   // ---- pop-ups ----
   function openModal(m, focusId) { m.hidden = false; $(focusId).focus(); }
   function closeModal(m) { m.hidden = true; }
@@ -624,6 +793,7 @@ try {
     var isLoan = $('add-type').value === 'loans';
     $('add-interest-rate-group').hidden = !isLoan;
     $('add-due-date-group').hidden = !isLoan;
+    $('add-credit-limit-group').hidden = $('add-type').value !== 'creditCards';
   }
   typeSel.addEventListener('change', syncAddLoanFields);
 
@@ -643,6 +813,14 @@ try {
       type: CAT_TO_TYPE[cat],
       balance: Number(plain(cents))
     };
+
+    if (cat === 'creditCards') {
+      var limitCents = parse($('add-credit-limit').value);
+      if (limitCents === null || limitCents <= 0n) {
+        return showErr('add-error', 'Please enter a credit limit greater than 0.');
+      }
+      payload.creditLimit = Number(plain(limitCents));
+    }
 
     if (cat === 'loans') {
       var rateRaw = $('add-interest-rate').value.trim();
@@ -669,6 +847,7 @@ try {
       cat: cat,
       type: CAT_TO_TYPE[cat],
       cents: cents,
+      limitCents: payload.creditLimit !== undefined ? limitCents : null,
       interestRate: payload.interestRate !== undefined ? payload.interestRate : null,
       dueDate: payload.dueDate || null
     };
@@ -683,6 +862,11 @@ try {
   function syncEditFields() {
     var a = selectedAccount();
     $('edit-balance').value = a ? plain(a.cents) : '';
+    var kinds = { bank: 'Bank account', investment: 'Investment account', creditCard: 'Credit card', loan: 'Loan' };
+    $('edit-sub').textContent = a ? (kinds[a.type] || 'Account') : '';
+    var isCard = a && (a.cat === 'creditCards' || a.type === 'creditCard');
+    $('edit-credit-limit-group').hidden = !isCard;
+    $('edit-credit-limit').value = isCard && a.limitCents != null ? plain(a.limitCents) : '';
     var isLoan = a && (a.cat === 'loans' || a.type === 'loan');
     $('edit-interest-rate-group').hidden = !isLoan;
     $('edit-due-date-group').hidden = !isLoan;
@@ -721,8 +905,24 @@ try {
     if (cents === null) return showErr('edit-error', 'Enter a valid balance, like 500 or 500.00.');
 
     var isLoan = a.cat === 'loans' || a.type === 'loan';
+    var isCard = a.cat === 'creditCards' || a.type === 'creditCard';
     var patchData = {};
     var balanceChanged = (cents !== a.cents);
+
+    // A card that already has a limit keeps one (it must stay above 0); an older card with no limit may leave it blank.
+    var limitCents = null;
+    if (isCard) {
+      var limitRaw = $('edit-credit-limit').value.trim();
+      if (limitRaw !== '' || a.limitCents != null) {
+        limitCents = parse(limitRaw);
+        if (limitCents === null || limitCents <= 0n) {
+          return showErr('edit-error', 'Please enter a credit limit greater than 0.');
+        }
+        if (a.limitCents == null || limitCents !== a.limitCents) {
+          patchData.creditLimit = Number(plain(limitCents));
+        }
+      }
+    }
 
     if (isLoan) {
       var rateRaw = $('edit-interest-rate').value.trim();
@@ -753,6 +953,7 @@ try {
     }
 
     a.cents = cents;
+    if (patchData.creditLimit !== undefined) a.limitCents = limitCents;
     if (patchData.interestRate !== undefined) a.interestRate = patchData.interestRate;
     if (patchData.dueDate !== undefined) a.dueDate = patchData.dueDate;
 
@@ -768,17 +969,39 @@ try {
     var a = selectedAccount();
     if (!a) return showErr('edit-error', 'Choose an account.');
     pendingDelete = a;
-    $('delete-text').textContent = 'Delete "' + a.name + '"? This cannot be undone.';
+    $('delete-text').textContent = 'Remove "' + a.name + '"? This cannot be undone.';
     closeModal($('edit-popup'));
     openModal($('delete-popup'), 'delete-cancel');
   });
   $('delete-cancel').addEventListener('click', function () { pendingDelete = null; closeModal($('delete-popup')); });
+
+  function setProjectionMenu(open) {
+    var menu = $('projection-menu');
+    if (!menu) return;
+    menu.hidden = !open;
+    $('projection-menu-toggle').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('#projection-menu-toggle')) {
+      setProjectionMenu($('projection-menu').hidden);
+    } else if (!event.target.closest('.projection-actions') || event.target.closest('#projection-open')) {
+      setProjectionMenu(false);
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    var menu = $('projection-menu');
+    if (event.key === 'Escape' && menu && !menu.hidden) {
+      setProjectionMenu(false);
+      $('projection-menu-toggle').focus();
+    }
+  });
+
   $('delete-confirm').addEventListener('click', function () {
     var a = pendingDelete; pendingDelete = null;
     if (!a) return closeModal($('delete-popup'));
     accounts = accounts.filter(function (x) { return x !== a; });
     render(); closeModal($('delete-popup'));
-    send('DELETE', accountUrl(a.id));
+    send('DELETE', accountUrl(a.id), undefined, function () { loadUtilization(); });
   });
 
   [$('add-popup'), $('edit-popup'), $('delete-popup')].forEach(function (m) {
@@ -805,6 +1028,7 @@ try {
 
   function load() {
     setAccountsError(null);
+    loadUtilization();
     try {
       fetch(accountUrl(), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
         .then(function (r) {
@@ -829,6 +1053,7 @@ try {
                 type: a.type,
                 cat: cat,
                 cents: c,
+                limitCents: a.creditLimit != null ? parse(String(a.creditLimit)) : null,
                 interestRate: a.interestRate !== undefined ? a.interestRate : null,
                 dueDate: a.dueDate || null
               });
@@ -853,10 +1078,15 @@ try {
   render();
   load();
   window.__slushieAccounts = {totals: totals, accounts: function () { return accounts; }};
+<?php endif; ?>
 })();
 </script>
 <?php require __DIR__ . '/partials/money.php'; ?>
+<?php if ($projectionPage): ?>
+<script type="module" src="frontend/future-projections.js"></script>
+<?php else: ?>
 <script type="module" src="frontend/income.js"></script>
+<?php endif; ?>
 <script type="module" src="frontend/avatar.js"></script>
 </body>
 </html>
